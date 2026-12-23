@@ -112,7 +112,7 @@ export function buildSite(space) {
   // 단지 밖 가로수와 공원 나무
   for (let x = -84; x < 108; x += 9) { if (x < -2 || x > 34) bag.broad.push([x, D.southZ(x) - 7.35, 0.85 + r() * 0.15]); bag.broad.push([x + 4, D.southZ(x + 4) + 8.85, 0.9 + r() * 0.2]); }
   for (let i = 0; i < 14; i++) { const z = -78 + i * 11; bag.broad.push([(z < 0 ? -108 - z * -0.17 : -94 + z * 0.167 - 14) + (z < 0 ? -7 : 7), z, 0.9 + r() * 0.2]); }
-  for (let i = 0; i < 60; i++) { const x = -110 + r() * 220, z = -82 + r() * 9; if (Math.abs(z + 74) > 3 || x > 40) bag.broad.push([x, z - 1, 0.8 + r() * 0.4]); } for (let i = 0; i < 16; i++) bag.broad.push([109 + r() * 6, -70 + i * 9, 0.9 + r() * 0.2]);
+  for (let i = 0; i < 60; i++) { const x = -110 + r() * 220, z = -82 + r() * 9; if (Math.abs(z + 74) > 3 || x > 40) bag.broad.push([x, z - 1, 0.8 + r() * 0.4]); } for (let i = 0; i < 12; i++) { const z = -78 + i * 11; bag.broad.push([(z < -20 ? 103 : 103 - (z + 20) * 0.08) + (z < -30 ? 5.5 : 4), z, 0.75 + r() * 0.2]); }
   for (const k in bag) plant(root, k, bag[k], O); plant(root, 'bush', bush, O); plant(root, 'flower', flower, O);
 
   // ── 가로등·벤치 ──

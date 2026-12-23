@@ -110,17 +110,17 @@ function planks(w, l, base, rows, off, { joint = 0.13, vary = 0.035, grainA = 0.
   }), l * 2, w * rows);
 }
 // 대리석 결: 작은 그림에 그려 크게 늘려서 부드럽게 번지게 한다
-function marble(r, n) {
-  return canvas(72, 120, (g, W, H) => { const t = (r() - 0.5) * 1.1; for (let k = 0; k < n * 3; k++) { const y = r() * H * 1.4 - H * 0.2, d = r() < 0.6; g.strokeStyle = d ? `rgba(168,152,130,${0.04 + r() * 0.1})` : `rgba(255,255,255,${0.1 + r() * 0.2})`; g.lineWidth = 0.6 + r() * r() * 9; g.beginPath(); g.moveTo(-4, y); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, y + x * t + Math.sin(x * 0.09 + y) * 4 + (r() - 0.5) * 5); g.stroke(); } });
+function marble(r, n, a = 1) {
+  return canvas(72, 120, (g, W, H) => { const t = (r() - 0.5) * 1.1; for (let k = 0; k < n * 3; k++) { const y = r() * H * 1.4 - H * 0.2, d = r() < 0.6; g.strokeStyle = d ? `rgba(168,152,130,${a * (0.04 + r() * 0.1)})` : `rgba(255,255,255,${0.1 + r() * 0.2})`; g.lineWidth = 0.6 + r() * r() * 9; g.beginPath(); g.moveTo(-4, y); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, y + x * t + Math.sin(x * 0.09 + y) * 4 + (r() - 0.5) * 5); g.stroke(); } });
 }
-function tiles(w, h, base, nx, ny, { joint = 'rgba(120,115,108,.4)', jw = 1.5, vary = 0.015, vein = 0, px = 1024, seed = 9 } = {}) {
+function tiles(w, h, base, nx, ny, { joint = 'rgba(120,115,108,.4)', jw = 1.5, vary = 0.015, vein = 0, soft = 1, px = 1024, seed = 9 } = {}) {
   const W = px, s = W / (w * nx), H = Math.round(h * ny * s);
   return tex(canvas(W, H, (g) => {
     const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, W, H);
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const x = i * w * s, y = j * h * s, a = w * s, b = h * s; g.fillStyle = shade(base, (r() - 0.5) * 2 * vary); g.fillRect(x, y, a, b);
       g.save(); g.beginPath(); g.rect(x, y, a, b); g.clip();
-      if (vein) g.drawImage(marble(r, vein), x, y, a, b);
+      if (vein) g.drawImage(marble(r, vein, soft), x, y, a, b);
       g.restore();
     }
     mottle(g, W, H, 0.35, 14, seed); speckle(g, W, H, 0.05);
@@ -128,6 +128,14 @@ function tiles(w, h, base, nx, ny, { joint = 'rgba(120,115,108,.4)', jw = 1.5, v
   }), w * nx, h * ny);
 }
 export const plain = (base, a = 0.06, sz = 1) => tex(canvas(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); mottle(g, w, h, a * 2, 10); speckle(g, w, h, a); }), sz);
+// 한 방향 결: up이면 세로(시트판넬), 아니면 가로(세라믹타일). joint는 이음줄 간격(m)
+const streaks = (base, up, { sz = 2.4, joint = 0, ink = '140,122,98', a = 0.1, seed = 7 } = {}) => tex(canvas(1024, 1024, (g, S) => {
+  const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, S, S); g.save(); if (up) { g.translate(S, 0); g.rotate(Math.PI / 2); }
+  for (let i = 0; i < 420; i++) { const y = r() * S, dark = r() < 0.62, h = up ? 1 + r() * 3 : 1 + r() * r() * 26, w = S * (0.3 + r() * 0.9), x = r() * S; g.fillStyle = `rgba(${dark ? ink : '255,255,255'},${(up ? 0.3 : 0.55) * a * (0.3 + r())})`; for (const o of [0, -S]) g.fillRect(x + o, y, w, h); }
+  g.restore(); speckle(g, S, S, 0.05); if (joint) { g.fillStyle = 'rgba(120,108,90,.42)'; for (let u = 0; u < sz; u += joint) g.fillRect((u / sz) * S, 0, 2, S); }
+}), sz);
+const stone = (base) => tex(canvas(512, 512, (g, S) => { const r = rng(61); g.fillStyle = base; g.fillRect(0, 0, S, S); mottle(g, S, S, 0.22, 7, 5); mottle(g, S, S, 0.22, 26, 8); mottle(g, S, S, 0.2, 90, 11); for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,253,246,.16)' : 'rgba(92,88,76,.1)'; g.beginPath(); g.ellipse(r() * S, r() * S, 1 + r() * 7, 1 + r() * 3, r() * 3, 0, 7); g.fill(); } }), 1.3);
+const slats = (base, n, a) => tex(canvas(512, 16, (g, W, H) => { g.fillStyle = base; g.fillRect(0, 0, W, H); const p = W / n; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(96,84,66,${a})`; g.fillRect(i * p, 0, p * 0.36, H); } }), 0.24, 1); // 가는 세로 줄무늬
 const weave = (a = 0.1) => tex(canvas(128, 128, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 4) for (let x = 0; x < 128; x += 4) { g.fillStyle = `rgba(90,80,70,${((x + y) / 4) % 2 ? a : a * 0.35})`; g.fillRect(x, y, 3, 3); } speckle(g, 128, 128, 0.14); }), 0.24);
 // 바닥 규격·색은 마감재리스트 1쪽 사진 평균값
 export const FLOORS = {
@@ -139,7 +147,7 @@ export const FLOORS = {
 
 // ── 실내 조명: 평면에서 빛이 퍼지는 정도를 미리 계산해 한 장의 그림으로 쓴다 (light.js) ──
 const u = (value) => ({ value });
-export const U = { plan: u(null), planM: u(new THREE.Matrix3()), day: u(new THREE.Color(1, 1, 1)), lamp: u(new THREE.Color(0, 0, 0)), cove: u(new THREE.Color(0, 0, 0)), fy: u(0), fh: u(2.3), tx: u(1 / 200), inside: u(0), near: u(0), veil: u(0), night: u(0), time: u(0) };
+export const U = { plan: u(null), planM: u(new THREE.Matrix3()), day: u(new THREE.Color(1, 1, 1)), lamp: u(new THREE.Color(0, 0, 0)), cove: u(new THREE.Color(0, 0, 0)), fy: u(0), fh: u(2.3), tx: u(1 / 200), inside: u(0), near: u(0), veil: u(0), cut: u(0), night: u(0), time: u(0) };
 const ON = u(1);
 // 해 그림자 지도는 두 장이다: 0 단지 전체, 1 지금 있는 세대·홀 둘레(더 촘촘하게). 재질마다 한 장만 쓴다. 2는 캐릭터처럼 자리에 따라 바뀌는 것
 {
@@ -169,7 +177,7 @@ export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀
         vec2 nq = normalize((uPlanM * vec3(wn.xz, 0.)).xy + 1e-5) * length(wn.xz);
         float gd = clamp((nq.x * px.r + nq.y * pz.r) * 5., -1., 1.), gl = clamp((nq.x * px.b + nq.y * pz.b) * 5., -1., 1.);
         float h = clamp((vWp.y - uFy) / uFh, 0., 1.), flat_ = abs(wn.y);
-        vec3 amb = uDay * (.44 + .57 * p.r) * (1. + .18 * gd + .03 * wn.y);
+        vec3 amb = uDay * (.53 + .48 * p.r) * (1. + .18 * gd + .03 * wn.y);
         amb += uLamp * (.10 + p.b) * (1. + .16 * gl + .10 * wn.y) * mix(1., .82 + .24 * h, 1. - flat_);
         amb += uCove * p.a * (.55 + .55 * smoothstep(.35, 1., h)) * (1. - .22 * wn.y);
         float ao = mix(1. - .13 * exp(-h * 14.) - .07 * exp(-(1. - h) * 14.) - .13 * p.g, 1. - mix(.38, .10, smoothstep(.03, .16, h)) * p.g, step(.5, flat_)); // 바닥은 벽·가구 옆이 어둡고, 가구 윗면과 천장은 거의 그대로
@@ -185,6 +193,9 @@ export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀
   return mt;
 }
 
+// 카메라 앞을 가리는 것은 가까울수록 점점이 비치게 한다. v: 비치기 시작하는 거리(U.veil 캐릭터 앞의 잎, U.cut 드론뷰 앞의 단지 밖 건물)
+export const veil = (mt, v) => { mt.onBeforeCompile = (s) => { s.uniforms.uVeil = v; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <color_fragment>', `#include <color_fragment>
+  { float q = 1. / gl_FragCoord.w; if (q < uVeil && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > smoothstep(uVeil * .62, uVeil, q)) discard; }`); }; return mt; };
 export const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, ...o });
 export const basic = (o) => { const mt = new THREE.MeshBasicMaterial({ vertexColors: true, ...o }); mt.noCast = true; return mt; };
 let mats;
@@ -194,24 +205,32 @@ export function materials() {
   // 실외
   const O = {
     wall: std({ roughness: 0.88 }), stone: std({ map: tiles(0.6, 0.3, '#ffffff', 4, 8, { vary: 0.045, joint: 'rgba(70,66,60,.35)', px: 512 }), roughness: 0.75 }),
-    metal: std({ roughness: 0.42, metalness: 0.35 }), leaf: std({ roughness: 1, envMapIntensity: 0.25 }), rubber: std({ roughness: 0.95 }), wood: std({ map: planks(0.12, 1.6, '#ffffff', 8, 0.4, { joint: 0.2, grainA: 0.12 }), roughness: 0.8 }),
+    metal: std({ roughness: 0.42, metalness: 0.35 }), leaf: veil(std({ roughness: 1, envMapIntensity: 0.25 }), U.veil), rubber: std({ roughness: 0.95 }), wood: std({ map: planks(0.12, 1.6, '#ffffff', 8, 0.4, { joint: 0.2, grainA: 0.12 }), roughness: 0.8 }),
     water: std({ roughness: 0.08, metalness: 0.1 }), car: std({ roughness: 0.28, metalness: 0.25 }), glow: basic({}), lampGlow: basic({ toneMapped: true }),
     pane: new THREE.MeshStandardMaterial({ color: '#8fa9b5', roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.34, depthWrite: false }),
+    mass: veil(std({ map: tex(canvas(8, 64, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 64); g.fillStyle = '#aeb6bb'; g.fillRect(0, 0, 8, 9); }), 1, 2.95), transparent: true, opacity: 0.84, envMapIntensity: 0.4 }), U.cut), massTop: veil(std({ transparent: true, opacity: 0.84, envMapIntensity: 0.4 }), U.cut), // 단지 밖 예시 건물
     shop: new THREE.MeshStandardMaterial({ color: '#7b929d', roughness: 0.07, metalness: 0.5, envMapIntensity: 1.25, emissive: '#ffdfae', emissiveIntensity: 0 }),
   };
   O.pane.noCast = O.shop.noCast = true;
-  O.leaf.onBeforeCompile = (s) => { s.uniforms.uVeil = U.veil; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <color_fragment>', `#include <color_fragment>
-    { float q = length(vViewPosition); if (q < uVeil && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > smoothstep(uVeil * .62, uVeil, q)) discard; }`); }; // 캐릭터 앞을 가리는 잎은 점점이 비치게
   // 실내
   const I = {
     paint: std({ map: wallTex }), wood: std({ map: planks(0.4, 1.2, '#ffffff', 3, 0, { joint: 0, vary: 0.012, grainA: 0.09, seed: 40 }), roughness: 0.62 }), fabric: std({ map: fab, roughness: 1 }), soft: std({ roughness: 0.95 }),
-    gloss: std({ roughness: 0.28, envMapIntensity: 0.6 }), metal: std({ roughness: 0.34, metalness: 0.38, envMapIntensity: 1.2 }), mirror: new THREE.MeshStandardMaterial({ color: '#dfe6e8', roughness: 0.05, metalness: 0.92 }), bronze: new THREE.MeshStandardMaterial({ color: '#e2d6c6', roughness: 0.12, metalness: 0.3, envMapIntensity: 1.6 }),
+    gloss: std({ roughness: 0.28, envMapIntensity: 0.6 }), metal: std({ roughness: 0.34, metalness: 0.38, envMapIntensity: 1.2 }), mirror: new THREE.MeshStandardMaterial({ color: '#e6ebec', roughness: 0.16, metalness: 0.42, envMapIntensity: 1.3 }), bronze: new THREE.MeshStandardMaterial({ color: '#e2d6c6', roughness: 0.12, metalness: 0.3, envMapIntensity: 1.6 }),
     live: std({ roughness: 0.52, envMapIntensity: 0.5 }), bed: std({ roughness: 0.6, envMapIntensity: 0.4 }), wet: std({ map: tiles(0.3, 0.3, '#8b8681', 4, 4, { px: 512, joint: 'rgba(60,56,52,.5)' }), roughness: 0.6 }), entry: std({ map: tiles(0.6, 0.6, '#e8e3df', 2, 2, { joint: 'rgba(130,124,118,.5)' }), roughness: 0.35 }),
-    tile: std({ map: tiles(0.6, 0.3, '#f1f1ee', 2, 4, { px: 512, joint: 'rgba(150,150,146,.55)', vary: 0.008 }), roughness: 0.3 }), art: std({ map: tiles(0.6, 1.2, '#eeebe5', 3, 2, { vein: 5, joint: 'rgba(150,144,134,.45)', jw: 0.8 }), roughness: 0.34 }), art2: std({ map: tiles(1.2, 2.4, '#f3efeb', 2, 1, { vein: 11, joint: 'rgba(150,144,134,.35)', jw: 0.6, seed: 33 }), roughness: 0.22 }),
-    lobby: std({ map: tiles(0.8, 0.8, '#eeebe5', 3, 3, { vein: 2, joint: 'rgba(150,144,134,.5)', jw: 0.8, seed: 12 }), roughness: 0.3 }), concrete: std({ map: plain('#ffffff', 0.12, 4), roughness: 0.95 }), epoxy: std({ map: plain('#ffffff', 0.05, 5), roughness: 0.42 }), lampOn: basic({}), coveOn: basic({}), sign: basic({}),
+    tile: std({ map: tiles(0.6, 0.3, '#f1f1ee', 2, 4, { joint: 'rgba(160,160,156,.5)', jw: 1.1, vary: 0.008 }), roughness: 0.3 }), art: std({ map: tiles(0.6, 1.2, '#eeebe5', 3, 2, { vein: 5, joint: 'rgba(150,144,134,.45)', jw: 0.8 }), roughness: 0.34 }), art2: std({ map: tiles(1.2, 2.4, '#f3efeb', 2, 1, { vein: 11, soft: 0.5, joint: 'rgba(150,144,134,.35)', jw: 0.6, seed: 33 }), roughness: 0.22 }),
+    lobby: std({ map: tiles(0.8, 0.8, '#eeebe5', 3, 3, { vein: 2, joint: 'rgba(150,144,134,.5)', jw: 0.8, seed: 12 }), roughness: 0.3 }), concrete: std({ map: plain('#ffffff', 0.12, 4), roughness: 0.95 }), epoxy: std({ map: plain('#ffffff', 0.05, 5), roughness: 0.42 }), glassy: std({ roughness: 0.07, envMapIntensity: 1.5 }), lampOn: basic({ toneMapped: false }), coveOn: basic({ color: new THREE.Color(1, 0.96, 0.89), toneMapped: false }), sign: basic({}),
   };
   I.mirror.vertexColors = I.bronze.vertexColors = false;
   for (const mt of Object.values(I)) if (mt.isMeshStandardMaterial) indoor(mt);
+  // 옵션을 골랐을 때 처음 만드는 마감. 색은 마감재리스트 사진의 평균값
+  const later = {
+    estone: () => std({ map: stone('#bab6a8'), roughness: 0.42 }), ceram: () => std({ map: streaks('#ebe8e2', false, { a: 0.11, ink: '150,142,128' }), roughness: 0.4 }), // 주방특화1 엔지니어드스톤, 주방특화2·홈바 세라믹타일
+    sheet: () => std({ map: streaks('#f0e9dd', true, { joint: 1.2, a: 0.2 }), roughness: 0.62 }), slat: () => std({ map: slats('#efeae0', 20, 0.13), roughness: 0.55 }), // 시트판넬, 현관창고 도어·가구판넬
+  };
+  for (const [k, make] of Object.entries(later)) { let v; Object.defineProperty(I, k, { get: () => (v ||= indoor(make())) }); }
+  I.satin = indoor(new THREE.MeshStandardMaterial({ color: '#c3b39a', roughness: 0.3, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide })); // 현관 중문 브론즈 사틴유리
+  I.reed = indoor(new THREE.MeshStandardMaterial({ color: '#e3e8ea', map: slats('#ffffff', 24, 0.2), roughness: 0.35, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide })); // 드레스룸 패턴유리
+  for (const k of ['satin', 'reed']) { I[k].noCast = true; I[k].defines.SUN_PICK = 1; }
   I.clear = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }); I.clear.noCast = true;
   I.frost = new THREE.MeshStandardMaterial({ color: '#f4f7f7', roughness: 0.5, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }); I.frost.noCast = true;
   I.sheer = new THREE.MeshBasicMaterial({ color: '#fbf8f1', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }); I.sheer.noCast = true;

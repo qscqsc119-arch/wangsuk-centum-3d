@@ -1,5 +1,6 @@
 // 단지 바닥 그림: 공식 배치도를 보고 길·광장·놀이터를 캔버스에 다시 그린다 (미니맵도 같은 그림을 쓴다)
 import * as D from '../data/site.js';
+import { LOTS, USE, RIVER, ROADS, RAIL } from '../data/around.js';
 import { canvas, mottle, speckle, rng, LOW, FONT } from './kit.js';
 
 export const AREA = { x0: -118, x1: 118, z0: -84, z1: 84 };
@@ -19,6 +20,16 @@ const LOOP = [V(818, 760), V(806, 690), V(806, 610), V(838, 545), V(890, 514), V
 const ROAD = [V(785, 960), V(785, 780), V(792, 740), V(902, 740), V(920, 780), V(932, 960)];
 const south = (a, b, o = 0) => { const p = []; for (let x = a; x < b; x += 6) p.push([x, D.southZ(x) + o]); return [...p, [b, D.southZ(b) + o]]; }; // 남쪽 도로와 나란한 선
 
+// 단지 밖 예정 용지. 부지 둘레를 넓게 칠해서 부지 사이의 빈틈이 길로 보이게 한다
+export function lots(g) {
+  const bank = [...RIVER.map((r) => [r[0], r[1]]), ...[...RIVER].reverse().map((r) => [r[0], r[4]])], all = [...LOTS.map((l) => [l.p, USE[l.use].land]), [bank, '#a3b880']], line = (w, c, p) => { g.lineWidth = w; g.strokeStyle = c; curve(g, p); g.stroke(); };
+  g.lineJoin = g.lineCap = 'round'; for (const [w, c] of [[38, '#63666a'], [6, '#cbc7bf']]) { g.lineWidth = w; g.strokeStyle = c; for (const [p] of all) { poly(g, p); g.stroke(); } }
+  for (const [p, c] of all) { poly(g, p); g.fillStyle = c; g.fill(); }
+  for (const k of [1, 4]) line(3, '#cfcabf', RIVER.map((r) => [r[0], r[k] + (k === 1 ? 9 : -9)])); // 강변 산책로
+  line(25, '#cbc7bf', ROADS[0][1]); line(19, '#63666a', ROADS[0][1]); line(12, '#77655d', ROADS[1][1]);
+  for (const [w, p] of ROADS) { line(0.5, '#e2c464', p); if (w > 16) { g.setLineDash([5, 7]); for (const s of [-1, 1]) line(0.4, '#e9e7e1', p.map(([x, z]) => [x + s * w * 0.2, z])); g.setLineDash([]); } }
+  line(11, '#8f8a82', RAIL); for (const s of [-2.4, 2.4]) line(1.6, '#5b5652', RAIL.map(([x, z]) => [x, z + s]));
+}
 function paint(g, mask) {
   const hard = (c) => (mask ? '#000' : c);
   const paver = (cols, bw, bh, seed) => { if (mask) return '#000'; const c = canvas(256, 256, (x) => { const r = rng(seed); for (let j = 0; j < 4 / bh; j++) for (let i = -1; i < 4 / bw; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((i + (j % 2) / 2) * bw * 64, j * bh * 64, bw * 64 - 1, bh * 64 - 1); } }), p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 64)); return p; };
@@ -28,7 +39,7 @@ function paint(g, mask) {
   // 바깥 땅: 북쪽 수변공원 산책로, 서쪽 25m 도로, 동쪽 공원길
   g.fillStyle = hard('#a9b189'); g.fillRect(AREA.x0, AREA.z0, W, H);
   if (!mask) {
-    stroke(7, walk, [[-118, -70], [-70, -74], [-20, -70], [30, -56], [70, -46], [118, -43]]); stroke(4.5, walk, [[52, -84], [56, -66], [58, -52]]); stroke(4.5, walk, [[104, -84], [103, -20], [97, 56]]);
+    lots(g); stroke(7, walk, [[-118, -70], [-70, -74], [-20, -70], [30, -56], [70, -46], [118, -43]]); stroke(4.5, walk, [[52, -84], [56, -66], [58, -52]]); stroke(4.5, walk, [[104, -84], [103, -20], [97, 56]]);
     const w = (o) => WEST.map(([x, z]) => [x + o, z]); stroke(29, '#c9c5bd', w(-20)); stroke(22, '#5f6265', w(-20)); stroke(0.28, '#e9c55c', w(-20)); g.setLineDash([3, 3]); stroke(0.18, '#f1f0ec', w(-26)); stroke(0.18, '#f1f0ec', w(-14)); g.setLineDash([]);
   }
   // 남쪽 보도와 도로, 단지 잔디

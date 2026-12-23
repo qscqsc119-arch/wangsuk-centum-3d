@@ -13,7 +13,9 @@ export const CAST = [
 export const actorLight = planSet(); // 지금 있는 구역의 빛 지도를 그때그때 물려받는다
 const skinMat = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), true, actorLight);
 const M = { a: skinMat };
-const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }); o.position.set(x, y, z); return o; };
+// 카메라가 등에 바짝 붙었을 때 쓰는 비치는 재질. 팔다리가 겹쳐 비치지 않게 깊이만 먼저 그린다
+const ghost = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, transparent: true }), true, actorLight), first = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }), t = new THREE.Mesh(o.children[0].geometry, first); t.renderOrder = 4; t.visible = false; o.add(t); o.position.set(x, y, z); return o; };
 const caps = (g, x, y0, z, r, len, col, o) => g.add('a', new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 5, 12), x, y0 + len / 2, z, col, o);
 
 function human(c) {
@@ -53,4 +55,8 @@ function pet(c) {
   root.add(...legs, body, head, tail);
   return { root, move(ph, k, air, t) { legs.forEach((l, i) => { l.rotation.x = air ? (i < 2 ? -0.7 : 0.7) : Math.sin(ph * 1.5 + (i === 0 || i === 3 ? 0 : Math.PI)) * k * 0.75; }); body.position.y = lh - 0.02 + Math.abs(Math.sin(ph * 1.5)) * k * 0.018; tail.rotation.z = Math.sin(t * (dog ? 9 : 2)) * (dog ? 0.45 : 0.25); head.rotation.x = Math.sin(ph * 1.5) * k * 0.06; } };
 }
-export function makeActor(id) { const c = CAST.find((x) => x.id === id) || CAST[0], a = c.pet ? pet(c) : human(c); a.c = c; return a; }
+export function makeActor(id) {
+  const c = CAST.find((x) => x.id === id) || CAST[0], a = c.pet ? pet(c) : human(c); let thin = false; a.c = c;
+  a.fade = (v) => { ghost.opacity = v; if (thin !== v < 0.99) { thin = !thin; for (const { children: [m, t] } of a.root.children) { m.material = thin ? ghost : skinMat; m.renderOrder = thin ? 5 : 0; t.visible = thin; } } }; // v: 1이면 평소 모습, 0에 가까울수록 투명
+  return a;
+}

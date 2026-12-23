@@ -4,32 +4,16 @@ import { get, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
+import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
 
 let sim;
-const TYPES = ['A', 'B', 'C'];
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
 const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
-const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['drone', '단지 조감 드론뷰'], ['top', '세대 탑뷰']];
+const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
+const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
 const TABS = [['go', '이동'], ['look', '보기'], ['home', '인테리어']];
-
-// 유상옵션 번호는 세대안내의 유상옵션 품목표 기준 (59A / 59B·59C)
-const paid = (type, a, b, name) => `유상 ${type === 'A' ? a : b}번 ${name}`;
-const FLOOR = [
-  ['basic', '강마루', () => '기본'],
-  ['vinyl', '륨카펫 6T', () => '무상옵션'],
-  ['wide', '광폭강마루(전체)', (t) => paid(t, 13, 12, '마감특화1')],
-  ['stone', '에디톤 스톤(거실·주방·복도)', (t) => paid(t, 13, 12, '마감특화2')],
-  ['mix', '에디톤 스톤 + 침실 광폭강마루', (t) => paid(t, 13, 12, '마감특화3')],
-];
-const SWITCH = [
-  ['cove', '우물천장 간접조명', (t) => paid(t, 8, 7, '조명특화1')],
-  ['fan', '거실 실링팬', (t) => paid(t, 9, 8, '조명특화2')],
-  ['mid', '현관 3연동 중문', () => '유상 1번 현관특화1'],
-  ['wall', '침실1·2 사이 가변형 벽체', () => '벽을 없앤 통합형은 무상옵션'],
-  ['mat', '거실 매트', () => '연출용이고 분양 옵션이 아니에요'],
-];
 
 // 동·층을 바꾸면 그 층에 있는 타입·라인으로 맞춘다. want는 마지막에 직접 고른 타입
 const pick = (p) => {
@@ -49,7 +33,7 @@ const useMedia = (q) => {
 };
 
 export default function App() {
-  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top';
+  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win';
   const touch = useMedia('(pointer: coarse)'), wide = useMedia('(min-width: 900px)') && !touch, side = useMedia('(min-width: 640px) and (orientation: landscape)') || wide, slim = useMedia('(max-width: 639px)'), flat = useMedia('(max-height: 560px) and (orientation: landscape)') && !wide; // 큰 휴대폰을 눕히거나 태블릿으로 열어도 터치 기기는 휴대폰 배치를 쓴다
   useEffect(() => {
     if (sim) return;
@@ -61,8 +45,8 @@ export default function App() {
     if (!sim) return;
     sim.loose = !wide; // 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
     if (!play) sim.pad = side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 };
-    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
-  }, [play, side, wide, slim, flat, s.panel, top]);
+    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  }, [play, side, wide, slim, flat, s.panel, top, win]);
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
   useEffect(() => {
@@ -92,8 +76,8 @@ const Fail = ({ text }) => (
 );
 
 // 하나만 고르는 단추 묶음. 누르면 바로 움직이는 단추(.acts)와 모양을 다르게 한다
-const Seg = ({ name, list, on, pick: choose, off, n = list.length }) => <div className="seg" style={{ '--n': n }} role="group" aria-label={name}>{list.map(([k, t]) => <button key={k} aria-pressed={on === k} disabled={off?.(k)} onClick={() => choose(k)}>{t}</button>)}</div>;
-const Switch = ({ on, name, note, flip }) => <button role="switch" aria-checked={on} onClick={flip}><span>{name}{note && <small>{note}</small>}</span><i /></button>;
+const Seg = ({ name, list, on, pick: choose, off, n = list.length }) => <div className={`seg${list.length > n && list.length % n === 1 ? ' odd' : ''}`} style={{ '--n': n }} role="group" aria-label={name}>{list.map(([k, t]) => <button key={k} aria-pressed={on === k} disabled={off?.(k)} onClick={() => choose(k)}>{t}</button>)}</div>;
+const Switch = ({ on, name, note, cost, off, flip }) => <button role="switch" aria-checked={on} disabled={off} onClick={flip}><span>{name}{note && <small>{note}</small>}</span>{cost && <b>{cost}</b>}<i /></button>;
 
 // ── 시작 화면 ──
 function Start({ s }) {
@@ -183,25 +167,41 @@ function Hud({ s, wide, touch, slim }) {
         {walk && <div className="row">
           {s.hint && (s.still ? <p className="riding card">{s.hint}</p> : <button className="act" onClick={() => sim.act()}>{!touch && <kbd>E</kbd>}{s.hint}</button>)}
           {car && !keys && !s.lift.moving && <button className="act sub" onClick={() => sim.floors()}>층 버튼 보기</button>}
+          {s.home && !touch && <button className="act sub" onClick={() => sim.look()}>창밖 보기</button>}
         </div>}
-        {!walk && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button><p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
+        {s.view === 'win' && s.win && <Window win={s.win} />}
+        {!walk && s.view !== 'win' && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button><p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
       </div>
     )}
     {!touch && s.help && walk && !s.lift.open && <Help />}
-    {touch && free && s.view !== 'top' && <Stick />}
+    {touch && free && (walk || s.view === 'drone') && <Stick />}
     {touch && free && walk && (
       <div className="thumb">
         <button onClick={() => sim.togglePov()}>{s.fp ? '3인칭' : '1인칭'}<br />보기</button>
         <button className={s.hint && !s.still ? 'on' : ''} disabled={!s.hint || s.still} onClick={() => sim.act()}>상호작용</button>
         <button onPointerDown={() => sim.jump()}>점프</button>
+        {s.home && <button className="look" onClick={() => sim.look()}>창밖<br />보기</button>}
       </div>
     )}
-    {!over && <p className="note">
-      {wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+    {!over && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
+      {s.view === 'drone' ? AROUND : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
       {!touch && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
   </>);
+}
+
+// 창밖 보기: 창 고르기, 좌우 둘러보기, 시야각
+function Window({ win }) {
+  return (
+    <div className="view card">
+      <Seg name="창" list={win.list.map((n) => [n, n])} on={win.n} pick={(n) => sim.look(n)} />
+      <button className="out" onClick={() => sim.setView('walk')}>나가기</button>
+      <div className="acts c3" role="group" aria-label="둘러보기">{[[-1, '왼쪽'], [0, '정면'], [1, '오른쪽']].map(([k, n]) => <button key={k} onClick={() => sim.turnTo(k)}>{n}</button>)}</div>
+      <label>시야각<input type="range" min="24" max={win.max} value={win.fov} aria-valuetext={`${win.fov}도`} onChange={(e) => sim.wide(+e.target.value)} /><output>{win.fov}°</output></label>
+      <p className="mini">{AROUND}</p>
+    </div>
+  );
 }
 
 function MiniMap({ s }) {
@@ -215,7 +215,7 @@ function MiniMap({ s }) {
 
 function Panel({ s, wide, slim }) {
   const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
-  const type = s.inUnit?.type || s.sel.type, walk = s.view === 'walk';
+  const walk = s.view === 'walk';
   if (!s.panel) return <button className="tools" aria-expanded="false" onClick={() => set({ panel: true })}>메뉴</button>;
   return (
     <aside className={`panel card${slim ? ' sheet' : ''}`} aria-label="메뉴">
@@ -223,11 +223,12 @@ function Panel({ s, wide, slim }) {
         <nav>{TABS.map(([k, n]) => <button key={k} aria-pressed={s.tab === k} onClick={() => set({ tab: k })}>{n}</button>)}</nav>
         <button className="fold" onClick={close}>{slim ? '닫기' : '접기'}</button>
       </header>
-      <div className="scroll" key={s.tab}>
+      {s.tab === 'home' ? <Interior s={s} /> : <div className="scroll" key={s.tab}>
         {s.tab === 'go' && <>
           <section>
             <h2>내 세대 선택</h2><Unit s={s} />
             <button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)} 거실로 이동` : '이 층에는 세대가 없어요'}</button>
+            <div className="acts c2">{['거실', '안방'].map((r) => <button key={r} disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.look(r, s.sel); }}>{r} 창밖 보기</button>)}</div>
             <p className="mini">방을 골라서 바로 갈 수도 있어요.</p>
             <div className="acts c3">{ROOMS.map((r) => <button key={r} disabled={!s.sel.line} onClick={() => go(r)}>{r}</button>)}</div>
           </section>
@@ -242,7 +243,7 @@ function Panel({ s, wide, slim }) {
           <section><h2>시간대</h2><Seg name="시간대" list={TIME} on={s.time} pick={(k) => sim.setTime(k)} /></section>
           <section>
             <h2>시점</h2>
-            <Seg name="시점" n={2} list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : s.view} off={(k) => k === 'top' && !s.inUnit && !s.sel.line} pick={(k) => { if (k !== 'fp' && k !== 'tp') return view(k); set({ fp: k === 'fp' }); if (!walk) view('walk'); }} />
+            <Seg name="시점" n={2} list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : s.view} off={(k) => (k === 'top' || k === 'win') && !s.inUnit && !s.sel.line} pick={(k) => { if (k !== 'fp' && k !== 'tp') return view(k); sim.setPov(k === 'fp'); if (!walk) view('walk'); }} />
           </section>
           <section>
             <h2>소리와 도움말</h2>
@@ -253,24 +254,42 @@ function Panel({ s, wide, slim }) {
             </div>
           </section>
         </>}
-        {s.tab === 'home' && <>
-          {!s.inUnit && <section><p className="mini">세대 안에 들어가면 바뀌는 모습이 바로 보여요.</p><button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)} 59${s.sel.type} 들어가기` : '이 층에는 세대가 없어요'}</button></section>}
-          <section>
-            <h2>바닥재</h2>
-            <div className="list">{FLOOR.map(([k, n, tag]) => <button key={k} aria-pressed={s.opt.floor === k} onClick={() => sim.setOpt('floor', k)}><i data-f={k} /><span>{n}<small>{tag(type)}</small></span></button>)}</div>
-          </section>
-          <section>
-            <h2>가구 배치</h2>
-            <Seg name="가구 배치" list={[[false, '빈 집'], [true, '기본 가구']]} on={s.opt.furn} pick={(v) => sim.setOpt('furn', v)} />
-          </section>
-          <section>
-            <h2>조명·벽·매트</h2>
-            <div className="list">{SWITCH.map(([k, n, tag]) => <Switch key={k} name={n} note={tag(type)} on={s.opt[k]} flip={() => sim.setOpt(k, !s.opt[k])} />)}</div>
-          </section>
-        </>}
-      </div>
+      </div>}
     </aside>
   );
+}
+
+// ── 인테리어 옵션 ── 묶음마다 옵션을 접어 두고, 마지막에 만진 옵션을 아래 초록 버튼으로 보러 간다
+function Interior({ s }) {
+  const type = s.inUnit?.type || s.sel.type, opt = fitOpt(s.opt, type), list = OPTIONS.filter((o) => o.cat === s.cat), rows = bill(opt, type);
+  const [id, setId] = useState(''), aim = list.find((o) => o.id === id) || list[0], put = (o, v) => { setId(o.id); sim.setOpt(o.id, v); };
+  return <>
+    <div className="cats"><Seg name="옵션 묶음" list={CATS} on={s.cat} pick={(cat) => set({ cat })} /></div>
+    <div className="scroll" key={s.cat}>
+      {!s.inUnit && <p className="mini into">{s.sel.line ? `보러 가기를 누르면 ${selName(s.sel)}로 들어가요. 세대는 이동 탭에서 바꿀 수 있어요.` : '고른 층에 세대가 없어요. 이동 탭에서 다른 층을 골라 주세요.'}</p>}
+      {list.map((o, i) => {
+        const v = opt[o.id]; if (!o.list) { const off = price(o, true, type) === null; return <div className="list one" key={o.id}><Switch name={o.name} note={off ? '59A에만 있는 옵션이에요' : o.note} cost={off ? '' : tagOf(o, true, type)} on={v} off={off} flip={() => put(o, !v)} /></div>; }
+        return (
+          <details key={o.id} open={!i}>
+            <summary onClick={() => setId(o.id)}><span>{o.name}<small>{o.list.find((q) => q[0] === v)[1]}</small></span><b>{tagOf(o, v, type)}</b></summary>
+            <div className="list" role="group" aria-label={o.name}>{o.list.filter((q) => price(o, q[0], type) !== null).map(([k, n, note]) => <button key={k} aria-pressed={v === k} onClick={() => put(o, k)}>{o.id === 'floor' && <i data-f={k} />}<span>{n}{note && <small>{note}</small>}</span><b>{tagOf(o, k, type)}</b></button>)}</div>
+          </details>
+        );
+      })}
+      {rows.length > 0 && (
+        <section>
+          <h2>고른 유상옵션</h2>
+          <ul className="picked">{rows.map(([n, c]) => <li key={n}><span>{n}</span><b>{won(c)}</b></li>)}</ul>
+          <div className="acts"><button onClick={() => sim.setOpt(Object.fromEntries(OPTIONS.filter((o) => o.cat !== 'show').map((o) => [o.id, BASE[o.id]])))}>모두 기본으로 되돌리기</button></div>
+        </section>
+      )}
+      <p className="mini into">금액은 입주자모집공고문의 추가선택품목 표를 옮긴 것이고, 부가가치세 포함·취득세 별도예요. 모습은 공식 사진과 도면을 보고 그린 예시라 실제와 다를 수 있어요.</p>
+    </div>
+    <footer className="bill">
+      <p aria-live="polite"><small>59{type} 유상옵션 {rows.length}개 합계</small><b>{rows.length ? won(total(rows)) : '0원'}</b></p>
+      <button className="main" disabled={!s.inUnit && !s.sel.line} onClick={() => sim.see(aim.id)}>{aim.name} 보러 가기</button>
+    </footer>
+  </>;
 }
 
 // ── 엘리베이터 ──
@@ -311,7 +330,7 @@ function Stick() {
 
 // ── 자료 안내 ──
 const KINDS = { 확인: '공식 자료에 적힌 내용', 추정: facts.meta.estimate, 미확인: '공식 자료에서 찾지 못한 내용', 연출: '보기 좋게 넣은 배경과 소품' };
-const SRC = { N: '입주자모집공고문', M: '마감재리스트', H: '공식 홈페이지', P: '세대안내', V: 'E-모델하우스' };
+const SRC = { N: '입주자모집공고문', M: '마감재리스트', H: '공식 홈페이지', P: '세대안내', V: 'E-모델하우스', G: '국토교통부고시 제2025-940호', R: '국토교통부고시 제2024-678호', Y: '남양주시청 토지이용계획', L: 'LH 토지이용계획도' };
 const Tag = ({ k }) => <span className="tag" data-k={k}>{k}</span>;
 function Notice() {
   const box = useRef(null), [only, setOnly] = useState(''), all = facts.sections.flatMap((q) => q.items), close = () => set({ notice: false });
@@ -325,7 +344,7 @@ function Notice() {
           <div className="kinds">{Object.entries(KINDS).map(([k, v]) => <button key={k} aria-pressed={only === k} onClick={() => setOnly(only === k ? '' : k)}><span><Tag k={k} /> {all.filter((r) => r[2] === k).length}개</span><small>{v}</small></button>)}</div>
           {facts.sections.map((q) => {
             const rows = q.items.filter((r) => !only || r[2] === only);
-            return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPV]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
+            return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPVGRYL]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
           })}
           <section>
             <h2>참고한 공식 자료</h2>

@@ -1,8 +1,8 @@
 // 나무, 가로등, 벤치, 차, 자전거처럼 여러 번 쓰는 소품과 단지 밖 배경
 import * as THREE from 'three';
 import { Geo, tex, rng, LOW, canvas } from './kit.js';
-import { AREA } from './ground.js';
-import { southZ } from '../data/site.js';
+import { AREA, lots } from './ground.js';
+import { RIVER } from '../data/around.js';
 
 function blob(g, x, y, z, r, c, dark, seed, sy = 0.86, q = LOW ? 1 : 2) { // 살짝 울퉁불퉁한 잎 덩어리
   const b = new THREE.IcosahedronGeometry(1, q), p = b.attributes.position;
@@ -18,11 +18,12 @@ const TREES = {
   cone: (g) => { g.cyl('leaf', 0, 0, 0, 0.09, 0.07, 0.5, '#6f5a4e', 6); blobs(g, [[0, 0.95, 0, 0.74], [0.04, 1.75, 0.02, 0.6], [-0.02, 2.5, 0, 0.4]], '#7fa365', '#587d4c', 3, 1.12); },
   bush: (g) => blobs(g, [[0, 0.38, 0, 0.55], [0.5, 0.3, 0.15, 0.42], [-0.45, 0.3, -0.1, 0.44]], '#9bb968', '#738f50', 5, 0.75, 1),
   flower: (g) => blobs(g, [[0, 0.32, 0, 0.45], [0.4, 0.26, 0.1, 0.34]], '#efc2c8', '#93a96a', 8, 0.72, 1),
+  far: (g) => blobs(g, [[0, 3.1, 0, 2.3]], '#94b064', '#66874c', 6, 1.2, 1), // 단지 밖 먼 나무
 };
 export function plant(root, kind, list, mats) { // 구역마다 따로 묶어서 화면 밖에 있는 나무는 그리지 않는다
   const g = new Geo(); TREES[kind](g); const leaf = g.geo('leaf'), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), r = rng(kind.length * 13), cells = {};
   for (const [x, z, s] of list) { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.92 + r() * 0.2), s)); (cells[`${Math.round(x / 45)},${Math.round(z / 45)}`] ||= []).push([m, c.setHSL(0.13 + r() * 0.05, 0.12, 0.86 + r() * 0.14).clone()]); }
-  for (const a of Object.values(cells)) { const o = new THREE.InstancedMesh(leaf, mats.leaf, a.length); a.forEach(([m, k], i) => { o.setMatrixAt(i, m); o.setColorAt(i, k); }); o.castShadow = o.receiveShadow = true; o.name = 'tree-' + kind; root.add(o); }
+  for (const a of Object.values(cells)) { const o = new THREE.InstancedMesh(leaf, mats.leaf, a.length); a.forEach(([m, k], i) => { o.setMatrixAt(i, m); o.setColorAt(i, k); }); o.castShadow = o.receiveShadow = kind !== 'far'; o.name = 'tree-' + kind; root.add(o); }
 }
 export function repeat(root, g, mats, list, cast = true) { // [x, z, 각도, y]
   for (const k of g.parts.keys()) { const o = new THREE.InstancedMesh(g.geo(k), mats[k], list.length), m = new THREE.Matrix4(); list.forEach(([x, z, r = 0, y = 0], i) => o.setMatrixAt(i, m.makeRotationY(-r).setPosition(x, y, z))); o.castShadow = cast && !mats[k].noCast; o.receiveShadow = true; o.frustumCulled = false; root.add(o); }
@@ -44,18 +45,17 @@ export function bike(g, x, z, col) {
   const rod = (r, l, y, zz, rx) => g.add('metal', new THREE.CylinderGeometry(r, r, l, 6), x, y, z + zz, col, { rx }); rod(0.02, 0.72, 0.52, 0, Math.PI / 2 - 0.25); rod(0.02, 0.5, 0.56, -0.2, 0.35); rod(0.018, 0.66, 0.62, 0.42, -0.2);
   g.box('rubber', x - 0.07, 0.8, z - 0.42, x + 0.07, 0.86, z - 0.18, '#33383a'); g.box('metal', x - 0.25, 0.92, z + 0.36, x + 0.25, 0.95, z + 0.39, '#6c7174');
 }
-// 단지 밖: 도로·하천·빈 용지와 먼 산. 분위기용 배경이며 시설을 새로 만들지 않는다
+// 단지 밖 땅: 예정 용지와 길, 사능천(data/around.js), 분위기용 들판과 먼 산
 export function farLand(root) {
-  const S = 1500, c = canvas(1024, 1024, (g) => {
-    const k = 1024 / S; g.setTransform(k, 0, 0, k, 512, 512); g.fillStyle = '#a9b189'; g.fillRect(-S, -S, S * 2, S * 2); const r = rng(9);
+  const S = 1500, P = LOW ? 1536 : 3072, c = canvas(P, P, (g) => {
+    const k = P / S; g.setTransform(k, 0, 0, k, P / 2, P / 2); g.fillStyle = '#a9b189'; g.fillRect(-S, -S, S * 2, S * 2); const r = rng(9);
     for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${['142,158,104', '186,186,146', '130,150,100', '196,186,152'][(r() * 4) | 0]},${0.16 + r() * 0.24})`; g.save(); g.translate((r() - 0.5) * S, (r() - 0.5) * S); g.rotate(0.3); g.fillRect(-20, -14, 20 + r() * 60, 14 + r() * 50); g.restore(); }
-    const line = (w, col, p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); }, west = [[-250, -750], [-172, -300], [-128.5, -84], [-100, 84], [-60, 300], [30, 750]], south = [[-900, 124], [-300, 92], [AREA.x0, southZ(AREA.x0)], [AREA.x1, southZ(AREA.x1)], [420, 96], [900, 158]];
-    line(30, '#c9c5bd', west); line(23, '#62656a', west); line(16, '#c9c5bd', south); line(12, '#77655d', south); line(6, '#cfcabf', [[104, -110], [103, -20], [97, 60], [94, 84]]); line(6, '#cfcabf', [[-150, -66], [-118, -70], [118, -43], [240, -14]]);
+    lots(g);
   });
   const s = new THREE.Shape([[-S / 2, -S / 2], [S / 2, -S / 2], [S / 2, S / 2], [-S / 2, S / 2]].map(([x, y]) => new THREE.Vector2(x, y))); s.holes.push(new THREE.Path([[AREA.x0, -AREA.z1], [AREA.x1, -AREA.z1], [AREA.x1, -AREA.z0], [AREA.x0, -AREA.z0]].map(([x, y]) => new THREE.Vector2(x, y))));
   const g = new THREE.ShapeGeometry(s), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / S + 0.5, p.getY(i) / S + 0.5); g.rotateX(-Math.PI / 2);
   const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex(c, 1, 1, false), roughness: 1, envMapIntensity: 0.3 })); o.receiveShadow = true; root.add(o);
   const strip = (v, n, col, o) => { const ix = [], b = new THREE.BufferGeometry(); for (let i = 1; i < v.length / 6; i++) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); b.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); b.setIndex(ix); const m = new THREE.Mesh(b, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, ...o })); m.frustumCulled = false; root.add(m); };
-  { const pts = [[-600, -210], [-320, -178], [-120, -150], [60, -132], [240, -96], [420, -30], [600, 60]], w = 17, v = [], n = []; pts.forEach(([x, z], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; v.push(x - nx * w, 0.05, z - nz * w, x + nx * w, 0.05, z + nz * w); n.push(0, 1, 0, 0, 1, 0); }); strip(v, n, '#7fa5b5', { roughness: 0.12, metalness: 0.15 }); }
+  { const v = [], n = []; for (const [x, , a, b] of RIVER) { v.push(x, 0.05, a, x, 0.05, b); n.push(0, 1, 0, 0, 1, 0); } strip(v, n, '#7fa5b5', { roughness: 0.12, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }); }
   for (const [R, h, col, sd] of [[700, 120, '#8fa39a', 3], [610, 62, '#93a78d', 8]]) { const v = [], n = []; for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2, y = h * (0.35 + 0.3 * Math.sin(a * 3 + sd) + 0.22 * Math.sin(a * 7 + sd * 2) + 0.13 * Math.sin(a * 17 + sd * 3)); v.push(Math.cos(a) * R, -2, Math.sin(a) * R, Math.cos(a) * (R + 30), Math.max(4, y), Math.sin(a) * (R + 30)); for (let k = 0; k < 2; k++) n.push(-Math.cos(a) * 0.5, 0.8, -Math.sin(a) * 0.5); } strip(v, n, col, { roughness: 1, envMapIntensity: 0.2 }); }
 }
