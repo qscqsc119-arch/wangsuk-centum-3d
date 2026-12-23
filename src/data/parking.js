@@ -22,7 +22,8 @@ export const overlap = (p, q) => { for (const [x, z] of [...axes(p), ...axes(q)]
 
 // 코어가 차지하는 자리와 출입문 앞 통로 (막대 안 좌표는 core.js와 같다)
 export function coreRects(dong, c, pad = 0) {
-  const w = D.DONGS[dong].wings[c.w], q = (x0, z0, x1, z1) => [[x0 - pad, z0 - pad], [x1 + pad, z0 - pad], [x1 + pad, z1 + pad], [x0 - pad, z1 + pad]].map(([x, z]) => D.toWorld(w, c.u + x, z));
+  const w = D.DONGS[dong].wings[c.w], q = (x0, z0, x1, z1) => [[x0 - pad, z0 - pad], [x1 + pad, z0 - pad], [x1 + pad, z1 + pad], [x0 - pad, z1 + pad]].map(([x, z]) => D.toWorld(w, c.u + (c.flip ? -x : x), z));
+  if (c.near) return { body: [q(-0.25, -14.05, 2.6, -6.3), q(2.3, -17.2, 5.65, -6.6), q(0, -7, 3.05, -0.7)], front: q(-1.7, -16.8, 2.3, -14.6) };
   return c.id === 1 ? { body: [q(-2.6, -14.2, 0.1, -6.3), q(0, c.alt ? -16.2 : -17.2, 3.05, -0.7), q(2.8, -9.5, 4.65, -7.1)], front: q(-4, c.alt ? -16.1 : -16.8, 0, c.alt ? -14 : -14.6) } : { body: [q(-4.2, -14.55, -0.75, -6.3), q(-1, -12.5, 4.2, -6.3)], front: q(-0.6, -16.4, 1.3, -12.4) };
 }
 function obstacles(lv) {
@@ -34,7 +35,7 @@ function obstacles(lv) {
 const cache = {};
 export function layout(lv) {
   if (cache[lv]) return cache[lv];
-  const ob = obstacles(lv), all = [], cols = [], doors = D.DONG_IDS.flatMap((d) => D.DONGS[d].cores.map((c) => D.toWorld(D.DONGS[d].wings[c.w], c.u + (c.id === 1 ? -1 : 0.3), c.id === 1 ? -15.5 : -13.5)));
+  const ob = obstacles(lv), all = [], cols = [], doors = D.DONG_IDS.flatMap((d) => D.DONGS[d].cores.map((c) => D.toWorld(D.DONGS[d].wings[c.w], c.u + (c.near ? 1.3 : c.id === 1 ? -1 : c.flip ? -0.3 : 0.3), c.id === 1 ? -15.5 : -13.5)));
   const hit = (p) => ob.some((q) => overlap(p, q));
   AISLES.forEach((az, i) => {
     const [x0, x1] = EXT[lv][i];

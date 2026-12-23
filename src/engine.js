@@ -265,7 +265,7 @@ export class Sim {
     const keep = get().view === 'win', w = (this.win = this.unit.view(n)), tilt = keep ? this.pitch : clamp(-w.eye[1] * 0.0026, -0.2, -0.03); set({ view: 'win' }); this.place(w.x, this.unit.y, w.z, w.yaw); this.pitch = tilt; this.aim = null; if (!keep) this.wv = this.wf = Math.min(76, this.wmax() * 0.92); this.wide(this.wf);
   }
   wmax() { return Math.min(100, (2 * Math.atan(this.cam.aspect * 1.035)) / rad); } // 가로 시야각 상한: 세로가 92도를 넘으면 위아래가 늘어나 보인다
-  wide(v) { const max = Math.round(this.wmax()), q = get().win, n = this.win.n, fov = Math.round((this.wf = clamp(v, 24, max))); if (q?.n !== n || q.fov !== fov || q.max !== max) set({ win: { n, list: this.unit.views().map((k) => k.n), fov, max } }); }
+  wide(v) { const max = Math.round(this.wmax()), q = get().win, n = this.win.n, list = this.unit.views().map((k) => k.n), fov = Math.round((this.wf = clamp(v, 24, max))); if (q?.n !== n || q.fov !== fov || q.max !== max || q.list.join() !== list.join()) set({ win: { n, list, fov, max } }); }
   turnTo(k) { this.aim = this.win.yaw + k * clamp(Math.abs(this.win.lim[+(k > 0)]) - (this.wf * rad) / 2, 0.5, 1.1); } // -1 왼쪽, 0 정면, 1 오른쪽. 화면 끝이 창틀에 닿는 데까지 돌린다
   // where: 단지 지점(gate·plaza·play) / b1 / b2 / lobby / 세대 방 이름
   async go(where, sel = get().sel, win) { // win: 창 이름을 주면 그 창가에 서서 바깥을 본다
@@ -274,7 +274,7 @@ export class Sim {
       this.core.reset(); sound.hum(0); const id = sel.line ? D.unitInfo(sel.dong, sel.line).core.id : 1;
       if (D.SPOTS[where]) { this.closeUnit(); this.area = 'site'; this.spot(where); }
       else if (where === 'b1' || where === 'b2') { const f = where === 'b1' ? -1 : -2, e = entry(sel.dong, id, f, id === 1 ? 4.6 : 3.4); this.closeUnit(); this.area = 'park'; this.core.show(sel.dong, id, f); this.place(e.x, e.y, e.z, e.yaw); }
-      else if (where === 'lobby') { const e = entry(sel.dong, id, 1, -1.55); this.closeUnit(); this.area = 'hall'; this.core.show(sel.dong, id, 1); const [lx, , lz] = this.core.front(1.0), [x, z] = id === 1 ? [e.x + (lx - e.x) * 0.34, e.z + (lz - e.z) * 0.34] : D.toWorld(this.core.w, this.core.c.u + 0.1, -8.35); this.place(x, e.y, z, Math.atan2(lx - x, -(lz - z))); }
+      else if (where === 'lobby') { const e = entry(sel.dong, id, 1, -1.55); this.closeUnit(); this.area = 'hall'; this.core.show(sel.dong, id, 1); const [lx, , lz] = this.core.front(1.0), [x, z] = id === 1 ? [e.x + (lx - e.x) * 0.34, e.z + (lz - e.z) * 0.34] : D.toWorld(this.core.w, this.core.c.u + (this.core.c.flip ? -0.1 : 0.1), -8.35); this.place(x, e.y, z, Math.atan2(lx - x, -(lz - z))); }
       else { if (!sel.line) throw new Error('이 층에는 고른 타입의 세대가 없어요'); this.core.show(sel.dong, id, sel.floor); this.openUnit(sel.dong, sel.line, sel.floor); this.area = 'unit'; win ? this.stand(win) : this.sit(where); }
       if (!win) set({ view: 'walk' }); this.locate(true); await wait(60);
     } catch (e) { console.error(e); toast(e.message); } finally { this.busy = false; set({ fade: false }); }

@@ -26,19 +26,20 @@ export const floorName = (f) => (f < 0 ? `지하 ${-f}층` : `${f}층`);
 const W = (1074 - 38) * K, P = 0.15; // 59A 폭, 벽을 겹치는 폭
 const wing = (kx, ky, deg, shift = 0) => { const [x, z] = Q(kx, ky), r = (deg * Math.PI) / 180; return { x: x + shift * Math.cos(r), z: z + shift * Math.sin(r), r }; };
 const n = (a) => ({ m: 'n', a, b: 0 }), m = (a) => ({ m: 'm', a: a + W, b: 0 });
-const c1 = (u0, first) => ({ 2: { m: 'r', a: u0 + 2.75, b: 0 }, 1: first === 'A' ? { m: 'rm', a: u0 + 9.0, b: -25.61 } : { m: 'r', a: u0 + 0.3, b: -12.28 } });
+const c1 = (u0, first, dx = 0) => ({ 2: { m: 'r', a: u0 + 2.75, b: 0 }, 1: first === 'A' ? { m: 'rm', a: u0 + 9.0, b: -25.61 } : { m: 'r', a: u0 + 0.3 + dx, b: -12.28 } });
+// 코어 모양은 core.js에 있다. flip: 승강기와 계단실의 좌우가 다른 동과 반대 / near: 승강기가 3호 바로 옆에 있어 홀과 1호가 오른쪽으로 2.6m 물러난 모양
 
 export const DONGS = {
   1701: {
     wings: [wing(1005, 714, 35)],
-    units: { 4: [0, n(0)], 3: [0, m(W - P)], ...on(0, c1(2 * W - P)) },
-    cores: [{ id: 1, w: 0, u: 2 * W - P, lines: [1, 2], top: 9 }, { id: 2, w: 0, u: W - P / 2, lines: [3, 4], top: 14 }],
+    units: { 4: [0, n(0)], 3: [0, m(W - P)], ...on(0, c1(2 * W - P, 'B', 2.6)) },
+    cores: [{ id: 1, w: 0, u: 2 * W - P, lines: [1, 2], top: 9, near: true }, { id: 2, w: 0, u: W - P / 2, lines: [3, 4], top: 14 }],
     first: { 1: '그로잉센터', 3: '관리사무소' },
   },
   1702: {
     wings: [wing(829, 288, 35)],
     units: { 5: [0, n(0)], 4: [0, m(W - P)], 3: [0, n(2 * W - 2 * P)], ...on(0, c1(3 * W - 2 * P)) },
-    cores: [{ id: 1, w: 0, u: 3 * W - 2 * P, lines: [1, 2, 3], top: 29 }, { id: 2, w: 0, u: W - P / 2, lines: [4, 5], top: 26 }],
+    cores: [{ id: 1, w: 0, u: 3 * W - 2 * P, lines: [1, 2, 3], top: 29 }, { id: 2, w: 0, u: W - P / 2, lines: [4, 5], top: 26, flip: true }],
     first: { 1: '키즈클럽(어린이집)', 2: '키즈클럽(어린이집)', 5: '시니어클럽(경로당)' },
   },
   1703: {
@@ -86,7 +87,10 @@ export const GATE = { x0: 0.2, x1: 29.7, z0: 48.8, z1: 51.9 };
 export const SHOPS = [Q(940, 840), Q(1067, 840), Q(1067, 862), Q(1112, 862), Q(1112, 898), Q(940, 898)];
 export const KIDS_STATION = [Q(983, 700), Q(1020, 650), Q(1040, 665), Q(1003, 714)];
 export const KIDS_CLUB = [Q(1180, 300), Q(1275, 367), Q(1230, 432), Q(1220, 422), Q(1155, 520), Q(1135, 500)];
-export const GROWING = [Q(1345, 722), Q(1365, 737), Q(1280, 857), Q(1265, 845)];
+// 동에 붙은 1층 부속 건물: [동, 막대 좌표 x0, z0, x1, z1, 높이, 이름, 이름을 앞쪽에 붙이는지]
+export const SIDE = [['1701', 17.6, -14.4, 26.3, -8.75, 3.9, '관리사무소', false], ['1702', 3.5, -0.05, 10.2, 3.2, 3.6, '시니어클럽(경로당)', true], ['1702', 3.1, -11.2, 9.1, -8.65, 3.6, '', false]];
+export const sidePoly = ([d, x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => toWorld(DONGS[d].wings[0], x, z));
+export const GROWING = sidePoly(['1701', 38.73, -25.4, 41.2, -7.45]);
 export const RECYCLE = [[...V(212, 325), 0.6], [...V(255, 580), 0.05], [...V(980, 798), 0.05], [...V(1086, 578), 0.6]]; // 재활용품 보관소 [위치 추정]
 export const PAVILION = [[...V(719, 248), 0.6], [...V(590, 465), 0.6], [...V(1213, 550), 0.6]];
 export const PARASOL = [V(768, 245), V(1268, 562), V(1288, 626)];

@@ -27,7 +27,7 @@ export function windowOn(g, side, at, a, b, y0, y1, kind, id, depth = 0.12) {
   face(g, 'glass', side, at - s * (depth - 0.02), a + F * 0.8, b - F * 0.8, y0 + F * 0.8, y1 - F * 0.8, '#ffffff', id);
 }
 // 승강로와 계단실 자리: 코어 기준 [x0, z0, x1, z1, 홀과 맞닿아 그리지 않는 면]
-export const shaftRects = (id) => (id === 1 ? [[-2.55, -14.1, 0.05, -8.75, 'e'], [0.26, -6.55, 2.72, -0.8, 'n']] : [[-4.1, -14.45, -0.6, -12.3, ''], [-4.1, -12.3, -0.8, -8.8, ''], [1.4, -12.45, 4.1, -8.8, 'w']]);
+export const shaftRects = (c) => (c.id === 1 ? [c.near ? [-0.2, -13.95, 2.35, -8.75, 'e'] : [-2.55, -14.1, 0.05, -8.75, 'e'], [0.26, -6.55, 2.72, -0.8, 'n']] : [[-4.1, -14.45, -0.6, -12.3, ''], [-4.1, -12.3, -0.8, -8.8, ''], [1.4, -12.45, 4.1, -8.8, 'w']].map(([a, b, d, e, s]) => (c.flip ? [-d, b, -a, e, s && 'e'] : [a, b, d, e, s])));
 export function shaftHit(space, w, u, [a, b, c, d, skip], y0, y1) { // 엘리베이터 쪽(홀과 맞닿은 e·w)은 비워 두고 둘레만 막는다
   const t = 0.12, hit = (x0, z0, x1, z1) => space.local(w, u + x0, z0, u + x1, z1, y0, y1); if (skip !== 'e' && skip !== 'w') return hit(a, b, c, d);
   hit(a, b, c, b + t); hit(a, d - t, c, d); skip === 'e' ? hit(a, b, a + t, d) : hit(c - t, b, c, d);
@@ -55,22 +55,28 @@ function facade(type, mir) {
   return g;
 }
 // 코어(계단·승강로·홀) 한 층. x는 코어 기준점에서 오른쪽, z는 앞쪽(-v)
-function coreModule(id, alt) {
+const kindOf = (c) => (c.near ? 'near' : c.flip ? 'flip' : c.alt ? 'alt' : c.id);
+function coreModule(kind) {
   const g = new Geo(), H = STOREY, w = '#d2ccc2', d = '#a49b90'; let n = 40;
   const wall = (side, at, a, b, win, col = w) => { if (!win) return face(g, 'wall', side, at, a, b, 0, H, col); face(g, 'wall', side, at, a, win[0], 0, H, col); face(g, 'wall', side, at, win[1], b, 0, H, col); face(g, 'wall', side, at, win[0], win[1], 0, win[2], d); face(g, 'wall', side, at, win[0], win[1], win[3], H, d); windowOn(g, side, at, win[0], win[1], win[2], win[3], 'mid', n++); };
-  if (id === 1) {
-    const top = alt ? -16.05 : -17.05;
+  g.at(0, 0, 0, 0, () => {
+  if (kind === 'near') {
+    wall('s', -0.8, 0, 2.75, [0.85, 1.9, 0.9, 2.2], d); wall('w', -0.2, -13.95, -8.2, null); wall('n', -13.95, -0.2, 2.35, null); wall('w', 2.35, -17.05, -13.95, [-15.75, -14.5, 0.95, 2.15]); wall('n', -17.05, 2.35, 2.95, null);
+    g.prism('wall', [[-0.2, -8.2], [0, -8.2], [0, -0.8], [2.8, -0.8], [2.8, -7.3], [4.45, -7.3], [4.45, -12.3], [5.5, -12.3], [5.5, -17.05], [2.35, -17.05], [2.35, -13.95], [-0.2, -13.95]], -0.14, -0.12, C.slab, C.slab, false, true);
+  } else if (kind === 1 || kind === 'alt') {
+    const top = kind === 'alt' ? -16.05 : -17.05;
     wall('s', -0.8, 0, 2.75, [0.85, 1.9, 0.9, 2.2], d); wall('w', -2.55, -14.1, -8.2, null); wall('n', -14.1, -2.55, 0.05, null); wall('w', 0.05, top, -14.1, [-15.75, -14.5, 0.95, 2.15]);
     g.prism('wall', [[-2.55, -8.2], [0, -8.2], [0, -0.8], [2.8, -0.8], [2.8, top], [0.05, top], [0.05, -14.1], [-2.55, -14.1]], -0.14, -0.12, C.slab, C.slab, false, true);
   } else {
     wall('w', -4.1, -14.45, -8.6, null); wall('n', -14.45, -4.1, -0.6, [-2.9, -1.8, 0.9, 2.2]); wall('e', -0.6, -14.45, -12.45, null); wall('n', -12.45, -0.6, 1.1, [-0.35, 0.85, 0.95, 2.15]); wall('n', -12.45, 1.1, 4.1, null); wall('e', 4.1, -12.45, -8.6, null);
     g.prism('wall', [[-4.1, -6.4], [4.1, -6.4], [4.1, -12.45], [-0.6, -12.45], [-0.6, -14.45], [-4.1, -14.45]], -0.14, -0.12, C.slab, C.slab, false, true);
   }
+  }, kind === 'flip' ? -1 : 1);
   return g;
 }
 export const MASS = { A: [[38, 175, 183, 817], [183, 141, 785, 817], [785, 292, 889, 817], [889, 310, 1074, 817]], B: [[30, 314, 397, 758], [296, 758, 397, 839], [397, 116, 1072, 839]], C: [[37, 101, 602, 705], [602, 231, 1003, 751], [98, 705, 613, 823], [232, 823, 613, 857]] };
 const PIER = {
-  A: [[38, 690, 70, 817], [322, 690, 352, 817], [614, 690, 648, 817], [826, 690, 856, 817], [1042, 690, 1074, 817], [38, 175, 70, 290], [318, 141, 350, 260], [610, 141, 642, 260], [756, 141, 788, 260]],
+  A: [[38, 690, 70, 817], [322, 690, 352, 817], [614, 690, 648, 817], [826, 690, 856, 817], [1042, 690, 1074, 817], [38, 175, 70, 290], [318, 141, 350, 260], [610, 141, 642, 260], [753, 141, 785, 260]],
   B: [[30, 640, 62, 758], [296, 720, 328, 839], [500, 720, 532, 839], [724, 720, 756, 839], [1040, 720, 1072, 839], [1040, 116, 1072, 240], [790, 116, 822, 240], [520, 116, 552, 240], [30, 314, 62, 430]],
   C: [[37, 101, 150, 131], [37, 340, 69, 430], [37, 620, 69, 705], [470, 101, 602, 131], [971, 231, 1003, 340], [971, 640, 1003, 751], [745, 640, 777, 751], [581, 751, 613, 857], [232, 750, 264, 857], [98, 705, 130, 823]],
 };
@@ -98,7 +104,7 @@ export function buildTowers(space) {
     }
   };
   const tone = (dong, f) => new THREE.Color(f <= (dong === '1701' ? 2 : 3) ? '#a19a91' : '#ffffff');
-  const bag = { A0: [], A1: [], B0: [], C0: [] }, cores = { 1: [], alt: [], 2: [] };
+  const bag = { A0: [], A1: [], B0: [], C0: [] }, cores = { 1: [], alt: [], near: [], 2: [], flip: [] };
   const S = new Geo(); // 한 번만 그리는 부분: 1층, 지붕, 옥탑
   const solar = tex(canvas(256, 256, (g) => { g.fillStyle = '#c9ced2'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2; i++) { const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, '#22344c'); gr.addColorStop(1, '#2f4664'); g.fillStyle = gr; g.fillRect(4 + i * 128, 4, 120, 248); g.strokeStyle = 'rgba(190,205,222,.35)'; g.lineWidth = 1; for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(4 + i * 128 + k * 20, 4); g.lineTo(4 + i * 128 + k * 20, 252); g.stroke(); } for (let k = 1; k < 12; k++) { g.beginPath(); g.moveTo(4 + i * 128, 4 + k * 20.6); g.lineTo(124 + i * 128, 4 + k * 20.6); g.stroke(); } } }), 2.2, 2.2);
   const M = { ...O, solar: new THREE.MeshStandardMaterial({ map: solar, vertexColors: true, roughness: 0.22, metalness: 0.3 }) };
@@ -132,11 +138,11 @@ export function buildTowers(space) {
     }
     for (const c of D.cores) {
       const w = D.wings[c.w], wm = wingMatrix(w), at = (y) => wm.clone().multiply(new THREE.Matrix4().makeTranslation(c.u, y, 0)), first = c.id === 2 && D.first[c.lines[0]] === 'unit';
-      for (let f = 2; f <= c.top; f++) cores[c.alt ? 'alt' : c.id].push({ key: `${dong}-c${c.id}-${f}`, m: at(floorY(dong, f)), c: tone(dong, f) });
+      for (let f = 2; f <= c.top; f++) cores[kindOf(c)].push({ key: `${dong}-c${c.id}-${f}`, m: at(floorY(dong, f)), c: tone(dong, f) });
       const top = floorY(dong, c.top) + STOREY, old = S.m; S.m = at(0);
       // 1층 코어 외벽(계단·승강로)과 옥탑
-      for (const [a, b, e, d, skip] of shaftRects(c.id)) { S.box('stone', a, 0, b, e, base2, d, '#a59e94', skip); shaftHit(space, w, c.u, [a, b, e, d, skip], 0, base2); }
-      const TB = c.id === 1 ? [-2.6, -14.2, 2.9, -3.6] : [-4.2, -14.5, 4.2, -5.2];
+      for (const [a, b, e, d, skip] of shaftRects(c)) { S.box('stone', a, 0, b, e, base2, d, '#a59e94', skip); shaftHit(space, w, c.u, [a, b, e, d, skip], 0, base2); }
+      const TB = c.near ? [-0.25, -12.2, 4.5, -6.9] : c.id === 1 ? [-2.6, -14.2, 2.9, -3.6] : [-4.2, -14.5, 4.2, -5.2];
       S.box('wall', TB[0], top - 0.1, TB[1], TB[2], top + 4.7, TB[3], '#e4e1da'); S.box('wall', TB[0] - 0.12, top + 4.7, TB[1] - 0.12, TB[2] + 0.12, top + 5.0, TB[3] + 0.12, C.white); S.box('wall', TB[0] + 0.5, top + 5, TB[1] + 0.6, TB[0] + 2.4, top + 6.2, TB[1] + 3.2, '#cfcbc3');
       S.m = old;
       const c0 = Math.cos(w.r), s0 = Math.sin(w.r); // 옥탑 동 번호
@@ -148,7 +154,7 @@ export function buildTowers(space) {
     const l = label(dong, 6.4, 2.6, { bg: null, fg: '#54595b', size: 0.92, weight: 800 }), [x, z] = toWorld(u.wing, -0.06, -4.1); l.position.set(x, y, z); l.rotation.y = -u.wing.r - Math.PI / 2; root.add(l);
   }
   inst(facade('A', false), bag.A0, 'a'); inst(facade('A', true), bag.A1, 'aa'); inst(facade('B', false), bag.B0, 'bbb'); inst(facade('C', false), bag.C0, 'cccc');
-  inst(coreModule(1, false), cores[1], 'k1'); inst(coreModule(1, true), cores.alt, 'k1a'); inst(coreModule(2), cores[2], 'k22');
+  inst(coreModule(1), cores[1], 'k1'); inst(coreModule('alt'), cores.alt, 'k1a'); inst(coreModule('near'), cores.near, 'k1n'); inst(coreModule(2), cores[2], 'k22'); inst(coreModule('flip'), cores.flip, 'k2f');
   S.build(M, { group: root });
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), hidden = [];
   return {
@@ -159,9 +165,9 @@ export function buildTowers(space) {
   };
 }
 const shrink = ([x, z], poly, d) => { let cx = 0, cz = 0; for (const p of poly) { cx += p[0] / poly.length; cz += p[1] / poly.length; } const l = Math.hypot(cx - x, cz - z); return [x + ((cx - x) * d) / l, z + ((cz - z) * d) / l]; };
-// 1층 부대시설: 기단 + 유리 + 기둥살
+// 1층 부대시설: 기단 + 유리 + 기둥살(바깥으로는 2cm만 나온다. 더 나오면 옆 홀의 벽을 뚫는다)
 export function shopfront(g, poly, h, { base = 0.32, stone = '#b9b2a8', band = '#e8e5de' } = {}) {
-  const gh = Math.min(h - 0.5, 3.0);
+  const gh = Math.min(h - 0.5, 3.0), cw = poly.reduce((s, a, i) => { const b = poly[(i + 1) % poly.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) > 0;
   g.prism('stone', poly, 0, base, stone, null); g.prism('shop', poly.map((q) => shrink(q, poly, 0.1)), base, gh, '#ffffff', null); g.prism('wall', poly, gh, h, band, band, true, true);
-  poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.55)), r = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let k = 0; k <= n; k++) g.at(a[0] + ((b[0] - a[0]) * k) / n, 0, a[1] + ((b[1] - a[1]) * k) / n, -r, (q) => q.box('metal', -0.035, base, -0.06, 0.035, gh, 0.06, '#5a5f61')); });
+  poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.55)), r = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let k = 0; k <= n; k++) g.at(a[0] + ((b[0] - a[0]) * k) / n, 0, a[1] + ((b[1] - a[1]) * k) / n, -r, (q) => q.box('metal', -0.025, base, cw ? -0.02 : -0.06, 0.025, gh, cw ? 0.06 : 0.02, '#5a5f61')); });
 }

@@ -24,6 +24,10 @@ for (const [name, p] of polys) {
   for (const [o, q] of polys) if (o !== name) assert.ok(!p.some(([x, z]) => inside([x + (cx - x) * 0.05, z + (cz - z) * 0.05], q)), `${name} ↔ ${o} 겹침`);
 }
 
+// 3-2) 코어 둘레: 단지배치도에서 잰 1호와 2호의 왼쪽 끝 차이(1701동만 2.6m 오른쪽), 4·5호 쪽 승강기는 1702동만 왼쪽
+for (const [d, want] of [['1701', 0.15], ['1702', -2.45], ['1703', -2.45]]) { const x = (l) => { const u = S.unitInfo(d, l); return Math.min(...S.unitOutline(u.type, u.place).map((p) => p[0])); }; assert.ok(Math.abs(x(1) - x(2) - want) < 0.1, `${d}동 1호 자리 ${(x(1) - x(2)).toFixed(2)}`); }
+assert.deepEqual(S.DONG_IDS.filter((d) => S.DONGS[d].cores.find((c) => c.id === 2).flip), ['1702'], '4·5호 쪽 코어 방향');
+
 // 4) 평면: 시작 위치와 가구가 벽 안에 있지 않다. 평면이 바뀌는 옵션(드레스룸특화·주방수납특화)을 골랐을 때도 본다
 for (const [t, u] of Object.keys(UNITS).flatMap((k) => [[k, UNITS[k]], [k, planOf(k, { dress: true, bar: true })]])) {
   const hit = (x, y, pad = 0) => u.walls.concat(u.shafts).some(([a, b, c, d]) => x > a - pad && x < c + pad && y > b - pad && y < d + pad);

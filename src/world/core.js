@@ -18,21 +18,22 @@ export const linesName = (c) => `${[...c.lines].join('·')}호 라인`;
 const hallH = (dong, c, f) => (f === 1 ? Math.min(facts.dongs[dong].base2 - 0.42 - (isFirst(dong, c) ? 0.3 : 0), 2.9) : f === -1 ? 2.75 : 2.4);
 const IDX = (f) => (f < 0 ? f : f - 1), UNI = (i) => (i < 0 ? i : i + 1), short = (f) => (f < 0 ? `B${-f}` : String(f));
 
-// ── 홀 모양: x는 코어 기준 오른쪽, z는 앞(남)쪽 ──
-export function hallPoly(dong, c) {
-  if (c.id === 2) return [[-0.75, -12.3], [1.25, -12.3], [1.25, -8.7], [2.3, -8.7], [2.3, -6.53], [-2.3, -6.53], [-2.3, -8.7], [-0.75, -8.7]];
+// ── 홀 모양: x는 코어 기준 오른쪽, z는 앞(남)쪽. 계단 옆 2.73은 2호 외벽(2.75)보다 안쪽이라야 마감이 가려지지 않는다 ──
+export function hallPoly(c) {
+  if (c.id === 2) { const p = [[-0.75, -12.3], [1.25, -12.3], [1.25, -8.7], [2.3, -8.7], [2.3, -6.53], [-2.3, -6.53], [-2.3, -8.7], [-0.75, -8.7]]; return c.flip ? p.map(([x, z]) => [-x, z]).reverse() : p; }
+  if (c.near) return [[2.55, -16.95], [5.45, -16.95], [5.45, -15.1], [4.42, -15.1], [4.42, -7.28], [2.73, -7.28], [2.73, -6.75], [1.5, -6.75], [1.5, -8.7], [2.55, -8.7]];
   const p = c.alt ? [[0.25, -16], [2.24, -16], [2.24, -14.66], [2.47, -14.66], [2.47, -12.28], [2.85, -12.28]] : [[0.25, -16.95], [2.85, -16.95]];
-  p.push([2.85, -9.3], [4.42, -9.3], [4.42, -7.28], [2.85, -7.28], [2.85, -6.75], [0.25, -6.75]); return dong === '1701' ? p : p.concat([[0.25, -6.53], [-2.4, -6.53], [-2.4, -8.7], [0.25, -8.7]]);
+  p.push([2.85, -9.3], [4.42, -9.3], [4.42, -7.28], [2.73, -7.28], [2.73, -6.75], [0.25, -6.75], [0.25, -6.53], [-2.4, -6.53], [-2.4, -8.7], [0.25, -8.7]); return p;
 }
 // 다각형을 t만큼 바깥(+)·안(-)으로 옮긴다
 const grow = (P, t) => { const n = P.length, out = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }); return P.map((p, i) => { const a = out[(i + n - 1) % n], b = out[i]; return [p[0] + (a[0] + b[0]) * t, p[1] + (a[1] + b[1]) * t]; }); };
 // 변마다 문·창 자리를 붙인다. inset: 홀 안쪽 벽은 옆 세대 외벽 면과 겹치지 않게 조금 들여 그린다
 export function hallEdges(dong, c, f, inset = 0) {
-  const P = grow(hallPoly(dong, c), -inset), E = P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], hz = Math.abs(dx) > Math.abs(dz); return { hz, side: hz ? (dx > 0 ? 's' : 'n') : dz > 0 ? 'w' : 'e', at: hz ? a[1] : a[0], a: Math.min(hz ? a[0] : a[1], hz ? b[0] : b[1]), b: Math.max(hz ? a[0] : a[1], hz ? b[0] : b[1]), ops: [] }; });
+  const P = grow(hallPoly(c), -inset), E = P.map((a, i) => { const b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], hz = Math.abs(dx) > Math.abs(dz); return { hz, side: hz ? (dx > 0 ? 's' : 'n') : dz > 0 ? 'w' : 'e', at: hz ? a[1] : a[0], a: Math.min(hz ? a[0] : a[1], hz ? b[0] : b[1]), b: Math.max(hz ? a[0] : a[1], hz ? b[0] : b[1]), ops: [] }; });
   const on = (hz, at, a, b, o) => { const e = E.filter((q) => q.hz === hz && Math.abs(q.at - at) < 0.25 && q.a <= a + 0.05 && q.b >= b - 0.05)[0]; if (!e) return console.warn('문 자리 없음', dong, c.id, f, o); e.ops.push({ a, b, y0: 0, ...o }); };
   const ground = f <= 1;
-  if (c.id === 1) { on(false, 0.25, -11.825, -10.875, { kind: 'lift', h: 2.1 }); on(true, -6.75, 1.05, 1.95, { kind: 'stair', h: 2.1 }); ground ? on(false, 0.25, ...(c.alt ? [-15.85, -14.25] : [-16.6, -14.8]), { kind: 'main', h: 2.25 }) : on(false, 0.25, -15.75, -14.5, { kind: 'win', y0: 0.95, h: 2.15 }); }
-  else { on(false, 1.25, -10.925, -9.975, { kind: 'lift', h: 2.1 }); on(false, -0.75, -11.35, -10.45, { kind: 'stair', h: 2.1 }); ground ? on(true, -12.3, -0.6, 1.1, { kind: 'main', h: 2.25 }) : on(true, -12.3, -0.35, 0.85, { kind: 'win', y0: 0.95, h: 2.15 }); }
+  if (c.id === 1) { const [x, l, s] = c.near ? [2.55, -11.125, 1.65] : [0.25, -11.825, 1.05]; on(false, x, l, l + 0.95, { kind: 'lift', h: 2.1 }); on(true, -6.75, s, s + 0.9, { kind: 'stair', h: 2.1 }); ground ? on(false, x, ...(c.alt ? [-15.85, -14.25] : [-16.6, -14.8]), { kind: 'main', h: 2.25 }) : on(false, x, -15.75, -14.5, { kind: 'win', y0: 0.95, h: 2.15 }); }
+  else { const k = c.flip ? -1 : 1, X = (a, b) => (c.flip ? [-b, -a] : [a, b]); on(false, 1.25 * k, -10.925, -9.975, { kind: 'lift', h: 2.1 }); on(false, -0.75 * k, -11.35, -10.45, { kind: 'stair', h: 2.1 }); ground ? on(true, -12.3, ...X(-0.6, 1.1), { kind: 'main', h: 2.25 }) : on(true, -12.3, ...X(-0.35, 0.85), { kind: 'win', y0: 0.95, h: 2.15 }); }
   if (f > 0) for (const line of c.lines) {
     const u = D.unitInfo(dong, line), lounge = dong === '1702' && f === 29 && line <= 2; if (!lounge && (f < u.lo || f > u.hi)) continue;
     const t = UNITS[u.type], q = t.front, px = ([x, y]) => D.unitToWing(u.place, (x - t.o[0]) * K, (y - t.o[1]) * K), r = wingRect(u.place, [...[q.r[0], q.r[1]].map((v, i) => (v - t.o[i]) * K), ...[q.r[2], q.r[3]].map((v, i) => (v - t.o[i]) * K)]).map((v, i) => (i % 2 ? v : v - c.u));
@@ -62,10 +63,10 @@ export function buildShells(space, f = 1, mats = materials().O) {
     const w = D.DONGS[dong].wings[c.w], { P, E } = hallEdges(dong, c, f), [x, z] = D.toWorld(w, c.u, 0), y = coreY(dong, c, f), top = up ? facts.dongs[dong].base2 - 0.13 : f === -1 ? -1.7 : -5.3, e = E.find((q) => q.ops.some((o) => o.kind === 'main')), o = e.ops.find((q) => q.kind === 'main'), [nx, nz] = nor[e.side];
     g.at(x, 0, z, -w.r, () => {
       shell(g, 'stone', up ? '#c3bcb1' : '#f1f0ec', P, E, 0.2, up ? 0 : y, top, y);
-      if (!up) for (const [a, b, d, h, skip] of shaftRects(c.id)) { g.box('stone', a, y, b, d, top, h, '#e4e4e0', skip); shaftHit(space, w, c.u, [a, b, d, h, skip], y, top); }
+      if (!up) for (const [a, b, d, h, skip] of shaftRects(c)) { g.box('stone', a, y, b, d, top, h, '#e4e4e0', skip); shaftHit(space, w, c.u, [a, b, d, h, skip], y, top); }
       const s = seat(e, o), W = o.b - o.a; g.at(s.x, y, s.z, s.th, () => { // 문 앞: 로컬 +z가 실내 쪽
         for (const a of [-0.12, W]) g.box('wall', a, up ? -y : 0, -0.26, a + 0.12, 2.42, -0.17, up ? C.white : '#2f6f5e'); g.box('wall', -0.12, 2.25, -0.26, W + 0.12, 2.42, -0.17, up ? C.white : '#2f6f5e');
-        if (up) { g.box('wall', -0.45, 2.44, -1.95, W + (c.id === 2 ? 0.2 : 0.45), 2.62, -0.2, C.white); g.box('metal', -0.35, 2.42, -1.85, W + (c.id === 2 ? 0.1 : 0.35), 2.44, -0.25, '#c7b7a0'); if (c.id === 1) g.box('metal', -0.38, -y, -1.86, -0.3, 2.44, -1.78, '#5f6466'); }
+        if (up) { const [l, r] = c.id === 1 ? [0.45, 0.45] : c.flip ? [0.2, 0.45] : [0.45, 0.2]; g.box('wall', -l, 2.44, -1.95, W + r, 2.62, -0.2, C.white); g.box('metal', 0.1 - l, 2.42, -1.85, W + r - 0.1, 2.44, -0.25, '#c7b7a0'); if (c.id === 1) g.box('metal', -0.38, -y, -1.86, -0.3, 2.44, -1.78, '#5f6466'); }
       });
       const pg = new Geo(); pg.at(s.x, y, s.z, s.th, () => { pg.box('shop', 0, 0, -0.13, W, 2.25, -0.11, up ? '#ffffff' : '#aebdc0'); pg.box('metal', W / 2 - 0.03, 0, -0.14, W / 2 + 0.03, 2.25, -0.1, '#5f6466'); }); const pane = pg.build(mats, { cast: false }); pane.position.set(x, 0, z); pane.rotation.y = -w.r; root.add(pane); panes[`${dong}-${c.id}`] = pane;
       if (up && y > 0) { const a = Math.min(o.a, o.b), q = e.at - 0.15; g.quad('stone', [a, 0, q - 3.05], [a, y, q], [o.b + 0.1, y, q], [o.b + 0.1, 0, q - 3.05], [0, 0.995, -0.098], '#c9c4ba', [0, 0, 3, 0, 3, 1.8, 0, 1.8]); const [fx, fz] = D.toWorld(w, c.u + (a + o.b + 0.1) / 2, q - 1.525); space.floor(fx, fz, 1.525, (o.b + 0.1 - a) / 2, w.r + Math.PI / 2, 0, y); }
@@ -119,17 +120,17 @@ export class CoreView {
       for (const o of e.ops.sort((p, q) => p.a - q.a)) { seg(t, o.a); t = o.b; face(g, mat, s, e.at, o.a, o.b, o.h, H, wall); if (o.y0) face(g, mat, s, e.at, o.a, o.b, 0, o.y0, wall); this.op(g, e, o, { hit, wp, put, I, n }); } seg(t, e.b);
     }
     // 천장 등
-    const lamps = c.id === 1 ? [[1.5, -15.3, 0], [1.55, -12.9, 0], [1.55, -10.4, 0], [1.55, -8, 0], [3.55, -8.3, 1], ...(dong === '1701' ? [] : [[-1.1, -7.6, 1]])] : [[0.25, -11.5, 0], [0.25, -9.6, 0], [-1.35, -7.62, 1], [1.35, -7.62, 1]];
+    const k = c.flip ? -1 : 1, lamps = c.near ? [[3.95, -16, 1], [3.48, -13.4, 0], [3.48, -10.9, 0], [3.48, -8.6, 0], [2.2, -7.7, 1]] : c.id === 1 ? [[1.5, -15.3, 0], [1.55, -12.9, 0], [1.55, -10.4, 0], [1.55, -8, 0], [3.55, -8.3, 1], [-1.1, -7.6, 1]] : [[0.25 * k, -11.5, 0], [0.25 * k, -9.6, 0], [-1.35, -7.62, 1], [1.35, -7.62, 1]];
     for (const [x, z, h] of lamps) { const a = h ? 0.6 : 0.09, b = h ? 0.09 : 0.62; g.box('lampOn', x - a, H - 0.012, z - b, x + a, H - 0.004, z + b, '#fffaf0'); }
     this.lamps = lamps;
-    if (lobby) { const at = c.id === 1 ? [c.alt ? 2.2 : 2.81, -15.7, -Math.PI / 2] : [-0.71, -9.5, Math.PI / 2]; put(label(`${dong}동`, 1.05, 0.42, { bg: null, fg: '#4c5659', size: 0.86, weight: 800 }), at[0], 1.78, at[1], at[2]); put(label(linesName(c), 1.05, 0.17, { bg: null, fg: '#6d7478', size: 0.8 }), at[0], 1.48, at[1], at[2]); }
+    if (lobby) { const at = c.near ? [5.41, -16.02, -Math.PI / 2] : c.id === 1 ? [c.alt ? 2.2 : 2.81, -15.7, -Math.PI / 2] : [-0.71 * k, -9.5, (Math.PI / 2) * k]; put(label(`${dong}동`, 1.05, 0.42, { bg: null, fg: '#4c5659', size: 0.86, weight: 800 }), at[0], 1.78, at[1], at[2]); put(label(linesName(c), 1.05, 0.17, { bg: null, fg: '#6d7478', size: 0.8 }), at[0], 1.48, at[1], at[2]); }
     g.build(I, { group: root }); this.hall.floor(...(() => { const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), [a, b] = D.toWorld(w, c.u + (Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2); return [a, b, (Math.max(...xs) - Math.min(...xs)) / 2 + 0.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 0.3, w.r, y]; })());
     { const b = P.reduce((q, [x, z]) => [Math.min(q[0], x), Math.min(q[1], z), Math.max(q[2], x), Math.max(q[3], z)], [9, 9, -99, -99]); hit(b[0] - 0.2, b[1] - 0.2, b[2] + 0.2, b[3] + 0.2, H, H + 0.3, { ghost: true }); }
     // 엘리베이터 칸을 이 코어로 옮긴다
     const ck = `${dong}-${id}`, le = E.find((e) => e.ops.some((o) => o.kind === 'lift')), lo = le.ops.find((o) => o.kind === 'lift'), m = (lo.a + lo.b) / 2, n = nor[le.side];
     this.lp = { x: le.at, z: m, n };
     this.way = null; if (!lobby) { // 내리면 바로 보이는 벽에 층수와 호수 방향을 적는다
-      const at = c.id === 1 ? [2.81, m, -Math.PI / 2] : [-0.71, -9.4, Math.PI / 2], way = { l: [], r: [] }, sum = (a) => a.map((s, i) => (i < a.length - 1 ? s.replace('호', '') : s)).join('·');
+      const at = c.id === 1 ? [c.near ? 4.38 : 2.81, m, -Math.PI / 2] : [-0.71 * k, -9.4, (Math.PI / 2) * k], way = { l: [], r: [] }, sum = (a) => a.map((s, i) => (i < a.length - 1 ? s.replace('호', '') : s)).join('·');
       for (const e of E) for (const o of e.ops) { const name = o.kind === 'main' ? '주차장' : o.kind !== 'unit' ? null : o.lounge ? '스카이라운지' : D.hoName(f, o.line), q = (o.a + o.b) / 2, dx = (e.hz ? q : e.at) - le.at, dz = (e.hz ? e.at : q) - m; if (name) way[dz * n[0] - dx * n[1] > 0 ? 'r' : 'l'].push(name); } this.way = way;
       put(label(D.floorName(f), 1.0, 0.46, { bg: null, fg: low ? '#2f6f5e' : '#5d676b', size: 0.86, weight: 800 }), at[0], 1.74, at[1], at[2]); put(label([way.l.length && `← ${sum(way.l.sort())}`, way.r.length && `${sum(way.r.sort())} →`].filter(Boolean).join('          '), 1.36, 0.13, { bg: null, fg: '#5d676b', size: 0.78 }), at[0], 1.42, at[1], at[2]);
     }

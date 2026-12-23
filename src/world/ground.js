@@ -12,9 +12,9 @@ const oval = (g, [x, z], a, b, r = 0) => { g.beginPath(); g.ellipse(x, z, a, b, 
 export const footprints = () => D.DONG_IDS.map((d) => ({
   d,
   units: Object.keys(D.DONGS[d].units).map((l) => { const u = D.unitInfo(d, l); return D.unitOutline(u.type, u.place).map(([x, z]) => D.toWorld(u.wing, x, z)); }),
-  cores: D.DONGS[d].cores.map((c) => { const w = D.DONGS[d].wings[c.w], q = (x, z) => D.toWorld(w, c.u + x, z), t = c.alt ? -16 : -17; return c.id === 1 ? [q(-2.55, -14.1), q(0.05, -14.1), q(0.05, t), q(2.85, t), q(4.4, -9.3), q(2.75, -0.8), q(0, -0.8), q(-2.55, -6.5)] : [q(-4.1, -14.45), q(-0.6, -14.45), q(-0.6, -12.45), q(4.1, -12.45), q(4.1, -6.5), q(-4.1, -6.5)]; }),
+  cores: D.DONGS[d].cores.map((c) => { const w = D.DONGS[d].wings[c.w], q = (x, z) => D.toWorld(w, c.u + (c.flip ? -x : x), z), t = c.alt ? -16 : -17; return c.near ? [q(-0.2, -13.95), q(2.35, -13.95), q(2.35, t), q(5.45, t), q(5.45, -12.3), q(4.42, -12.3), q(4.42, -7.3), q(2.75, -7.3), q(2.75, -0.8), q(0, -0.8), q(0, -8.3), q(-0.2, -8.3)] : c.id === 1 ? [q(-2.55, -14.1), q(0.05, -14.1), q(0.05, t), q(2.85, t), q(4.4, -9.3), q(2.75, -0.8), q(0, -0.8), q(-2.55, -6.5)] : [q(-4.1, -14.45), q(-0.6, -14.45), q(-0.6, -12.45), q(4.1, -12.45), q(4.1, -6.5), q(-4.1, -6.5)]; }),
 }));
-const ANNEX = [D.SHOPS, D.KIDS_STATION, D.KIDS_CLUB, D.GROWING];
+const ANNEX = [D.SHOPS, D.KIDS_STATION, D.KIDS_CLUB, D.GROWING, ...D.SIDE.map(D.sidePoly)];
 const WEST = [[-108.5, -84], [-104.5, -60], [-94, 0], [-80, 84]];
 const LOOP = [V(818, 760), V(806, 690), V(806, 610), V(838, 545), V(890, 514), V(942, 524), V(964, 572), V(946, 628), V(915, 672), V(902, 720), V(900, 770)];
 const ROAD = [V(785, 960), V(785, 780), V(792, 740), V(902, 740), V(920, 780), V(932, 960)];
@@ -54,7 +54,7 @@ function paint(g, mask) {
   oval(g, D.LAWN.c, D.LAWN.rx + 0.6, D.LAWN.rz + 0.6); g.lineWidth = 2.2; g.strokeStyle = hard(warm); g.stroke();
   for (const [w, p] of D.PATHS) { if (!mask) stroke(w + 0.3, '#a39e94', p); stroke(w, hard(gray), p); }
   // 동 출입구로 들어가는 길
-  for (const d of D.DONG_IDS) for (const c of D.DONGS[d].cores) { const w = D.DONGS[d].wings[c.w], q = (x, z) => D.toWorld(w, c.u + x, z), p = c.id === 1 ? [q(0.2, -14.2), q(0.2, -17), q(-8, -17.4), q(-8, -13.6)] : [q(-0.7, -12.3), q(1.2, -12.3), q(1.8, -20.5), q(-1.8, -20.5)]; fill(hard(gray), p); g.lineWidth = 1.2; g.strokeStyle = hard(gray); g.stroke(); }
+  for (const d of D.DONG_IDS) for (const c of D.DONGS[d].cores) { const w = D.DONGS[d].wings[c.w], q = (x, z) => D.toWorld(w, c.u + (c.flip ? -x : x), z), e = c.near ? 2.5 : 0.2, p = c.id === 1 ? [q(e, -14.2), q(e, -17), q(-8, -17.4), q(-8, -13.6)] : [q(-0.7, -12.3), q(1.2, -12.3), q(1.8, -20.5), q(-1.8, -20.5)]; fill(hard(gray), p); g.lineWidth = 1.2; g.strokeStyle = hard(gray); g.stroke(); }
   fill(hard(gray), [V(620, 402), V(662, 292), V(720, 208), V(766, 262), V(806, 334), V(760, 352), V(700, 352)]); // 1703·1702동 사이 마당
   fill(hard(gray), [V(1010, 580), V(1070, 512), V(1150, 540), V(1100, 590), V(1028, 660)]);
   // 주민운동시설
