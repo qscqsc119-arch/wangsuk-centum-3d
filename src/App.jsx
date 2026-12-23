@@ -6,7 +6,6 @@ import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
-import livingA from './real/59a-living.webp';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
@@ -14,7 +13,6 @@ const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '�
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
-const REAL = { A거실: livingA }; // 실사 보기 그림: 타입+방. 그림이 있는 방에서만 버튼이 뜬다
 const TABS = [['go', '이동'], ['look', '보기'], ['home', '인테리어']];
 
 // 동·층을 바꾸면 그 층에 있는 타입·라인으로 맞춘다. want는 마지막에 직접 고른 타입
@@ -25,7 +23,7 @@ const pick = (p) => {
 };
 const selName = (q) => `${q.dong}동 ${q.line ? D.hoName(q.floor, q.line) : `${q.floor}층`}`;
 // 열려 있는 것을 하나씩 닫는다 (휴대폰 뒤로 가기와 PC의 Esc). 닫을 것이 없으면 false
-const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.real) set({ real: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
 const sheet = () => Math.max(innerHeight * 0.56, 392); // 휴대폰 메뉴 시트의 높이 (ui.css의 .sheet와 같게)
 
 const useMedia = (q) => {
@@ -64,7 +62,6 @@ export default function App() {
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
       {s.toast && <p className="toast" role="status">{s.toast}</p>}
       {s.notice && <Notice />}
-      {s.real && <Real s={s} />}
     </div>
   );
 }
@@ -171,7 +168,6 @@ function Hud({ s, wide, touch, slim }) {
           {s.hint && (s.still ? <p className="riding card">{s.hint}</p> : <button className="act" onClick={() => sim.act()}>{!touch && <kbd>E</kbd>}{s.hint}</button>)}
           {car && !keys && !s.lift.moving && <button className="act sub" onClick={() => sim.floors()}>층 버튼 보기</button>}
           {s.home && !touch && <button className="act sub" onClick={() => sim.look()}>창밖 보기</button>}
-          {REAL[s.inUnit?.type + s.room] && <button className="act sub" onClick={() => set({ real: true })}>실사 보기</button>}
         </div>}
         {s.view === 'win' && s.win && <Window win={s.win} />}
         {!walk && s.view !== 'win' && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button><p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
@@ -208,23 +204,6 @@ function Window({ win }) {
   );
 }
 
-// 실사 보기: 지금 있는 방을 AI로 그린 참고 그림으로 화면 가득 본다. 좌우가 바뀐 세대는 그림도 뒤집어서, 안내 글은 그림에 넣지 않고 위에 얹는다
-function Real({ s }) {
-  const box = useRef(null), pan = useRef(null), { dong, line, type } = s.inUnit, close = () => set({ real: false }), mirror = D.unitInfo(dong, line).place.m.endsWith('m');
-  useEffect(() => { box.current.showModal(); const v = pan.current; v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; }, []);
-  return (
-    <dialog ref={box} className="real" aria-labelledby="real" onClose={close}>
-      <div className="pan" ref={pan} onPointerMove={(e) => { if (e.pointerType === 'mouse' && e.buttons) e.currentTarget.scrollLeft -= e.movementX; }}>
-        <img src={REAL[type + s.room]} width="2058" height="1272" alt={`59${type} ${s.room} 실사 참고 이미지`} style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
-      </div>
-      <div className="card">
-        <p><b id="real">59{type} {s.room} 실사 보기</b><span>AI로 만든 참고 이미지라 실제 시공과 다를 수 있어요.</span> <span>기본 마감 기준이고 창밖은 비워 뒀어요.</span> <span className="swipe">좌우로 밀면 방이 더 보여요.</span></p>
-        <button className="act" onClick={close}>3D로 돌아가기</button>
-      </div>
-    </dialog>
-  );
-}
-
 function MiniMap({ s }) {
   return (
     <section className="map card" aria-label="미니맵">
@@ -249,7 +228,7 @@ function Panel({ s, wide, slim }) {
           <section>
             <h2>내 세대 선택</h2><Unit s={s} />
             <button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)} 거실로 이동` : '이 층에는 세대가 없어요'}</button>
-            <div className="acts c2">{['거실', '안방'].map((r) => <button key={r} disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.look(r, s.sel); }}>{r} 창밖 보기</button>)}{s.sel.line && REAL[`${s.sel.type}거실`] && <button className="span" onClick={async () => { if (!wide) close(); await sim.go('거실'); set({ real: !!REAL[get().inUnit?.type + get().room] }); }}>거실 실사 보기</button>}</div>
+            <div className="acts c2">{['거실', '안방'].map((r) => <button key={r} disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.look(r, s.sel); }}>{r} 창밖 보기</button>)}</div>
             <p className="mini">방을 골라서 바로 갈 수도 있어요.</p>
             <div className="acts c3">{ROOMS.map((r) => <button key={r} disabled={!s.sel.line} onClick={() => go(r)}>{r}</button>)}</div>
           </section>

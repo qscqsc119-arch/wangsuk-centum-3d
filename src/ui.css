@@ -45,7 +45,6 @@ button:disabled { color: #9aa1a4; background: rgba(255, 255, 255, .5); cursor: d
 @media (hover: hover) { .seg button:hover:not(:disabled):not([aria-pressed="true"])::before { background: rgba(255, 255, 255, .65); } }
 .acts { display: grid; gap: 6px; }
 .acts button { padding: 0 4px; font-size: 13.5px; }
-.acts .span { grid-column: 1 / -1; }
 .c2 { grid-template-columns: repeat(2, 1fr); }
 .c3 { grid-template-columns: repeat(3, 1fr); }
 .seg.odd button:last-child { grid-column: 1 / -1; }
@@ -186,18 +185,6 @@ kbd { display: inline-block; min-width: 22px; margin-right: 10px; padding: 0 6px
 /* 자료 안내 */
 dialog { width: min(760px, calc(100% - 24px)); max-width: none; height: min(840px, calc(100% - 24px)); max-height: none; margin: auto; padding: 0; border: 0; border-radius: 14px; background: #fff; color: inherit; overflow: hidden; }
 dialog::backdrop { background: rgba(35, 40, 43, .4); }
-/* 실사 보기: 그림 높이를 화면에 맞춘다. 화면이 그림보다 좁으면 좌우로 밀고, 넓으면 위아래를 조금 자른다 */
-.real { width: 100%; height: 100%; margin: 0; border-radius: 0; background: #e4e1da; }
-.pan { height: 100%; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.pan::-webkit-scrollbar { display: none; }
-.pan img { display: block; width: auto; min-width: 100%; max-width: none; height: 100%; object-fit: cover; pointer-events: none; }
-.real .card { position: absolute; left: 50%; bottom: calc(16px + var(--b)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px 18px; padding: 10px 10px 10px 18px; }
-.real p { font-size: 13px; color: var(--sub); }
-.real b { display: block; font-size: 15px; color: var(--ink); }
-.real span { display: inline-block; }
-.real .act { flex: none; box-shadow: none; }
-@media (min-aspect-ratio: 1029/636) { .real .swipe { display: none; } }
-@media (max-width: 639px) { .real .card { width: calc(100% - 24px); flex-direction: column; align-items: stretch; padding: 12px; } }
 .doc { height: 100%; display: flex; flex-direction: column; user-select: text; -webkit-user-select: text; }
 .doc > header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 14px 24px; border-bottom: 1px solid var(--line); }
 .doc h1 { font-size: 19px; font-weight: 700; }

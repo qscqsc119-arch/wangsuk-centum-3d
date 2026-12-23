@@ -90,7 +90,7 @@ export class Sim {
   bind() {
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.type === 'range' && !e.code.startsWith('Arrow'));
     addEventListener('keydown', (e) => {
-      if (get().screen !== 'play' || get().notice || get().real || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const btn = e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter'); if (btn) return;
+      if (get().screen !== 'play' || get().notice || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const btn = e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter'); if (btn) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code);
       if (e.code === 'Space') this.jump(); if (e.code === 'KeyE') this.act(); if (e.code === 'KeyV') this.togglePov(); if (e.code === 'Escape') { if (get().help) set({ help: false }); else this.shut?.(); }
     });
@@ -200,7 +200,7 @@ export class Sim {
       if (a === 'car' && was !== 'car' && c.lift.st !== 'moving') this.floors(); if (a !== 'car' && s.lift.in) set({ lift: { ...s.lift, in: false, open: false } });
     }
     if (a === 'site' || a === 'park') { const f = y < MIDB ? -2 : y < -1.9 && !inSunken(x, z) ? -1 : 1, n = this.nearest(x, z), cur = c.root && this.doors.find((d) => d.dong === c.dong && d.id === c.id), cd = cur ? Math.hypot(cur.x - x, cur.z - z) : 1e9; if (c.f !== f || (n.d < cd - 4 && (n.dong !== c.dong || n.id !== c.id))) { if (c.lift.st === 'idle' || cd > 9 || c.f !== f) c.show(n.dong, n.id, f); } }
-    if (force || a === 'car' || (this.lt = (this.lt || 0) + 1) % 8 === 0) { const w = this.title(a); if (w !== s.where) set({ where: w, room: a === 'unit' && s.view === 'walk' ? this.unit.room(this.p) : '' }); }
+    if (force || a === 'car' || (this.lt = (this.lt || 0) + 1) % 8 === 0) { const w = this.title(a); if (w !== s.where) set({ where: w }); }
     // 보이지 않는 구역은 그리지 않는다
     const drone = s.view === 'drone' || s.screen !== 'play', deep = !drone && (a === 'park' || ((a === 'hall' || a === 'car') && c.f < 0)), [u, v] = along(x, z), nearRamp = u > -30 && u < R.len + 40 && Math.abs(v) < 34, topv = s.view === 'top' && this.unit, ride = a === 'car' && c.lift.st === 'moving'; // 움직이는 칸에서는 밖이 안 보이니, 지나가는 층의 벽과 바닥이 칸 안으로 뚫고 들어오지 않게 모두 숨긴다
     this.showOut = topv || ride ? false : !deep || (nearRamp && y > MIDB) || inSunken(x, z); this.park.show(this.p, !drone && !topv && !ride && (deep || (a === 'site' && nearRamp && u > -26 && Math.abs(v) < 24)));
@@ -237,7 +237,7 @@ export class Sim {
   dot(g, x, y, a, k) { g.save(); g.translate(x, y); g.rotate(a); const q = g.createRadialGradient(0, 0, 2 * k, 0, 0, 30 * k); q.addColorStop(0, 'rgba(47,111,94,.62)'); q.addColorStop(1, 'rgba(47,111,94,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 30 * k, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); g.fill(); g.beginPath(); g.arc(0, 0, 5.4 * k, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(0, 0, 3.9 * k, 0, 7); g.fillStyle = '#2f6f5e'; g.fill(); g.restore(); }
   // ── 반복 ──
   loop() {
-    requestAnimationFrame(this.loop); const t = performance.now(), dt = Math.min(0.05, Math.max(0.001, (t - this.clock) / 1000)); this.clock = t; this.t += dt; U.time.value = this.t; if (!get().real) this.frame(dt); // 실사 그림이 화면을 다 덮는 동안은 3D를 쉬게 한다
+    requestAnimationFrame(this.loop); const t = performance.now(), dt = Math.min(0.05, Math.max(0.001, (t - this.clock) / 1000)); this.clock = t; this.t += dt; U.time.value = this.t; this.frame(dt);
     this.slow = this.slow * 0.97 + dt * 0.03; if (this.t > 6 && this.slow > 0.03 && this.pr > (LOW ? 0.8 : 1)) { this.pr = Math.max(LOW ? 0.8 : 1, this.pr - 0.25); this.r.setPixelRatio(this.pr); this.lay(); this.slow = 0.016; }
   }
   frame(dt) {
