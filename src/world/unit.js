@@ -2,14 +2,14 @@
 // 세대 안 좌표: x는 평면도 오른쪽, z는 평면도 아래쪽(미터). 좌우가 바뀐 세대는 x를 뒤집는다.
 import * as THREE from 'three';
 import * as D from '../data/site.js';
-import { planOf, K, CEIL } from '../data/units.js';
+import { planOf, K, CEIL, paneAt } from '../data/units.js';
 import { fitOpt } from '../data/options.js';
 import { Geo, materials, dispose, label, FLOORS } from './kit.js';
 import { face, slabOn, wingRect, unitMatrix, MASS } from './towers.js';
 import { fixtures, furnish, segs, line, metre, IVORY } from './furniture.js';
 import { sound } from '../sound.js';
 
-const DH = 2.1, OPP = { n: 's', s: 'n', e: 'w', w: 'e' }, WAY = { d: 's', u: 'n', r: 'e', l: 'w' }, TRIM = '#efe7da', WHITE = '#fbfaf6', bars = (w) => (w > 2.2 ? [0.36, 0.64] : [0.5]), ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const DH = 2.1, OPP = { n: 's', s: 'n', e: 'w', w: 'e' }, WAY = { d: 's', u: 'n', r: 'e', l: 'w' }, TRIM = '#efe7da', WHITE = '#fbfaf6', ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const FLOOR = { live: 'live', bed: 'bed', wet: 'wet', entry: 'entry' };
 const FIN = { 거실: '#f3f0e9', 주방: '#f3f0e9', 복도: '#f3f0e9', 안방: '#f2ede3', 침실1: '#f4f2ec', 침실2: '#f4f2ec', 드레스룸: '#eeeae1', 현관: '#f1eee7', 현관팬트리: '#ece8df', 주방팬트리: '#ece8df', 욕실1: '#f3f2ee', 욕실2: '#e6e5e1', 다용도실: '#eeede9', 실외기실: '#e6e5e1' };
 const inr = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
@@ -71,10 +71,10 @@ export class UnitView {
         for (const [u, sd] of hz ? [[a, 'e'], [b, 'w']] : [[a, 's'], [b, 'n']]) { const p = out - k * 0.115, lo = Math.min(p, inn), hi = Math.max(p, inn); face(g, 'gloss', sd, u, lo, hi, sill, top, '#f4eee4'); }
         const deep = Math.min(dep - 0.008, 0.2), f = (p, q, u, v, col = '#ece2d2', d0 = -deep, d1 = -0.122) => slabOn(g, 'gloss', s, out, p, q, u, v, d0, d1, col), E = 0.05;
         if (kind === 'louver') { face(g, 'soft', back, out - k * 0.122, a, b, sill, top, '#8e9292'); for (let y = sill + 0.02; y < top - 0.05; y += 0.11) f(a, b, y, y + 0.055, '#d3d2cd', -0.168, -0.126); sh.box('shade', X0, sill, Z0, X1, top, Z1); continue; }
-        f(a, b, sill, sill + E); f(a, b, top - E, top); f(a, a + E, sill, top); f(b - E, b, sill, top); const wide = b - a > 2.2; for (const m of bars(b - a)) { const u = a + (b - a) * m; f(u - 0.035, u + 0.035, sill, top); f(u + (m > 0.5 ? 0.012 : -0.024), u + (m > 0.5 ? 0.024 : -0.012), 1.05, 1.25, '#b9b4aa', -deep - 0.018, -deep); }
+        f(a, b, sill, sill + E); f(a, b, top - E, top); f(a, a + E, sill, top); f(b - E, b, sill, top); const u = a + (b - a) * paneAt(b - a); f(u - 0.035, u + 0.035, sill, top); f(u - 0.024, u - 0.012, 1.05, 1.25, '#b9b4aa', -deep - 0.018, -deep);
         g.box('clear', ...(hz ? [a + E, sill + E, out - k * 0.16 - 0.003, b - E, top - E, out - k * 0.16 + 0.003] : [out - k * 0.16 - 0.003, sill + E, a + E, out - k * 0.16 + 0.003, top - E, b - E]), '#ffffff');
         if (kind === 'big') for (let u = a + 0.06; u < b - 0.03; u += 0.115) slabOn(g, 'metal', s, out, u, u + 0.014, sill + 0.08, 1.15, -0.035, -0.02, '#4c5052');
-        if (opt.furn && (kind === 'big' || kind === 'mid')) this.curtain(g, back, inn - k * 0.09, a, b, kind === 'big' && wide ? 0.42 : 0.26, solid, t, hz);
+        if (opt.furn && (kind === 'big' || kind === 'mid')) this.curtain(g, back, inn - k * 0.09, a, b, b - a > 2.2 ? 0.42 : 0.26, solid, t, hz);
       }
       // 문틀, 문 위 벽, 문턱
       for (const h of holes) {
@@ -164,12 +164,12 @@ export class UnitView {
   spawn(n) { // 방에서 처음 서는 자리(방 이름) 또는 옵션이 잘 보이는 자리(고른 값 자리가 따로 있으면 그곳)
     const v = this.opt[n], S = this.t.see, q = this.t.spawn[n] || S[v === true ? n + 1 : v] || S[n] || this.t.spawn.거실, [x, y, a, pitch] = q, [wx, wz] = this.world((x - this.t.o[0]) * K, (y - this.t.o[1]) * K), r = (a * Math.PI) / 180, [dx, dz] = this.out(Math.sin(r), -Math.cos(r)); if (this.t.spawn[n]) this.last = n; return { x: wx, y: this.y, z: wz, yaw: Math.atan2(dx, -dz), pitch };
   }
-  // 창밖 보기: 큰 창마다 유리 바로 안쪽에 눈을 두고(eye) 창가에 선다(x, z). 가운데 창틀이 앞을 막는 좁은 창은 한쪽으로 비켜 선다
+  // 창밖 보기: 큰 창마다 유리 바로 안쪽에 눈을 두고(eye) 창가에 선다(x, z). 가운데 창틀이 앞을 막지 않게 한쪽 유리 앞에 선다(거실은 넓은 쪽)
   views() { const S = ['거실', '거실 옆창', '안방']; return this.t.win.filter((w) => w[7] === 'big').map((w) => ({ w, n: w[4] === 'e' ? S[1] : w[8] })).sort((a, b) => S.indexOf(a.n) - S.indexOf(b.n)); }
   view(n) {
-    const L = this.views(), { w, n: name } = L.find((q) => q.n === n) || L[0], [x0, y0, x1, y1, s] = w, { o } = this.t, hz = s === 'n' || s === 's', k = s === 's' || s === 'e' ? 1 : -1, a = hz ? x0 : y0, b = hz ? x1 : y1, mid = bars((b - a) * K), at = a + (b - a) * (mid[1] ? 0.5 : 0.27), face = hz ? (k > 0 ? y1 : y0) : k > 0 ? x1 : x0;
+    const L = this.views(), { w, n: name } = L.find((q) => q.n === n) || L[0], [x0, y0, x1, y1, s] = w, { o } = this.t, hz = s === 'n' || s === 's', k = s === 's' || s === 'e' ? 1 : -1, a = hz ? x0 : y0, b = hz ? x1 : y1, mid = paneAt((b - a) * K), at = a + (b - a) * (mid < 0.5 ? 2 / 3 : 0.27), face = hz ? (k > 0 ? y1 : y0) : k > 0 ? x1 : x0;
     const p = (d, u = at) => this.world(...(hz ? [(u - o[0]) * K, (face - o[1]) * K - k * d] : [(face - o[0]) * K - k * d, (u - o[1]) * K])), [dx, dz] = this.out(...(hz ? [0, k] : [k, 0])), [x, z] = p(0.67), [ex, ez] = p(0.2), [ox, oz] = p(-0.3), y = this.y + 1.55, yaw = Math.atan2(dx, -dz);
-    const e = [[a, 0], [b, 0], ...mid.flatMap((m) => [-1, 1].map((q) => [a + (b - a) * m + (q * 0.035) / K, 0.05]))].map(([u, d]) => { const [X, Z] = p(d, u), q = Math.atan2(X - ex, ez - Z) - yaw; return Math.atan2(Math.sin(q), Math.cos(q)); }); // 창틀과 벽 모서리의 방향
+    const e = [[a, 0], [b, 0], ...[-1, 1].map((q) => [a + (b - a) * mid + (q * 0.035) / K, 0.05])].map(([u, d]) => { const [X, Z] = p(d, u), q = Math.atan2(X - ex, ez - Z) - yaw; return Math.atan2(Math.sin(q), Math.cos(q)); }); // 창틀과 벽 모서리의 방향
     return { n: name, x, z, eye: [ex, y, ez], out: { x: ox, y, z: oz }, yaw, lim: [Math.max(...e.filter((q) => q < 0)), Math.min(...e.filter((q) => q > 0))] }; // out: 창 바로 바깥, lim: 창틀에 막히지 않는 좌우 범위
   }
   dispose() { this.clear(); this.root.removeFromParent(); }

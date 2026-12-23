@@ -1,7 +1,7 @@
 // 4개 동 외관. 층마다 같은 모양을 인스턴싱으로 반복한다.
 import * as THREE from 'three';
 import facts from '../data/facts.json';
-import { UNITS, K } from '../data/units.js';
+import { UNITS, K, paneAt } from '../data/units.js';
 import { DONGS, DONG_IDS, STOREY, floorY, unitInfo, unitToWing, toWorld } from '../data/site.js';
 import { Geo, materials, label, tex, canvas, U, rng, LOW } from './kit.js';
 
@@ -22,7 +22,7 @@ export function windowOn(g, side, at, a, b, y0, y1, kind, id, depth = 0.12) {
   if (kind === 'louver') { face(g, 'wall', side, at - s * 0.1, a, b, y0, y1, '#5f6263'); const n = 9; for (let i = 0; i < n; i++) { const y = y0 + ((i + 0.3) * (y1 - y0)) / n; slabOn(g, 'wall', side, at, a, b, y, y + 0.05, -0.08, -0.01, '#a7a39b'); } return; }
   const f = (p, q, r, t) => slabOn(g, 'wall', side, at, p, q, r, t, -depth + 0.005, -depth + 0.07, C.frame);
   f(a, b, y0, y0 + F); f(a, b, y1 - F, y1); f(a, a + F, y0, y1); f(b - F, b, y0, y1);
-  if (kind === 'big') { const mid = a + (b - a) * 0.36, m2 = b - (b - a) * 0.36; if (b - a > 2.2) { f(mid - F / 2, mid + F / 2, y0, y1); f(m2 - F / 2, m2 + F / 2, y0, y1); } else f((a + b) / 2 - F / 2, (a + b) / 2 + F / 2, y0, y1); slabOn(g, 'wall', side, at, a, b, 1.14, 1.19, -0.05, 0.0, C.rail); slabOn(g, 'wall', side, at, a, b, y0 + 0.06, y0 + 0.09, -0.045, -0.01, C.rail); }
+  if (kind === 'big') { const m = a + (b - a) * paneAt(b - a); f(m - F / 2, m + F / 2, y0, y1); slabOn(g, 'wall', side, at, a, b, 1.14, 1.19, -0.05, 0.0, C.rail); slabOn(g, 'wall', side, at, a, b, y0 + 0.06, y0 + 0.09, -0.045, -0.01, C.rail); }
   else if (kind === 'mid') f((a + b) / 2 - F / 2, (a + b) / 2 + F / 2, y0, y1);
   face(g, 'glass', side, at - s * (depth - 0.02), a + F * 0.8, b - F * 0.8, y0 + F * 0.8, y1 - F * 0.8, '#ffffff', id);
 }
