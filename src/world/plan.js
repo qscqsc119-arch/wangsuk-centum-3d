@@ -1,0 +1,45 @@
+// 미니맵 그림: 단지 배치도 / 지하주차장 / 엘리베이터 홀 / 세대 평면도
+// 각 그림은 { cv, name, fit, names: [[글자, x, y, 작은 글자, 정렬]], at(x, z, yaw) → [그림 x, 그림 y, 화살표 각도] }
+// 글자는 그림에 박지 않고 엔진이 화면 크기에 맞춰 그린다
+import * as D from '../data/site.js';
+import * as P from '../data/parking.js';
+import { UNITS } from '../data/units.js';
+import { AREA, MAP_SCALE, footprints } from './ground.js';
+import { canvas, FONT } from './kit.js';
+
+const poly = (g, p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
+export const text = (g, s, x, y, h, c = '#2c3a40', al = 'center') => { g.font = `700 ${h}px ${FONT}`; g.textAlign = al; if (al !== 'center') { const w = g.measureText(s).width + 5; x = al === 'left' ? Math.min(x, g.canvas.width - w) : Math.max(x, w); } g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = h * 0.3; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
+
+const mid = (p) => [0, 1].map((i) => p.reduce((a, q) => a + q[i], 0) / p.length);
+export const sitePlan = (map) => ({ cv: map, name: '단지 배치도', names: footprints().map((b) => { const [x, z] = mid(b.units.flat()); return [b.d, (x - AREA.x0) * MAP_SCALE, (z - 1 - AREA.z0) * MAP_SCALE]; }), at: (x, z, a) => [(x - AREA.x0) * MAP_SCALE, (z - AREA.z0) * MAP_SCALE, a] });
+
+export function parkPlan(lv) {
+  const R = P.RECTS[lv], x0 = Math.min(...R.map((r) => r[0])) - 3, x1 = Math.max(...R.map((r) => r[2])) + 3, z0 = Math.min(...R.map((r) => r[1])) - 3, z1 = Math.max(...R.map((r) => r[3])) + 3, s = 6, L = P.layout(lv), A = D.RAMP, N = P.INNER;
+  return { name: `지하 ${-lv}층 주차장`, names: footprints().map((b) => { const [x, z] = mid(b.cores.flat()); return [b.d, (x - x0) * s, (z - z0) * s]; }), at: (x, z, a) => [(x - x0) * s, (z - z0) * s, a], cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
+    g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.fillStyle = '#7d878b'; for (const [a, b, c, d] of R) g.fillRect(a - 0.6, b - 0.6, c - a + 1.2, d - b + 1.2); g.fillStyle = '#eef0ee'; for (const [a, b, c, d] of R) g.fillRect(a, b, c - a, d - b);
+    for (const q of L.stalls) { g.fillStyle = q.kind === 'ev' ? '#bcd9cb' : q.kind === 'disabled' ? '#b9cfe6' : '#dfe3e1'; g.fillRect(q.x - 1.14, q.z - 2.4, 2.28, 4.8); }
+    const ramp = (p, t, x, z) => { poly(g, p); g.fillStyle = '#c9b89c'; g.fill(); text(g, t, x, z, 3.2, '#6b5432'); }, q = (u, v) => [A.x + u * Math.cos(A.r) - v * Math.sin(A.r), A.z + u * Math.sin(A.r) + v * Math.cos(A.r)], w = A.w / 2;
+    if (lv === -1) ramp([q(0, -w), q(A.len, -w), q(A.len, w), q(0, w)], '지상 출구', ...q(A.len / 2, 0)); ramp([[N.x0, N.z - N.w / 2], [N.x1, N.z - N.w / 2], [N.x1, N.z + N.w / 2], [N.x0, N.z + N.w / 2]], lv === -1 ? '지하 2층' : '지하 1층', (N.x0 + N.x1) / 2, N.z);
+    for (const b of footprints()) { g.fillStyle = '#4f6472'; for (const c of b.cores) { poly(g, c); g.fill(); } }
+  }) };
+}
+
+export function corePlan(c) {
+  const s = 34, xs = c.P.map((p) => p[0]), zs = c.P.map((p) => p[1]), m = 1.2, lx = c.lp.x - c.lp.n[0] * 1.1, lz = c.lp.z - c.lp.n[1] * 1.1, x0 = Math.min(...xs, lx - 0.9) - m, x1 = Math.max(...xs, lx + 0.9) + m, z0 = Math.min(...zs) - 2, z1 = Math.max(...zs) + 2, cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const names = [['엘리베이터', lx - c.lp.n[0], lz - c.lp.n[1], 0, c.lp.n[0] > 0 ? 'right' : c.lp.n[0] < 0 ? 'left' : undefined]]; for (const e of c.E) for (const o of e.ops) { const m2 = (o.a + o.b) / 2, out = e.side === 's' || e.side === 'e' ? -1 : 1, t = { unit: o.lounge ? '라운지' : D.hoName(c.f, o.line), main: c.f < 0 ? '주차장' : '현관', stair: '계단' }[o.kind]; if (t) names.push(e.hz ? [t, m2 + (o.kind === 'unit' ? Math.sign(m2 - cx) * 0.35 : 0), e.at + out * 1.1, o.kind === 'stair'] : [t, e.at + out * 0.45, m2, o.kind === 'stair', out < 0 ? 'right' : 'left']); } // 글자는 벽 바깥쪽에 붙이고, 나란한 두 집은 서로 조금 벌린다
+  return { fit: true, names: names.map(([t, x, z, ...o]) => [t, (x - x0) * s, (z - z0) * s, ...o]), name: `${D.floorName(c.f)} ${c.f === 1 ? '로비' : '홀'}`, at: (x, z, a) => { const [u, v] = D.toWing(c.w, x, z); return [(u - c.c.u - x0) * s, (v - z0) * s, a - c.w.r]; }, cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
+    g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.lineJoin = 'round'; poly(g, c.P); g.lineWidth = 0.4; g.strokeStyle = '#4a4f52'; g.stroke(); g.fillStyle = '#f3f0ea'; g.fill(); g.fillStyle = '#d5e4dd'; g.strokeStyle = '#2f6f5e'; g.lineWidth = 0.08; g.fillRect(lx - 0.8, lz - 0.8, 1.6, 1.6); g.strokeRect(lx - 0.8, lz - 0.8, 1.6, 1.6);
+    for (const e of c.E) for (const o of e.ops) { if (o.kind === 'win') continue; g.fillStyle = o.kind === 'stair' ? '#c9c4ba' : '#ffffff'; e.hz ? g.fillRect(o.a, e.at - 0.2, o.b - o.a, 0.4) : g.fillRect(e.at - 0.2, o.a, 0.4, o.b - o.a); }
+  }) };
+}
+
+const TONE = { live: '#f1ebdd', bed: '#ece4d2', wet: '#b9b6b1', entry: '#dedbd6' };
+export function unitPlan(u) { // 세대 안 좌표로 그리고, 좌우가 바뀐 세대는 그림도 뒤집는다
+  const t = UNITS[u.info.type], s = 0.62, m = 18, xs = t.outline.map((p) => p[0]), ys = t.outline.map((p) => p[1]), x0 = Math.min(...xs) - m, x1 = Math.max(...xs) + m, y0 = Math.min(...ys) - m, y1 = Math.max(...ys) + m, mir = u.mir, W = (x1 - x0) * s, X = (x) => (mir ? x0 + x1 - x : x);
+  return { fit: true, name: `59${u.info.type} 평면도`, names: Object.entries(t.label).map(([n, [x, y]]) => [n, (X(x) - x0) * s, (y - y0) * s, /욕실|드레스|다용도|실외기|현관/.test(n)]), at: (x, z, a) => { const [px, py] = u.px(x, z), [d, e] = u.dir(Math.sin(a), -Math.cos(a)), k = mir ? -1 : 1; return [(X(px) - x0) * s, (py - y0) * s, Math.atan2(d * k, -e)]; }, cv: canvas(W, (y1 - y0) * s, (g) => {
+    g.setTransform(mir ? -s : s, 0, 0, s, mir ? x1 * s : -x0 * s, -y0 * s); const R = ([a, b, c, d], col) => { g.fillStyle = col; g.fillRect(a, b, c - a, d - b); }; poly(g, t.outline); g.fillStyle = '#f1ebdd'; g.fill();
+    for (const r of t.rooms) R(r.slice(2), TONE[r[1]]); const F = t.fix, soft = '#fbfaf6', edge = (r) => { g.strokeStyle = 'rgba(90,86,78,.45)'; g.lineWidth = 1.6; g.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }; for (const r of [...F.counter, F.island, F.fridge.r, F.shoe.r, F.vanity.r, F.tub, ...F.closet, ...F.shelf, ...F.basin, ...F.toilet]) { R(r, soft); edge(r); }
+    if (u.opt.furn) for (const [k, a, b, c, d] of t.furn) { R([a, b, c, d], { plant: '#a9c08a', sofa: '#ddd3c2', bed: '#dcd4c5', sbed: '#dcd4c5' }[k] || '#d9c7a8'); edge([a, b, c, d]); }
+    for (const w of t.walls) R(w, '#3f4649'); for (const w of t.shafts) R(w, '#6b7376'); if (u.opt.wall) R(t.variable, '#3f4649'); for (const w of t.win) { R(w, '#cfe2ea'); g.strokeStyle = '#7f9aa6'; g.lineWidth = 2; g.strokeRect(w[0], w[1], w[2] - w[0], w[3] - w[1]); } R(t.front.r, '#d7a869');
+  }) };
+}
