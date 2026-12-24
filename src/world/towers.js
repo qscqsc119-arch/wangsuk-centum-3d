@@ -105,7 +105,7 @@ export function buildTowers(space) {
   };
   const tone = (dong, f) => new THREE.Color(f <= (dong === '1701' ? 2 : 3) ? '#a19a91' : '#ffffff');
   const bag = { A0: [], A1: [], B0: [], C0: [] }, cores = { 1: [], alt: [], near: [], 2: [], flip: [] };
-  const S = new Geo(); // 한 번만 그리는 부분: 1층, 지붕, 옥탑
+  const S = new Geo(), G29 = new Geo(); // 한 번만 그리는 부분: 1층, 지붕, 옥탑
   const solar = tex(canvas(256, 256, (g) => { g.fillStyle = '#c9ced2'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2; i++) { const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, '#22344c'); gr.addColorStop(1, '#2f4664'); g.fillStyle = gr; g.fillRect(4 + i * 128, 4, 120, 248); g.strokeStyle = 'rgba(190,205,222,.35)'; g.lineWidth = 1; for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(4 + i * 128 + k * 20, 4); g.lineTo(4 + i * 128 + k * 20, 252); g.stroke(); } for (let k = 1; k < 12; k++) { g.beginPath(); g.moveTo(4 + i * 128, 4 + k * 20.6); g.lineTo(124 + i * 128, 4 + k * 20.6); g.stroke(); } } }), 2.2, 2.2);
   const M = { ...O, solar: new THREE.MeshStandardMaterial({ map: solar, vertexColors: true, roughness: 0.22, metalness: 0.3 }) };
   const SOLAR = { A: [[70, 330, 1050, 790]], B: [[420, 330, 1050, 815], [60, 340, 390, 735]], C: [[62, 130, 585, 680], [615, 258, 980, 728]] };
@@ -126,8 +126,8 @@ export function buildTowers(space) {
         else for (const r of PIER[u.type]) { const [a, b, c, d] = wingRect(p, px(u.type, r)); S.box('stone', a, 0, b, c, base2 - 0.36, d, '#b9b2a8'); space.local(u.wing, a, b, c, d, 0, base2); }
       }
       if (lounge) { // 29층 스카이라운지: 자료에 있는 위치만 유리 외벽으로 표현
-        const y = floorY(dong, 29); S.prism('wall', poly, y - 0.14, y + 0.12, C.white, C.white, true, true); S.prism('shop', poly.map((q) => shrink(q, poly, 0.12)), y + 0.12, y + 2.5, '#ffffff', null); S.prism('wall', poly, y + 2.5, y + STOREY, C.white, C.white, true, true);
-        poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.7)); for (let k = 0; k < n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n; S.box('wall', x - 0.06, y, z - 0.06, x + 0.06, y + 2.6, z + 0.06, C.white); } });
+        const y = floorY(dong, 29); G29.m = wm; G29.prism('wall', poly, y - 0.14, y + 0.12, C.white, C.white, true, true); G29.prism('shop', poly.map((q) => shrink(q, poly, 0.12)), y + 0.12, y + 2.5, '#ffffff', null); G29.prism('wall', poly, y + 2.5, y + STOREY, C.white, C.white, true, true);
+        poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.7)); for (let k = 0; k < n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n; G29.box('wall', x - 0.06, y, z - 0.06, x + 0.06, y + 2.6, z + 0.06, C.white); } });
       }
       // 지붕
       S.prism('wall', poly, top - 0.16, top + 0.02, C.white, '#b9b5ad');
@@ -155,13 +155,13 @@ export function buildTowers(space) {
   }
   inst(facade('A', false), bag.A0, 'a'); inst(facade('A', true), bag.A1, 'aa'); inst(facade('B', false), bag.B0, 'bbb'); inst(facade('C', false), bag.C0, 'cccc');
   inst(coreModule(1), cores[1], 'k1'); inst(coreModule('alt'), cores.alt, 'k1a'); inst(coreModule('near'), cores.near, 'k1n'); inst(coreModule(2), cores[2], 'k22'); inst(coreModule('flip'), cores.flip, 'k2f');
-  S.build(M, { group: root });
+  S.build(M, { group: root }); const glass29 = G29.build(M); root.add(glass29); // 29층 유리는 라운지 안에 들어가면 숨긴다
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), hidden = [];
   return {
     root,
     // 지금 들어가 있는 세대·홀은 바깥 유리를 빼서 안이 보이고 빛이 들어오게 한다
     open(keys) { for (const s of hidden.splice(0)) { s.gl.setMatrixAt(s.i, s.m); s.gl.instanceMatrix.needsUpdate = true; } for (const k of keys) { const s = slots.get(k); if (s) { s.gl.setMatrixAt(s.i, zero); s.gl.instanceMatrix.needsUpdate = true; hidden.push(s); } } },
-    solid(unitKey) { for (const [k, a] of mass) for (const b of a) b.off = k === unitKey; },
+    solid(unitKey) { for (const [k, a] of mass) for (const b of a) b.off = !!unitKey?.includes(k); }, lounge(on) { glass29.visible = on; },
   };
 }
 const shrink = ([x, z], poly, d) => { let cx = 0, cz = 0; for (const p of poly) { cx += p[0] / poly.length; cz += p[1] / poly.length; } const l = Math.hypot(cx - x, cz - z); return [x + ((cx - x) * d) / l, z + ((cz - z) * d) / l]; };

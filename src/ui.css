@@ -173,6 +173,14 @@ details .list { padding: 0 12px 14px; }
 .result .new { font-weight: 700; color: var(--deep); }
 .result .acts { margin-top: 14px; }
 .result .acts button { min-height: 48px; font-size: 15px; box-shadow: none; }
+/* 놀이터·라운지처럼 단추 몇 개로 하는 놀이 */
+.fun { max-width: calc(100% - 24px); gap: 10px; }
+.fun > .card, .fun .act { pointer-events: auto; }
+.fun .pick { width: min(360px, calc(100vw - 24px)); padding: 6px; }
+.fun .row { flex-wrap: wrap; justify-content: center; align-items: center; }
+.fun .act { min-height: 52px; padding: 6px 20px; font-size: 16px; }
+.act:disabled { border-color: transparent; background: #dfe6e3; color: #4c5659; box-shadow: none; }
+.score p:only-of-type { font-size: 15px; font-weight: 700; }
 /* 스크린골프 */
 .shift .tee { right: 340px; }
 .hole { position: absolute; left: calc(16px + var(--l)); top: calc(16px + var(--t)); width: 118px; height: 208px; pointer-events: none; }
@@ -190,6 +198,7 @@ details .list { padding: 0 12px 14px; }
 .club > div { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: center; }
 .club div button { min-height: 46px; padding: 0; border: 0; background: none; font-size: 20px; }
 .club p { line-height: 1.25; }
+.club p:only-child { grid-column: 1 / -1; padding: 5px 0; }
 .club b { display: block; font-size: 15px; font-weight: 800; }
 .gauge { position: relative; height: 24px; margin: 6px 0 17px; border-radius: 6px; background: rgba(35, 40, 43, .12); font-variant-numeric: tabular-nums; }
 .gauge i { position: absolute; top: 0; bottom: 0; }
@@ -360,6 +369,9 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
   .tee { left: auto; right: calc(10px + var(--r)); bottom: calc(38px + var(--b)); width: 320px; }
   .tee .tip { position: static; }
   .pulse .tip, .pulse .say { position: absolute; right: calc(100% + 26px); bottom: 30px; width: max-content; }
+  .fun { max-width: 46%; align-items: flex-end; }
+  .fun .pick { width: 300px; }
+  .fun .tip, .fun .say { position: static; }
   .steps { gap: 8px; }
   .steps .beat { width: 84px; height: 84px; font-size: 15px; }
   .low.top { left: auto; right: calc(12px + var(--r)); bottom: calc(50px + var(--b)); translate: none; max-width: 190px; align-items: flex-end; } /* 평면을 크게 보이게 옆으로 비킨다 */

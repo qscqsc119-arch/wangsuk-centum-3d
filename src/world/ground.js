@@ -30,9 +30,9 @@ export function lots(g) {
   for (const [w, p] of ROADS) { line(0.5, '#e2c464', p); if (w > 16) { g.setLineDash([5, 7]); for (const s of [-1, 1]) line(0.4, '#e9e7e1', p.map(([x, z]) => [x + s * w * 0.2, z])); g.setLineDash([]); } }
   line(11, '#8f8a82', RAIL); for (const s of [-2.4, 2.4]) line(1.6, '#5b5652', RAIL.map(([x, z]) => [x, z + s]));
 }
-function paint(g, mask) {
-  const hard = (c) => (mask ? '#000' : c);
-  const paver = (cols, bw, bh, seed) => { if (mask) return '#000'; const c = canvas(256, 256, (x) => { const r = rng(seed); for (let j = 0; j < 4 / bh; j++) for (let i = -1; i < 4 / bw; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((i + (j % 2) / 2) * bw * 64, j * bh * 64, bw * 64 - 1, bh * 64 - 1); } }), p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 64)); return p; };
+function paint(g, mask) { // mask: 잔디만 빨갛게(#f00) 칠하고 나머지는 이 색으로 채운다
+  const hard = (c) => mask || c;
+  const paver = (cols, bw, bh, seed) => { if (mask) return mask; const c = canvas(256, 256, (x) => { const r = rng(seed); for (let j = 0; j < 4 / bh; j++) for (let i = -1; i < 4 / bw; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((i + (j % 2) / 2) * bw * 64, j * bh * 64, bw * 64 - 1, bh * 64 - 1); } }), p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 64)); return p; };
   const gray = paver(['#cbc7bf', '#bfbbb3', '#d6d2ca', '#b3afa8', '#c7c3bb'], 0.4, 0.2, 5), warm = paver(['#dccfb9', '#d3c5ad', '#e4d8c4'], 0.4, 0.2, 8), walk = paver(['#d4d0c8', '#cac6be', '#dcd8d1'], 0.6, 0.3, 11);
   const stroke = (w, c, p) => { g.lineWidth = w; g.strokeStyle = c; curve(g, p); g.stroke(); }, fill = (c, p) => { poly(g, p); g.fillStyle = c; g.fill(); };
   g.lineCap = g.lineJoin = 'round';
@@ -44,7 +44,7 @@ function paint(g, mask) {
   }
   // 남쪽 보도와 도로, 단지 잔디
   g.lineCap = 'butt'; stroke(22.4, hard(walk), south(-86, 118, -1.15)); stroke(11.9, hard('#77655d'), south(-93, 118)); stroke(4, hard(gray), south(-85, 85, -7.95)); g.lineCap = 'round';
-  fill(mask ? '#fff' : '#93a86c', D.BOUNDARY);
+  fill(mask ? '#f00' : '#93a86c', D.BOUNDARY);
   if (!mask) {
     g.save(); poly(g, D.BOUNDARY); g.clip(); const r = rng(4); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '120,146,82' : '168,182,120'},${0.05 + r() * 0.1})`; oval(g, [-95 + r() * 190, -60 + r() * 120], 2 + r() * 7, 2 + r() * 6, r() * 3); g.fill(); } g.restore();
     for (const [a, b] of [[-88, -5], [34, 118]]) for (const o of [-0.08, 0.27]) stroke(0.15, '#e9c55c', south(a, b, o));
@@ -88,9 +88,22 @@ export function groundCanvas() {
 }
 // 나무·벤치를 놓아도 되는 잔디인지 알려 주는 함수
 export function grassMask() {
-  const s = 3, w = W * s, h = H * s, c = canvas(w, h, (g) => { g.setTransform(s, 0, 0, s, -AREA.x0 * s, -AREA.z0 * s); paint(g, true); }), d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const s = 3, w = W * s, h = H * s, c = canvas(w, h, (g) => { g.setTransform(s, 0, 0, s, -AREA.x0 * s, -AREA.z0 * s); paint(g, '#000'); }), d = c.getContext('2d').getImageData(0, 0, w, h).data;
   const at = (x, z) => { const i = ((x - AREA.x0) * s) | 0, j = ((z - AREA.z0) * s) | 0; return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 128; };
   return (x, z, r = 0) => at(x, z) && (r <= 0 || [0, 1, 2, 3, 4, 5, 6, 7].every((k) => at(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r)));
+}
+// 눈 그림. 빨강: 바닥에 쌓인 정도(잔디와 들판은 두껍게, 길과 광장은 쓸어 낸 만큼 얇게, 차도는 조금), 초록: 이 높이(m × 32)까지는 지붕에 가려 눈이 없다, 파랑: 건물 높이(m × 2.5). 눈송이가 방 안에 내리지 않게 한다
+export function snowCanvas() {
+  const s = LOW ? 5 : 8, thin = '#6e0000', road = '#300000'; return canvas(W * s, H * s, (g) => {
+    const stroke = (w, c, p) => { g.lineWidth = w; g.strokeStyle = c; curve(g, p); g.stroke(); }, fill = (c, p) => { poly(g, p); g.fillStyle = c; g.fill(); };
+    g.setTransform(s, 0, 0, s, -AREA.x0 * s, -AREA.z0 * s); paint(g, thin); poly(g, D.BOUNDARY); g.rect(AREA.x0, AREA.z0, W, H); g.fillStyle = '#f00'; g.fill('evenodd'); g.lineCap = 'butt';
+    stroke(29, thin, WEST.map(([x, z]) => [x - 20, z])); stroke(22, road, WEST.map(([x, z]) => [x - 20, z])); stroke(22.4, thin, south(-86, 118, -1.15)); stroke(11.9, road, south(-93, 118)); fill(road, ROAD); stroke(7, road, LOOP);
+    g.globalCompositeOperation = 'lighter'; const top = (h) => Math.round(Math.min(255, h * 2.5)), tent = (h, [x, z], w, d, r = 0) => { g.save(); g.translate(x, z); g.rotate(r); g.fillStyle = `rgb(0,${Math.round(h * 32)},0)`; g.fillRect(-w / 2, -d / 2, w, d); g.restore(); };
+    for (const { d, units, cores } of footprints()) { const roof = (f) => D.floorY(d, f) + D.STOREY; Object.keys(D.DONGS[d].units).forEach((l, i) => fill(`rgb(0,${Math.round((D.floorY(d, 2) - 0.3) * 32)},${top(roof(d === '1702' && l <= 2 ? 29 : D.unitInfo(d, l).hi))})`, units[i])); cores.forEach((p, i) => fill(`rgb(0,0,${top(roof(D.DONGS[d].cores[i].top))})`, p)); }
+    g.globalCompositeOperation = 'lighten'; g.lineWidth = 1.2; for (const { d, cores } of footprints()) cores.forEach((p, i) => { poly(g, p); g.strokeStyle = `rgb(0,0,${top(D.floorY(d, D.DONGS[d].cores[i].top) + D.STOREY)})`; g.stroke(); }); g.globalCompositeOperation = 'lighter'; // 홀과 세대 사이 벽 틈으로 눈송이가 새지 않게 홀 둘레를 넓힌다
+    for (const p of ANNEX) fill(`rgb(0,0,${top(3.5)})`, p); const { GATE: G, RAMP: R } = D; tent(4.6, [(G.x0 + G.x1) / 2, (G.z0 + G.z1) / 2], G.x1 - G.x0, G.z1 - G.z0); tent(3.3, [R.x + (Math.cos(R.r) * R.hole) / 2, R.z + (Math.sin(R.r) * R.hole) / 2], R.hole + 1.8, R.w + 1.5, R.r); tent(3, D.CAFE.c, D.CAFE.w + 0.6, D.CAFE.d + 0.6, D.CAFE.r); tent(2.9, [24, 46.1], 3.6, 3.8);
+    for (const [x, z, a] of D.RECYCLE) tent(2.4, [x, z], 5.6, 3.8, a); for (const [x, z, a] of D.PAVILION) tent(2.4, [x, z], 4.2, 4.2, a); for (const c of D.PARASOL) { oval(g, c, 1.5, 1.5); g.fillStyle = 'rgb(0,76,0)'; g.fill(); }
+  });
 }
 export const MAP_SCALE = 5;
 export function siteMap(ground) { // 미니맵용

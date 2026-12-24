@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import * as D from '../data/site.js';
 import * as CLUB from '../data/club.js';
-import { Geo, materials, label, tex, rng, LOW, canvas } from './kit.js';
+import { Geo, materials, label, tex, rng, LOW, canvas, snowy } from './kit.js';
 import { AREA, groundCanvas, grassMask, siteMap } from './ground.js';
 import { shopfront, C } from './towers.js';
 import { plant, repeat, lampGeo, benchGeo, cars, bike, farLand } from './nature.js';
 import { UNITS, K as PX } from '../data/units.js';
+import { playground, ride } from './playground.js';
 
 const rot = (x, z, r) => [x * Math.cos(r) - z * Math.sin(r), x * Math.sin(r) + z * Math.cos(r)];
 const quadAt = ([x, z], w, d, r) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => { const [u, v] = rot(a, b, r); return [x + u, z + v]; });
@@ -28,7 +29,7 @@ export function buildSite(space) {
     for (const h of [quadAt(rc, R.hole, R.w + 0.4, R.r), quadAt(K.c, K.w, K.d, K.r)]) s.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
     const q = new THREE.ShapeGeometry(s), a = q.attributes.position, uv = q.attributes.uv; for (let i = 0; i < a.count; i++) uv.setXY(i, (a.getX(i) - AREA.x0) / (AREA.x1 - AREA.x0), (a.getY(i) + AREA.z1) / (AREA.z1 - AREA.z0));
     q.rotateX(-Math.PI / 2); const t = tex(canv, 1, 1, false); t.anisotropy = LOW ? 8 : 16;
-    const o = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, roughness: 0.97, envMapIntensity: 0.35, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })); o.receiveShadow = o.castShadow = true; root.add(o);
+    const o = new THREE.Mesh(q, snowy(new THREE.MeshStandardMaterial({ map: t, roughness: 0.97, envMapIntensity: 0.35, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), 'ground')); o.receiveShadow = o.castShadow = true; root.add(o);
     space.floor(0, 0, 130, 100, 0, 0, 0, [{ x: rc[0], z: rc[1], hx: R.hole / 2, hz: R.w / 2 + 0.2, c: dir[0], s: dir[1] }, { x: K.c[0], z: K.c[1], hx: K.w / 2, hz: K.d / 2, c: Math.cos(K.r), s: Math.sin(K.r) }]);
   }
   farLand(root);
@@ -94,7 +95,7 @@ export function buildSite(space) {
   for (const [x, z, a] of D.RECYCLE) { const q = zone(x, z, a); q.draw(() => { g.box('stone', -2.5, 0, -1.6, 2.5, 0.1, 1.6, '#b7b1a6'); for (const s of [-1, 1]) for (let i = 0; i < 12; i++) g.box('wood', -2.4 + i * 0.4, 0.1, s * 1.5 - 0.03, -2.12 + i * 0.4, s > 0 ? 1.2 : 2.3, s * 1.5 + 0.03, '#9a7c62'); for (const [u, v] of [[-2.4, -1.5], [2.4, -1.5], [-2.4, 1.5], [2.4, 1.5]]) g.box('metal', u - 0.06, 0, v - 0.06, u + 0.06, 2.5, v + 0.06, '#5c5049'); g.box('metal', -2.8, 2.5, -1.9, 2.8, 2.66, 1.9, '#7c6555'); for (let i = 0; i < 4; i++) g.rbox('rubber', -2.1 + i * 1.05, 0.1, -1.3, -1.3 + i * 1.05, 1.15, -0.6, 0.06, ['#7f9f86', '#7d98ad', '#c9a95f', '#a9a59d'][i]); }); q.hit(-2.5, -1.6, 2.5, 1.6, 0, 2.5); q.text('재활용품 보관소', 1.9, 0.26, 0, 2.3, 1.62, 0, { fg: '#f4f2ec', bg: '#7c6555' }); }
   for (const [x, z, a] of D.PAVILION) { const q = zone(x, z, a); q.draw(() => { g.box('wood', -1.9, 0, -1.9, 1.9, 0.14, 1.9, '#c2a686'); for (const [u, v] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) g.box('metal', u - 0.07, 0.14, v - 0.07, u + 0.07, 2.5, v + 0.07, '#5f6466'); g.box('metal', -2.1, 2.5, -2.1, 2.1, 2.68, 2.1, '#6f7577'); g.box('wood', -1.6, 0.54, -1.65, 1.6, 0.6, -1.2, '#b8946c'); g.box('wood', -1.5, 0.14, -1.5, 1.5, 0.54, -1.4, '#8a7156'); }); q.floor(-1.9, -1.9, 1.9, 1.9, 0.14); q.hit(-1.6, -1.65, 1.6, -1.2, 0, 0.6); }
   for (const [x, z] of D.PARASOL) { g.cyl('metal', x, 0, z, 0.05, 0.05, 2.5, '#d9d6cf', 8); g.add('wall', new THREE.ConeGeometry(1.6, 0.42, 8), x, 2.5, z, '#fdfcf8'); g.cyl('wood', x, 0.68, z, 0.6, 0.6, 0.05, '#d8bf9c', 20); for (const a of [0.4, 2.5, 4.6]) g.cyl('wood', x + Math.cos(a) * 1.05, 0, z + Math.sin(a) * 1.05, 0.2, 0.22, 0.44, '#c9a981', 12); space.box(x, z, 0.45, 0.45, 0, 0, 0.75); }
-  playground(g, space); gym(g, space);
+  const play = playground(g, space, root); gym(g, space);
   for (const [d, x] of [['1701', 4.5], ['1702', 31], ['1703', 4.5], ['1704', 4.5]]) { const W = D.DONGS[d].wings[0], [X, Z] = D.toWorld(W, x, -3); g.at(X, 0, Z, -W.r, () => { for (let i = 0; i < 6; i++) { g.add('metal', new THREE.TorusGeometry(0.34, 0.025, 6, 16, Math.PI), i * 0.7, 0.32, 0, '#8d9296', { ry: Math.PI / 2 }); if (i % 3 !== 2) bike(g, i * 0.7 + 0.24, 0, ['#5f7f8c', '#b56d5a', '#d8d4cb', '#6f8a6a'][i % 4]); } }); }
   { const W = D.DONGS['1702'].wings[0], u = D.DONGS['1702'].cores[0].u, p = [[u + 6.5, 1.3], [u + 9.4, 1.3], [u + 9.4, 4.1], [u + 6.5, 4.1]].map(([x, z]) => D.toWorld(W, x, z)), [x, z] = D.toWorld(W, u + 7.95, 4.16); shopfront(g, p, 3.4); g.prism('wall', p, 3.4, 3.5, C.white); ring(space, p, 3.5); text('외부 계단·엘리베이터(지하 연결)', 2.7, 0.26, x, 3.17, z, -W.r); }
 
@@ -110,7 +111,7 @@ export function buildSite(space) {
   // ── 나무 심기 ──
   const put = [], bag = { broad: [], pine: [], pink: [], white: [], cone: [] }, gapOf = { broad: [3.4, 2.4], pine: [2.6, 1.6], pink: [2.3, 1.3], white: [2.3, 1.3], cone: [1.5, 0.9] }, [lx, lz] = D.LAWN.c, inB = (x, z) => inPoly(x, z, D.BOUNDARY) && Object.values(D.SPOTS).every(([, a, b]) => (a - x) ** 2 + (b - z) ** 2 > 40); // 시작 지점 둘레는 비운다
   const tryPut = (k, x, z, s, edge) => { const [gap, clear] = gapOf[k]; if (!free(x, z, clear * s) || !inB(x, z) || put.some(([a, b, q]) => (a - x) ** 2 + (b - z) ** 2 < ((gap + q) * 0.5 * s) ** 2) || (!edge && ((x - lx) / (D.LAWN.rx - 0.5)) ** 2 + ((z - lz) / (D.LAWN.rz - 0.5)) ** 2 < 1)) return; put.push([x, z, gap]); bag[k].push([x, z, s]); if (k !== 'cone') space.box(x, z, 0.16 * s, 0.16 * s, 0, 0, 2.2, { see: true }); };
-  for (let i = 0; i < 17; i++) { const a = -2.7 + i * 0.27; tryPut('pine', lx + Math.cos(a) * (D.LAWN.rx - 2.9), lz + Math.sin(a) * (D.LAWN.rz - 3), 0.95 + r() * 0.25, true); }
+  for (let i = 0; i < 17; i++) { const a = -2.7 + i * 0.27; tryPut('pine', lx + Math.cos(a) * (D.LAWN.rx - 2.9), lz + Math.sin(a) * (D.LAWN.rz - 3), 0.95 + r() * 0.25, true); } const rim = bag.pine.length; // 광장 둘레 소나무 수
   for (let i = 0; i < (LOW ? 2600 : 5200); i++) { const x = -96 + r() * 192, z = -61 + r() * 122, e = r(); tryPut(e < 0.3 ? 'pink' : e < 0.48 ? 'white' : e < 0.7 ? 'broad' : e < 0.84 ? 'pine' : 'cone', x, z, 0.75 + r() * 0.42); }
   for (let i = 0; i < (LOW ? 2500 : 5200); i++) { const x = -96 + r() * 192, z = -61 + r() * 122; if (free(x, z, 0.75) && inB(x, z) && ((x - lx) / 14.5) ** 2 + ((z - lz) / 15.5) ** 2 > 1 && Math.sin(x * 0.21) + Math.sin(z * 0.27 + x * 0.05) > 0.1) (r() < 0.28 ? flower : bush).push([x, z, 0.8 + r() * 0.6]); }
   // 단지 밖 가로수와 공원 나무
@@ -137,25 +138,8 @@ export function buildSite(space) {
 
   const parked = [[-60, -4.45], [-52, -4.45], [-34, -4.45], [58, -4.45], [68, -4.45], [-40, 4.65], [50, 4.65]].map(([x, o]) => [x, D.southZ(x) + o, Math.atan(D.southZ(x + 1) - D.southZ(x)) + (o > 0 ? Math.PI : 0)]); cars(root, O.car, parked); for (const [x, z, a] of parked) space.box(x, z, 2.1, 0.88, a, 0, 1.3);
   g.build(O, { group: root });
-  return { root, map: siteMap(canv), night(on) { pool.visible = on; } };
+  return { root, play, map: siteMap(canv), pines: bag.pine.slice(0, rim), night(on) { pool.visible = on; } };
 }
 function gym(g, space) { // 주민운동시설
   const c = D.V(556, 622); for (const [dx, dz, t] of [[-5.6, 1.4, 0], [-2.4, 3.4, 1], [4.6, -2.8, 0], [1.4, -4.4, 1]]) { const x = c[0] + dx, z = c[1] + dz; if (t) { for (const s of [-0.7, 0.7]) g.cyl('metal', x + s, 0, z, 0.045, 0.045, 2.2, '#7d8c85', 8); g.add('metal', new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8), x, 2.18, z, '#d8d4cb', { rz: Math.PI / 2 }); } else { g.cyl('metal', x, 0, z, 0.06, 0.05, 1.5, '#7d8c85', 8); g.add('metal', new THREE.TorusGeometry(0.4, 0.03, 6, 20), x, 1.35, z + 0.08, '#c9a95f'); g.cyl('rubber', x, 0, z + 0.7, 0.32, 0.32, 0.12, '#7f9f86', 16); } space.box(x, z, t ? 0.75 : 0.2, 0.2, 0, 0, 2); }
-}
-function ride(g, space, x, z, c, a) { g.cyl('metal', x, 0, z, 0.1, 0.1, 0.34, '#8d9296', 10); g.at(x, 0, z, a, () => { g.rbox('rubber', -0.4, 0.34, -0.13, 0.4, 0.66, 0.13, 0.12, c, 3); g.ball('rubber', 0.42, 0.84, 0, 0.17, 0.17, 0.14, c); g.box('metal', 0.18, 0.86, -0.22, 0.23, 0.9, 0.22, '#f3f1ec'); }); space.box(x, z, 0.3, 0.3, 0, 0, 0.66); }
-function playground(g, space) {
-  const [cx, cz] = D.PLAY.c;
-  const deck = (x, z, s, h, roof, side) => { for (const [a, b] of [[-s, -s], [s, -s], [-s, s], [s, s]]) g.cyl('metal', cx + x + a, 0, cz + z + b, 0.06, 0.06, h + 1.9, '#f3f1ec', 8); g.box('rubber', cx + x - s, h - 0.1, cz + z - s, cx + x + s, h, cz + z + s, '#e9e4d8'); g.add('rubber', new THREE.ConeGeometry(s * 1.75, 0.9, 4), cx + x, h + 2.3, cz + z, roof, { ry: Math.PI / 4 }); for (const [a, b, w, d] of [[0, -s, s, 0.03], [-s, 0, 0.03, s]]) g.box('rubber', cx + x + a - w, h, cz + z + b - d, cx + x + a + w, h + 0.75, cz + z + b + d, side); };
-  deck(-1.2, -0.4, 0.85, 1.7, '#e6b84d', '#6fa3b8'); deck(1.5, 0.9, 0.8, 1.2, '#6fa3b8', '#e8c77a');
-  const slide = (x, z, h, len, ry, col) => g.at(cx + x, 0, cz + z, ry, () => { const a = Math.atan2(h - 0.25, len), L = Math.hypot(h - 0.25, len); g.add('rubber', new THREE.BoxGeometry(L, 0.06, 0.6), len / 2, (h + 0.25) / 2, 0, col, { rz: -a }); for (const s of [-0.32, 0.32]) g.add('rubber', new THREE.BoxGeometry(L, 0.24, 0.05), len / 2, (h + 0.25) / 2 + 0.09, s, col, { rz: -a }); g.box('rubber', len, 0.2, -0.34, len + 0.6, 0.26, 0.34, col); g.box('metal', len + 0.2, 0, -0.05, len + 0.3, 0.2, 0.05, '#8d9296'); });
-  slide(-2.05, -0.4, 1.7, 3.2, Math.PI, '#e07f5f'); slide(1.5, 1.7, 1.2, 2.4, -Math.PI / 2, '#7fae8c'); g.add('rubber', new THREE.BoxGeometry(1.5, 0.08, 0.7), cx + 0.2, 1.42, cz + 0.2, '#d8b98d', { rz: -0.35 });
-  for (let i = 0; i < 6; i++) g.box('wood', cx + 2.3 + i * 0.24, 0, cz + 0.6, cx + 2.54 + i * 0.24, 1.2 - i * 0.2, cz + 1.2, '#cda877');
-  space.box(cx - 1.2, cz - 0.4, 0.9, 0.9, 0, 0, 1.7); space.box(cx + 1.5, cz + 0.9, 0.85, 0.85, 0, 0, 1.2); space.box(cx - 3.8, cz - 0.4, 1.8, 0.35, 0, 0, 0.9); space.box(cx + 1.5, cz + 3.1, 0.35, 1.4, 0, 0, 0.7); for (let i = 0; i < 6; i++) space.box(cx + 2.42 + i * 0.24, cz + 0.9, 0.12, 0.3, 0, 0, 1.2 - i * 0.2);
-  // 그네
-  for (const x of [-2.2, 2.2]) { for (const s of [-1, 1]) g.add('metal', new THREE.CylinderGeometry(0.05, 0.05, 2.75, 8), cx + x, 1.32, cz - 6.2 + s * 0.45, '#e6b84d', { rx: s * -0.33 }); space.box(cx + x, cz - 6.2, 0.1, 0.8, 0, 0, 2.6); }
-  g.add('metal', new THREE.CylinderGeometry(0.05, 0.05, 4.6, 8), cx, 2.62, cz - 6.2, '#e6b84d', { rz: Math.PI / 2 }); for (const x of [-1.1, 1.1]) { for (const s of [-0.22, 0.22]) g.box('metal', cx + x + s - 0.01, 0.5, cz - 6.21, cx + x + s + 0.01, 2.6, cz - 6.19, '#8d9296'); g.rbox('rubber', cx + x - 0.26, 0.45, cz - 6.33, cx + x + 0.26, 0.51, cz - 6.07, 0.02, '#4f6472'); }
-  // 흔들 놀이, 유아놀이터
-  ride(g, space, cx - 4.6, cz + 5, '#e07f5f', 0.5); ride(g, space, cx - 3.0, cz + 6.6, '#7fae8c', 1.6); ride(g, space, cx + 3.6, cz + 5.6, '#e6b84d', 2.6);
-  const [tx, tz] = D.TODDLER.c; ride(g, space, tx - 2.6, tz - 1.6, '#7fae8c', 0.2); ride(g, space, tx - 2.2, tz + 1.6, '#e6b84d', 5.6);
-  g.rbox('rubber', tx + 0.5, 0, tz + 0.4, tx + 2.1, 0.9, tz + 1.8, 0.08, '#6fa3b8'); g.add('rubber', new THREE.ConeGeometry(1.15, 0.8, 4), tx + 1.3, 2.4, tz + 1.1, '#e07f5f', { ry: Math.PI / 4 }); for (const [a, b] of [[0.6, 0.5], [2, 0.5], [0.6, 1.7], [2, 1.7]]) g.cyl('metal', tx + a, 0.9, tz + b, 0.04, 0.04, 1.15, '#f3f1ec', 8); g.add('rubber', new THREE.BoxGeometry(1.7, 0.06, 0.55), tx - 0.2, 0.46, tz + 1.1, '#e6b84d', { rz: 0.5 }); space.box(tx + 1.3, tz + 1.1, 0.8, 0.7, 0, 0, 0.9);
 }

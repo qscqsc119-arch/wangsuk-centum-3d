@@ -8,6 +8,13 @@ export const TIMES = {
   sunset: { name: '노을', az: 252, el: 11, sun: '#ffb070', si: 3.1, sky: '#ddd4e2', gnd: '#bfa692', hi: 1.9, top: '#6d8fc0', hor: '#fbc999', cloud: '#ffd9b8', cs: '#b79aa6', cover: 0.52, fog: '#ecd3bd', day: [0.7, 0.6, 0.53], lamp: 0.35, exp: 0.98 },
   night: { name: '밤', az: 150, el: 46, sun: '#aebfe0', si: 0.7, sky: '#7388b0', gnd: '#53565f', hi: 1.7, top: '#0d1a30', hor: '#2c4160', cloud: '#2d3c56', cs: '#1c293f', cover: 0.5, fog: '#24344d', day: [0.09, 0.11, 0.16], lamp: 1, exp: 1.08 },
 };
+// 눈 오는 날: 구름이 두껍고 해가 약하고, 쌓인 눈이 아래에서 빛을 되비춘다 [연출]
+export const SNOWY = {
+  morning: { top: '#a7bacb', hor: '#ebe9e6', cloud: '#f4f3f1', cs: '#c3ccd5', cover: 0.3, fog: '#e4e7ea', near: 110, far: 780, si: 1.5, sun: '#ffe4c8', hi: 2.6, sky: '#dfe7f0', gnd: '#ccd0d6', day: [0.86, 0.86, 0.86] },
+  day: { top: '#9db4c9', hor: '#e6ebef', cloud: '#f5f7f8', cs: '#c9d2da', cover: 0.3, fog: '#e2e8ed', near: 110, far: 780, si: 1.35, sun: '#fdf6ea', hi: 2.95, sky: '#e2eaf2', gnd: '#d9dee4', day: [0.91, 0.925, 0.94] },
+  sunset: { top: '#8593b2', hor: '#f3ccae', cloud: '#f2d2bf', cs: '#a89bb2', cover: 0.36, fog: '#e6d3cb', near: 110, far: 780, si: 1.9, hi: 1.9, gnd: '#cbbabb', day: [0.66, 0.6, 0.58] },
+  night: { top: '#16233b', hor: '#3a4c69', cloud: '#36455f', cs: '#26334b', cover: 0.34, fog: '#33435d', near: 70, far: 620, si: 0.75, hi: 2.1, gnd: '#77819a', day: [0.11, 0.13, 0.18] },
+};
 function noiseTex(n = 256) {
   const d = new Uint8Array(n * n * 4), lay = [4, 8, 16, 32, 64].map((k, i) => { const r = rng(77 + i); return { k, a: 1 / 2 ** i, g: Float32Array.from({ length: k * k }, r) }; });
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -16,7 +23,7 @@ function noiseTex(n = 256) {
   }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
-export const noise = noiseTex();
+export const noise = noiseTex(); U.noise.value = noise;
 const col = (c) => new THREE.Color(c);
 
 export class Sky {
@@ -44,7 +51,7 @@ export class Sky {
     const d = this.dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     const u = this.u; u.uTop.value.set(t.top); u.uHor.value.set(t.hor); u.uLow.value.set(t.fog); u.uSun.value.copy(d); u.uSunC.value.set(t.sun).multiplyScalar(k === 'night' ? 0.16 : 1); u.uCl.value.set(t.cloud); u.uCs.value.set(t.cs); u.uCover.value = t.cover; u.uNight.value = k === 'night' ? 1 : 0;
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.gnd); this.hemi.intensity = t.hi; this.sun.color.set(t.sun); this.sun2.color.set(t.sun); this.sun.intensity = this.sun2.intensity = t.si;
-    this.scene.fog.color.set(t.fog); this.scene.fog.near = k === 'night' ? 120 : 200; 
+    this.scene.fog.color.set(t.fog); this.scene.fog.near = t.near || (k === 'night' ? 120 : 200); this.scene.fog.far = t.far || 900;
     if (!this.solo) { this.r.toneMappingExposure = t.exp; U.day.value.setRGB(...t.day); U.night.value = t.lamp; }
     this.gnd.color.set(t.gnd).multiplyScalar(0.55); this.rt?.dispose(); this.rt = this.pm.fromScene(this.env, 0.01, 0.1, 100); this.scene.environment = this.rt.texture; this.scene.environmentIntensity = k === 'night' ? 0.5 : 0.55;
     if (this.solo) return; const { O } = materials(); O.lampGlow.color.setScalar(t.lamp > 0.3 ? 1.6 : 0.72); O.shop.emissiveIntensity = t.lamp * 0.75; O.glow.color.setScalar(1);

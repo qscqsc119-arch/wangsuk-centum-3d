@@ -1,9 +1,11 @@
-// 스크린골프의 홀, 클럽, 공이 날고 구르는 규칙, 점수. 코스 그림은 world/course.js, 진행은 round.js
+// 스크린골프의 홀, 클럽, 공이 날고 구르는 규칙, 점수. 맨 아래는 골프연습장과 퍼팅존. 코스 그림은 world/course.js, 진행은 round.js와 play/range.js
 // 자리는 [x, d]: 티에서 홀 쪽으로 d(m), 오른쪽으로 x(m). 홀 모양, 클럽 거리, 바람은 모두 연출
-const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt } = Math, G = 9.8, DT = 1 / 120, CELL = 1.5;
+import { GREEN } from './data/club.js';
+
+const { abs, atan2, cos, exp, hypot, max, min, PI, sin, sqrt } = Math, G = 9.8, DT = 1 / 120, CELL = 1.5;
 const clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - (h * h * k) / 4; };
-const blob = (l, x, d) => l.reduce((a, [p, q, r]) => smin(a, hypot(x - p, d - q) - r, 3), 1e9); // 원 여러 개를 녹여 붙인 모양까지의 거리(안쪽은 음수)
+const blob = (l, x, d, k = 3) => l.reduce((a, [p, q, r]) => smin(a, hypot(x - p, d - q) - r, k), 1e9); // 원 여러 개를 녹여 붙인 모양까지의 거리(안쪽은 음수)
 
 // way 페어웨이 가운데 줄 [x, d, 반폭], green·sand·water 원 [x, d, 반지름]의 묶음, tilt 그린 기울기 [오른쪽, 뒤쪽]
 export const HOLES = [
@@ -18,14 +20,16 @@ export const BAG = [['드라이버', 220, 12.5, 2600], ['3번 우드', 195, 13.5
 export const PUTT = BAG.length - 1, CUP = 0.09; // 홀컵은 실제(5.4cm)보다 조금 크게
 const FLAT = { at: () => [0, 0, 0], kind: () => 'fairway', trees: [] };
 
+// 높이 격자의 [높이, x 기울기, d 기울기]. 그림의 삼각형과 똑같이 나눠서 공이 뜨거나 묻히지 않는다
+const sheet = (hs, x0, d0, nx, nd, q) => (x, d) => { const u = clamp((x - x0) / q, 0, nx - 1.001), v = clamp((d - d0) / q, 0, nd - 1.001), k = u | 0, j = v | 0, a = u - k, b = v - j, o = j * nx + k, h = hs[o], r = hs[o + 1], f = hs[o + nx], e = hs[o + nx + 1]; return a + b < 1 ? [h + (r - h) * a + (f - h) * b, (r - h) / q, (f - h) / q] : [e + (f - e) * (1 - a) + (r - e) * (1 - b), (e - f) / q, (e - r) / q]; };
 // 홀 하나의 땅: 높이 격자, 어디에 놓였는지, 나무
 export function field(i) {
-  const H = HOLES[i], s = H.seed * 2.3, [gx, gd] = H.green[0], line = [[0, 0], ...H.way, [gx, gd]];
+  const H = HOLES[i] || i, s = H.seed * 2.3, [gx, gd] = H.green[0], line = [[0, 0], ...H.way, [gx, gd]];
   const mid = (d) => { let k = 0; while (k < line.length - 2 && d > line[k + 1][1]) k++; const [a, b] = [line[k], line[k + 1]]; return mix(a[0], b[0], clamp((d - a[1]) / (b[1] - a[1]), 0, 1)); };
   const fair = (x, d) => { let m = 1e9; for (let k = 1; k < H.way.length; k++) { const [ax, ad, ar] = H.way[k - 1], [bx, bd, br] = H.way[k], u = bx - ax, v = bd - ad, t = clamp(((x - ax) * u + (d - ad) * v) / (u * u + v * v), 0, 1); m = min(m, hypot(x - ax - u * t, d - ad - v * t) - mix(ar, br, t)); } return m; };
   const green = (x, d) => blob(H.green, x, d), sand = (x, d) => min(1e9, ...H.sand.map((l) => blob(l, x, d))), water = (x, d) => min(1e9, ...H.water.map((l) => blob(l, x, d)));
   const roll = (x, d) => 1.5 * sin(d * 0.021 + s) * cos(x * 0.028 + s) + 0.6 * sin(d * 0.05 + x * 0.03 + s * 2), pond = H.water.map(([[x, d]]) => roll(x, d) - 1.2), tee = roll(0, 0) + 2.6, base = roll(gx, gd) + 0.9;
-  const height = (x, d) => {
+  const height = H.flat ? () => 0 : (x, d) => {
     let h = roll(x, d) + 8 * step(0, 46, max(abs(x - mid(d)) - 28, d - H.len - 16, -14 - d)) * (0.75 + 0.25 * sin(d * 0.03 + x * 0.02 + s)); h = mix(h, tee, 1 - step(6, 26, hypot(x, d)));
     H.water.forEach((l, k) => { const q = blob(l, x, d); h = mix(mix(h, pond[k] + 0.35, 1 - step(1, 11, q)), pond[k] - 1.4, 1 - step(-3.5, 0.4, q)); });
     h = mix(h, base + H.tilt[0] * (x - gx) + H.tilt[1] * (d - gd) + 0.05 * sin(x * 0.4 + s) * cos(d * 0.36), 1 - step(2, 13, green(x, d))); return h - 0.75 * (1 - step(-2.4, 0.5, sand(x, d)));
@@ -33,8 +37,8 @@ export function field(i) {
   const xs = line.map((p) => p[0]), x0 = min(...xs) - 78, d0 = -48, nx = Math.ceil((max(...xs) + 78 - x0) / CELL) + 1, nd = Math.ceil((H.len + 72 - d0) / CELL) + 1, hs = new Float32Array(nx * nd); for (let j = 0; j < nd; j++) for (let k = 0; k < nx; k++) hs[j * nx + k] = height(x0 + k * CELL, d0 + j * CELL);
   const F = {
     ...H, i, mid, fair, green, sand, water, ponds: H.water.map((l, k) => [pond[k], l]), x0, d0, nx, nd, hs, cell: CELL,
-    at(x, d) { const u = clamp((x - x0) / CELL, 0, nx - 1.001), v = clamp((d - d0) / CELL, 0, nd - 1.001), k = u | 0, j = v | 0, a = u - k, b = v - j, o = j * nx + k, h = hs[o], r = hs[o + 1], f = hs[o + nx], q = hs[o + nx + 1]; return a + b < 1 ? [h + (r - h) * a + (f - h) * b, (r - h) / CELL, (f - h) / CELL] : [q + (f - q) * (1 - a) + (r - q) * (1 - b), (q - f) / CELL, (q - r) / CELL]; }, // [높이, x 기울기, d 기울기]. 그림의 삼각형과 똑같이 나눠서 공이 뜨거나 묻히지 않는다
-    kind(x, d) { if (green(x, d) < 0) return 'green'; if (sand(x, d) < 0) return 'sand'; if (water(x, d) < 0 && F.at(x, d)[0] < F.level(x, d)) return 'water'; if (abs(x) < 3.4 && d > -4 && d < 4.5) return 'tee'; if (green(x, d) < 1.6) return 'fringe'; if (fair(x, d) < 0) return 'fairway'; return abs(x - mid(d)) > 60 || d < -30 || d > H.len + 52 ? 'ob' : 'rough'; }, // 물가라도 땅이 수면 위로 나와 있으면 물이 아니다
+    at: sheet(hs, x0, d0, nx, nd, CELL),
+    kind(x, d) { if (H.flat) return abs(x) < 3.4 && d < 4.5 ? 'tee' : 'fairway'; if (green(x, d) < 0) return 'green'; if (sand(x, d) < 0) return 'sand'; if (water(x, d) < 0 && F.at(x, d)[0] < F.level(x, d)) return 'water'; if (abs(x) < 3.4 && d > -4 && d < 4.5) return 'tee'; if (green(x, d) < 1.6) return 'fringe'; if (fair(x, d) < 0) return 'fairway'; return abs(x - mid(d)) > 60 || d < -30 || d > H.len + 52 ? 'ob' : 'rough'; }, // 물가라도 땅이 수면 위로 나와 있으면 물이 아니다
     level(x, d) { const k = H.water.findIndex((l) => blob(l, x, d) < 0.5); return k < 0 ? -1e9 : pond[k]; },
   };
   // 나무 [x, d, 크기, 종류]: 길과 그린, 물에서 떨어진 양옆
@@ -58,7 +62,7 @@ export function tick(b, F, wind = [0, 0]) {
   const k = F.kind(b.x, b.d), [y, sx, sy] = F.at(b.x, b.d), mu = (LIE[k] || LIE.rough)[2], ax = -7 * sx, ad = -7 * sy; b.y = y; b.on = k; b.vx += ax * DT; b.vd += ad * DT; const v = hypot(b.vx, b.vd); // 5/7·g
   if (k === 'water' || k === 'ob') { b.end = k; return b; }
   if (F.pin && hypot(b.x - F.pin[0], b.d - F.pin[1]) < CUP) { if (v < 2.3) { b.end = 'in'; return b; } if (!b.lip) { b.lip = true; const c = cos(0.5), s = sin(0.5) * (b.x * b.vd - b.d * b.vx > 0 ? 1 : -1); [b.vx, b.vd] = [(b.vx * c - b.vd * s) * 0.55, (b.vx * s + b.vd * c) * 0.55]; } }
-  if (v <= mu * DT && hypot(ax, ad) < mu) { b.vx = b.vd = 0; b.end = 'stop'; return b; } const m = max(0, v - mu * DT) / (v || 1); b.vx *= m; b.vd *= m; b.x += b.vx * DT; b.d += b.vd * DT; b.y = F.at(b.x, b.d)[0]; return b;
+  if (v <= mu * DT && hypot(ax, ad) < mu) { b.vx = b.vd = 0; b.end = 'stop'; return b; } const m = max(0, v - mu * DT) / (v || 1); b.vx *= m; b.vd *= m; b.x += b.vx * DT; b.d += b.vd * DT; if (F.box) { const [x0, d0, x1, d1] = F.box; if (b.x < x0 || b.x > x1) { b.vx *= -0.45; b.x = clamp(b.x, x0, x1); } if (b.d < d0 || b.d > d1) { b.vd *= -0.45; b.d = clamp(b.d, d0, d1); } } b.y = F.at(b.x, b.d)[0]; return b; // box: 방 안의 그린이면 벽에 맞고 되돌아온다
 }
 export const run = (b, F, wind) => { for (let i = 0; !b.end && i < 7200; i++) tick(b, F, wind); return b; };
 
@@ -85,3 +89,29 @@ export function plan(F, b) {
 export const scale = (D) => [3, 6, 12, 24, 48].find((v) => v >= D * 1.3) || 60;
 export const named = (n, par) => (n === 1 ? '홀인원' : n >= par * 2 ? '더블파' : { '-3': '알바트로스', '-2': '이글', '-1': '버디', 0: '파', 1: '보기', 2: '더블보기', 3: '트리플보기', 4: '쿼드러플보기' }[n - par]);
 export const signed = (v) => (v > 0 ? `+${v}` : v ? `${v}` : '이븐');
+
+// ── 골프연습장 ── 평평한 들판이라 게이지에 적힌 거리가 곧 간 거리다. 표적 거리는 어느 클럽을 끝까지 친 거리와도 다르게 잡아, 게이지를 놓아두기만 해서는 맞지 않는다
+export const FAR = [50, 100, 160], TURNS = [0, 1, 2, 1, 0, 2, 1, 0, 2, 1], RINGS = [[0.03, 10], [0.06, 7], [0.1, 5], [0.16, 3]]; // 표적 거리, 열 번 칠 차례, 점수가 나는 원 [표적 거리에 대한 반지름, 점수]
+export const MARKS = [-0.17, 0.12, -0.05].map((a, i) => [sin(a) * FAR[i], cos(a) * FAR[i]]); // 표적 자리 [x, d]
+export const YARD = { flat: true, len: 170, way: [[0, -30, 30], [0, 90, 34], [0, 236, 40]], green: MARKS.map(([x, d], i) => [x, d, FAR[i] * RINGS.at(-1)[0]]), pin: MARKS[0], tilt: [0, 0], sand: [], water: [], seed: 4 };
+export const points = (far, miss) => RINGS.find(([k]) => miss <= far * k)?.[1] || 0;
+
+// ── 퍼팅존 ── 방 안에 있는 진짜 그린. x는 방의 u, d는 -v다. 컵마다 공 놓는 자리와 컵 자리 [x, d], 그린 테두리는 원을 녹여 붙인 모양 [x, d, 반지름]
+export const CUPS = [{ from: [11.5, 26.1], pin: [6.9, 28.7] }, { from: [7.6, 27.8], pin: [12.6, 28.7] }, { from: [11.8, 27.7], pin: [8, 25.9] }], TRIES = 6; // TRIES: 한 컵에서 칠 수 있는 횟수
+const EDGE = [[7, 28.3, 1.05], [8.3, 28.4, 0.95], [9.4, 27.2, 1.05], [8.1, 26.1, 0.75], [10.7, 26.6, 1.05], [11.9, 26.4, 0.95], [12.4, 28.3, 0.95], [11.6, 27.7, 0.8]], hill = (x, d, [p, q, r, h]) => h * exp(-((x - p) ** 2 + (d - q) ** 2) / (2 * r * r));
+export const edge = (x, d) => blob(EDGE, x, d, 0.7); // 그린 테두리까지의 거리. 안쪽이 음수
+export function lawn() {
+  const [x0, , x1, v1] = GREEN, d0 = -v1, d1 = -GREEN[1], q = 0.1, nx = Math.round((x1 - x0) / q) + 1, nd = Math.round((d1 - d0) / q) + 1, hs = new Float32Array(nx * nd);
+  const base = (x, d) => (0.05 + [[9.5, 28.9, 1.05, 0.13], [9.9, 25.6, 1, 0.09], [6.3, 26.9, 1, 0.06], [12.9, 27.3, 0.9, 0.07]].reduce((a, h) => a + hill(x, d, h), 0) + 0.05 * step(0, 0.5, edge(x, d))) * step(d0, d0 + 0.8, d); // 로비 바닥과 만나는 쪽은 높이가 0이고, 테두리 밖은 조금 높아 공이 안쪽으로 돌아온다
+  for (let j = 0; j < nd; j++) for (let k = 0; k < nx; k++) { const x = x0 + k * q, d = d0 + j * q; hs[j * nx + k] = CUPS.reduce((h, { pin: [p, r] }) => mix(base(p, r), h, step(0.12, 0.5, hypot(x - p, d - r))), base(x, d)); } // 컵 둘레는 평평하게
+  return { x0, d0, nx, nd, hs, cell: q, at: sheet(hs, x0, d0, nx, nd, q), kind: () => 'green', trees: [], box: [x0 + 0.05, d0 + 0.05, x1 - 0.05, d1 - 0.05], pin: CUPS[0].pin };
+}
+// 경사를 읽어 컵에 넣을 방향과 세기(평평한 곳에서 갈 거리)를 찾는다. 컵이 없다고 치고 굴려 본 뒤, 옆으로 비껴간 만큼 방향을, 컵을 0.45m 지나갈 만큼 세기를 고친다
+export function read(F, b) {
+  const G0 = { ...F, pin: null }, D = left(F, b); let dir = face(b, F.pin), dist = D + 0.45, best = { dir, dist, miss: 1e9 };
+  for (let n = 0; n < 40 && best.miss > 0.02; n++) {
+    const q = hit({ ...b }, PUTT, dist, dir); let near = 1e9, side = 0, run = 0; for (let i = 0; !q.end && i < 4000; i++) { tick(q, G0); const m = hypot(F.pin[0] - q.x, F.pin[1] - q.d), v = hypot(q.vx, q.vd); if (m < near) { near = m; run = 0; side = v > 0.02 ? ((q.x - F.pin[0]) * q.vd - (q.d - F.pin[1]) * q.vx) / v : side; } else run += v * DT; }
+    const short = run < 0.06 && near > 0.05, miss = abs(side) + (short ? near : abs(run - 0.45) * 0.1); if (miss < best.miss) best = { dir, dist, miss }; dir -= clamp(side / max(D, 0.6), -0.3, 0.3) * 0.8; dist = clamp(dist + (short ? near + 0.3 : (0.45 - run) * 0.7), 0.2, D * 2 + 2);
+  }
+  return best;
+}

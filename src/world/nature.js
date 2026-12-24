@@ -1,6 +1,6 @@
 // 나무, 가로등, 벤치, 차, 자전거처럼 여러 번 쓰는 소품과 단지 밖 배경
 import * as THREE from 'three';
-import { Geo, tex, rng, LOW, canvas } from './kit.js';
+import { Geo, tex, rng, LOW, canvas, snowy } from './kit.js';
 import { AREA, lots } from './ground.js';
 import { RIVER } from '../data/around.js';
 
@@ -20,9 +20,12 @@ const TREES = {
   flower: (g) => blobs(g, [[0, 0.32, 0, 0.45], [0.4, 0.26, 0.1, 0.34]], '#efc2c8', '#93a96a', 8, 0.72, 1),
   far: (g) => blobs(g, [[0, 3.1, 0, 2.3]], '#94b064', '#66874c', 6, 1.2, 1), // 단지 밖 먼 나무
 };
+const pose = (x, y, z, s, r) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), new THREE.Vector3(s, s * (0.92 + r() * 0.2), s));
+// 심은 소나무 겉면의 점들과 놓인 자리: 눈 오는 날 전구를 두를 때 쓴다. list는 심은 목록의 앞부분이어야 돌아간 각도가 맞는다
+export function PINE(list) { const g = new Geo(), r = rng(4 * 13); TREES.pine(g); const p = g.parts.get('leaf'), pts = []; for (let i = 0; i < p.v.length; i += 3) if (p.v[i + 1] > 3.2) pts.push([p.v[i] + p.n[i] * 0.05, p.v[i + 1] + p.n[i + 1] * 0.05, p.v[i + 2] + p.n[i + 2] * 0.05]); return { pts, poses: list.map(([x, z, s]) => { const m = pose(x, 0, z, s, r); r(); r(); return m; }) }; }
 export function plant(root, kind, list, mats) { // 구역마다 따로 묶어서 화면 밖에 있는 나무는 그리지 않는다
-  const g = new Geo(); TREES[kind](g); const leaf = g.geo('leaf'), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), r = rng(kind.length * 13), cells = {};
-  for (const [x, z, s, y = 0] of list) { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s * (0.92 + r() * 0.2), s)); (cells[`${Math.round(x / 45)},${Math.round(z / 45)}`] ||= []).push([m, c.setHSL(0.13 + r() * 0.05, 0.12, 0.86 + r() * 0.14).clone()]); }
+  const g = new Geo(); TREES[kind](g); const leaf = g.geo('leaf'), c = new THREE.Color(), r = rng(kind.length * 13), cells = {};
+  for (const [x, z, s, y = 0] of list) { const m = pose(x, y, z, s, r); (cells[`${Math.round(x / 45)},${Math.round(z / 45)}`] ||= []).push([m, c.setHSL(0.13 + r() * 0.05, 0.12, 0.86 + r() * 0.14).clone()]); }
   for (const a of Object.values(cells)) { const o = new THREE.InstancedMesh(leaf, mats.leaf, a.length); a.forEach(([m, k], i) => { o.setMatrixAt(i, m); o.setColorAt(i, k); }); o.castShadow = o.receiveShadow = kind !== 'far'; o.name = 'tree-' + kind; root.add(o); }
 }
 export function repeat(root, g, mats, list, cast = true) { // [x, z, 각도, y]
@@ -47,7 +50,7 @@ export function bike(g, x, z, col) {
 }
 const strip = (root, v, n, col, o) => { const ix = [], b = new THREE.BufferGeometry(); for (let i = 1; i < v.length / 6; i++) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); b.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); b.setIndex(ix); const m = new THREE.Mesh(b, new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, ...o })); m.frustumCulled = false; root.add(m); return m; };
 // 먼 산 [반지름, 높이, 색, 모양]
-export const hills = (root, list) => { for (const [R, h, col, sd] of list) { const v = [], n = []; for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2, y = h * (0.35 + 0.3 * Math.sin(a * 3 + sd) + 0.22 * Math.sin(a * 7 + sd * 2) + 0.13 * Math.sin(a * 17 + sd * 3)); v.push(Math.cos(a) * R, -2, Math.sin(a) * R, Math.cos(a) * (R + 30), Math.max(4, y), Math.sin(a) * (R + 30)); for (let k = 0; k < 2; k++) n.push(-Math.cos(a) * 0.5, 0.8, -Math.sin(a) * 0.5); } strip(root, v, n, col, { roughness: 1, envMapIntensity: 0.2 }); } };
+export const hills = (root, list) => { for (const [R, h, col, sd] of list) { const v = [], n = []; for (let i = 0; i <= 120; i++) { const a = (i / 120) * Math.PI * 2, y = h * (0.35 + 0.3 * Math.sin(a * 3 + sd) + 0.22 * Math.sin(a * 7 + sd * 2) + 0.13 * Math.sin(a * 17 + sd * 3)); v.push(Math.cos(a) * R, -2, Math.sin(a) * R, Math.cos(a) * (R + 30), Math.max(4, y), Math.sin(a) * (R + 30)); for (let k = 0; k < 2; k++) n.push(-Math.cos(a) * 0.5, 0.8, -Math.sin(a) * 0.5); } snowy(strip(root, v, n, col, { roughness: 1, envMapIntensity: 0.2 }).material, 'hill'); } };
 // 단지 밖 땅: 예정 용지와 길, 사능천(data/around.js), 분위기용 들판과 먼 산
 export function farLand(root) {
   const S = 1500, P = LOW ? 1536 : 3072, c = canvas(P, P, (g) => {
@@ -57,7 +60,7 @@ export function farLand(root) {
   });
   const s = new THREE.Shape([[-S / 2, -S / 2], [S / 2, -S / 2], [S / 2, S / 2], [-S / 2, S / 2]].map(([x, y]) => new THREE.Vector2(x, y))); s.holes.push(new THREE.Path([[AREA.x0, -AREA.z1], [AREA.x1, -AREA.z1], [AREA.x1, -AREA.z0], [AREA.x0, -AREA.z0]].map(([x, y]) => new THREE.Vector2(x, y))));
   const g = new THREE.ShapeGeometry(s), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / S + 0.5, p.getY(i) / S + 0.5); g.rotateX(-Math.PI / 2);
-  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex(c, 1, 1, false), roughness: 1, envMapIntensity: 0.3 })); o.receiveShadow = true; root.add(o);
+  const o = new THREE.Mesh(g, snowy(new THREE.MeshStandardMaterial({ map: tex(c, 1, 1, false), roughness: 1, envMapIntensity: 0.3 }), 'far')); o.receiveShadow = true; root.add(o);
   { const v = [], n = []; for (const [x, , a, b] of RIVER) { v.push(x, 0.05, a, x, 0.05, b); n.push(0, 1, 0, 0, 1, 0); } strip(root, v, n, '#7fa5b5', { roughness: 0.12, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }); }
   hills(root, [[700, 120, '#8fa39a', 3], [610, 62, '#93a78d', 8]]);
 }

@@ -1,4 +1,4 @@
-// 도형 묶기, 캔버스 무늬, 재질. 외부 3D 모델·이미지 파일은 쓰지 않는다.
+// 도형 묶기, 캔버스 무늬, 재질. 외부 3D 모델 파일은 쓰지 않고, 그림 파일은 트리 잎(assets/bough.webp) 하나뿐이다.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -147,7 +147,7 @@ export const FLOORS = {
 
 // ── 실내 조명: 평면에서 빛이 퍼지는 정도를 미리 계산해 한 장의 그림으로 쓴다 (light.js) ──
 const u = (value) => ({ value });
-export const U = { plan: u(null), planM: u(new THREE.Matrix3()), day: u(new THREE.Color(1, 1, 1)), lamp: u(new THREE.Color(0, 0, 0)), cove: u(new THREE.Color(0, 0, 0)), fy: u(0), fh: u(2.3), tx: u(1 / 200), inside: u(0), near: u(0), veil: u(0), cut: u(0), night: u(0), time: u(0) };
+export const U = { plan: u(null), planM: u(new THREE.Matrix3()), day: u(new THREE.Color(1, 1, 1)), lamp: u(new THREE.Color(0, 0, 0)), cove: u(new THREE.Color(0, 0, 0)), fy: u(0), fh: u(2.3), tx: u(1 / 200), inside: u(0), near: u(0), veil: u(0), cut: u(0), night: u(0), time: u(0), snow: u(0), snowT: u(null), noise: u(null), pit: u(new THREE.Vector4()), glow: u(new THREE.Color(0, 0, 0)) }; // glow: 밤에 밖을 걷는 캐릭터가 받는 가로등·트리 불빛
 const ON = u(1);
 // 해 그림자 지도는 두 장이다: 0 단지 전체, 1 지금 있는 세대·홀 둘레(더 촘촘하게). 재질마다 한 장만 쓴다. 2는 캐릭터처럼 자리에 따라 바뀌는 것
 {
@@ -158,7 +158,7 @@ export const planSet = () => ({ plan: u(null), planM: u(new THREE.Matrix3()), fy
 export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀은 U, 주차장은 따로)
   mt.defines = { ...mt.defines, SUN_PICK: dynamic ? 2 : X === U ? 1 : 0 };
   mt.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uPlan: X.plan, uPlanM: X.planM, uDay: U.day, uLamp: U.lamp, uCove: U.cove, uFy: X.fy, uFh: X.fh, uTx: X.tx, uIn: dynamic ? U.inside : ON, uNear: U.near });
+    Object.assign(s.uniforms, { uPlan: X.plan, uPlanM: X.planM, uDay: U.day, uLamp: U.lamp, uCove: U.cove, uFy: X.fy, uFh: X.fh, uTx: X.tx, uIn: dynamic ? U.inside : ON, uNear: U.near, uGlow: U.glow });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wq = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
@@ -166,7 +166,7 @@ export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀
       #endif
       vWp = (modelMatrix * wq).xyz; vWn = inverseTransformDirection(transformedNormal, viewMatrix);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp; varying vec3 vWn; uniform sampler2D uPlan; uniform mat3 uPlanM; uniform vec3 uDay, uLamp, uCove; uniform float uFy, uFh, uTx, uIn, uNear;`)
+      varying vec3 vWp; varying vec3 vWn; uniform sampler2D uPlan; uniform mat3 uPlanM; uniform vec3 uDay, uLamp, uCove, uGlow; uniform float uFy, uFh, uTx, uIn, uNear;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         vec3 wn = normalize(vWn) * (gl_FrontFacing ? 1. : -1.);
@@ -186,7 +186,7 @@ export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀
           dc *= 1. - metalnessFactor;
           reflectedLight.indirectSpecular *= mix(1., dot(amb, vec3(.333)) * .75, uIn);
         #endif
-        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, dc * amb * ao, uIn);
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse + dc * uGlow, dc * amb * ao, uIn);
       }`);
   };
   mt.customProgramCacheKey = () => 'in' + (dynamic ? 1 : 0);
@@ -196,6 +196,31 @@ export function indoor(mt, dynamic, X = U) { // X: 빛 지도 묶음(세대·홀
 // 카메라 앞을 가리는 것은 가까울수록 점점이 비치게 한다. v: 비치기 시작하는 거리(U.veil 캐릭터 앞의 잎, U.cut 드론뷰 앞의 단지 밖 건물)
 export const veil = (mt, v) => { mt.onBeforeCompile = (s) => { s.uniforms.uVeil = v; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <color_fragment>', `#include <color_fragment>
   { float q = 1. / gl_FragCoord.w; if (q < uVeil && fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > smoothstep(uVeil * .62, uVeil, q)) discard; }`); }; return mt; };
+// 눈: 위를 보는 면에 쌓인다. 지붕 밑과 땅속에는 쌓이지 않는다(눈 그림은 ground.js의 snowCanvas, 선큰만 땅 밑이라도 하늘이 보인다)
+export const SNOW = `uniform sampler2D uSnM; uniform vec4 uPit;
+  vec4 snowAt(vec3 w) { return texture2D(uSnM, (w.xz + vec2(118., 84.)) / vec2(236., 168.)); }
+  float inPit(vec3 w) { vec2 d = w.xz - uPit.xy; return step(abs(dot(d, uPit.zw)), 7.7) * step(abs(dot(d, vec2(-uPit.w, uPit.z))), 5.35); }`;
+const PILE = { // 쌓이는 모양: 기본은 윗면, leaf는 나무처럼 옆까지, ground는 눈 그림의 두께대로, far는 어두운 길을 비우고, hill은 먼 산
+  top: 'smoothstep(.42, .78, vSn + (n - .5) * .5)', leaf: 'smoothstep(-.05, .55, vSn + (n - .5) * .9)', ground: 'smoothstep(-.17, .17, m.r + (n - .5) * 1.1 - .5)',
+  far: 'smoothstep(.15, .3, dot(diffuseColor.rgb, vec3(.333)))', hill: 'mix(.35, .92, smoothstep(.36, .6, texture2D(uSnN, vSw.xz * .0045).r))',
+};
+export function snowy(mt, kind = 'top') {
+  const was = mt.onBeforeCompile; mt.customProgramCacheKey = () => 'snow' + kind + was;
+  mt.onBeforeCompile = (s, r) => {
+    was.call(mt, s, r); Object.assign(s.uniforms, { uSnow: U.snow, uSnM: U.snowT, uSnN: U.noise, uPit: U.pit });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSw; varying float vSn;').replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 q = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        q = instanceMatrix * q;
+      #endif
+      vSw = (modelMatrix * q).xyz; vSn = inverseTransformDirection(transformedNormal, viewMatrix).y; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSw; varying float vSn; uniform float uSnow; uniform sampler2D uSnN; ${SNOW}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float pile = 0.; if (uSnow > 0.) { float n = texture2D(uSnN, vSw.xz * .083).r * .55 + texture2D(uSnN, (vSw.xz + vSw.y) * .71).r * .45; vec4 m = snowAt(vSw);
+        pile = uSnow * max(inPit(vSw), step(-.6, vSw.y) * smoothstep(-.1, .1, vSw.y + .1 - m.g * 8.)) * ${PILE[kind]}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .885, .94), pile); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .96, pile);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1. - pile;');
+  }; return mt;
+}
 export const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, ...o });
 export const basic = (o) => { const mt = new THREE.MeshBasicMaterial({ vertexColors: true, ...o }); mt.noCast = true; return mt; };
 let mats;
@@ -211,7 +236,7 @@ export function materials() {
     mass: veil(std({ map: tex(canvas(8, 64, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 64); g.fillStyle = '#aeb6bb'; g.fillRect(0, 0, 8, 9); }), 1, 2.95), transparent: true, opacity: 0.84, envMapIntensity: 0.4 }), U.cut), massTop: veil(std({ transparent: true, opacity: 0.84, envMapIntensity: 0.4 }), U.cut), // 단지 밖 예시 건물
     shop: new THREE.MeshStandardMaterial({ color: '#7b929d', roughness: 0.07, metalness: 0.5, envMapIntensity: 1.25, emissive: '#ffdfae', emissiveIntensity: 0 }),
   };
-  O.pane.noCast = O.shop.noCast = true;
+  O.pane.noCast = O.shop.noCast = true; for (const k of ['wall', 'stone', 'metal', 'rubber', 'wood', 'car', 'massTop']) snowy(O[k]); snowy(O.leaf, 'leaf');
   // 실내
   const I = {
     paint: std({ map: wallTex }), wood: std({ map: planks(0.4, 1.2, '#ffffff', 3, 0, { joint: 0, vary: 0.012, grainA: 0.09, seed: 40 }), roughness: 0.62 }), fabric: std({ map: fab, roughness: 1 }), soft: std({ roughness: 0.95 }),

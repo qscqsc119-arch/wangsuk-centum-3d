@@ -1,4 +1,4 @@
-// 클럽더휴 지하 1층의 복도, 헬스장, GX룸, 골프 로비, 스크린골프 방. 배치는 공식 안내 그림, 기구 모양과 다른 회원은 연출 (data/club.js)
+// 클럽더휴 지하 1층의 복도, 헬스장, GX룸, 골프 로비, 스크린골프 방(골프연습장과 퍼팅존은 range.js). 배치는 공식 안내 그림, 기구 모양과 다른 회원은 연출 (data/club.js)
 // 좌표는 모두 [u, 바닥에서 높이, v]. loc 묶음이 단지 좌표로 옮긴다
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
@@ -10,6 +10,7 @@ import { makeActor } from './actor.js';
 import { sound } from '../sound.js';
 import { toast } from '../store.js';
 import { part, cue, spot, sway } from '../beat.js';
+import { buildRange, LAMPS as GLOW } from './range.js';
 
 const { W, Y, H, IN, FRONT, HEAD, DOOR, INNER, FIT, HALL, SHELF, STAGE, PLAY, TREAD, LOBBY, BOX, BOXH, GATE, WAY, TEE, SCREEN } = C, PI = Math.PI;
 const F = '#dfe2e0', K = '#2f3437', S = '#b4babb', RUB = -8.05, WHITE = '#f3f0ea', BEIGE = '#dccfb9'; // 기구 뼈대·검은 패드·쇠, 고무 바닥이 끝나는 v
@@ -86,7 +87,7 @@ export function buildClub(space, { start, mirror }) {
 
   // ── 벽 ──
   const skin = (s, at, a, b, y0 = 0, y1 = H, col = WHITE) => { face(g, 'paint', s, at, a, b, y0, y1, col); if (!y0) face(g, 'paint', s, at + (s === 's' || s === 'e' ? 0.005 : -0.005), a, b, 0, 0.09, '#bdb5a8'); };
-  C.WALLS.forEach(([a, b, c, d, s], i) => { for (const k of s) { const dark = a >= 8.6 && !(k === 'w' && a === 8.6) && b < -16.1 && !(k === 's' && d === -16), col = i === 7 ? BEIGE : dark ? '#474e52' : WHITE, h = dark ? BOXH : H; k === 's' ? skin(k, d, a, c, 0, h, col) : k === 'n' ? skin(k, b, a, i === 9 ? 8.6 : c, 0, h, i === 9 ? WHITE : col) : k === 'e' ? skin(k, c, b, d, 0, h, col) : skin(k, a, b, d, 0, h, col); } hit(a, b, c, d, BOXH); }); // 스크린골프 방 안쪽은 어둡게
+  C.WALLS.forEach(([a, b, c, d, s, t], i) => { for (const k of s) { const dark = t ? t === 'dark' : a >= 8.6 && !(k === 'w' && a === 8.6) && b < -16.1 && !(k === 's' && d === -16), col = i === 7 || t === 'panel' ? BEIGE : dark ? '#474e52' : WHITE, h = dark ? BOXH : H; k === 's' ? skin(k, d, a, c, 0, h, col) : k === 'n' ? skin(k, b, a, i === 9 ? 8.6 : c, 0, h, i === 9 ? WHITE : col) : k === 'e' ? skin(k, c, b, d, 0, h, col) : skin(k, a, b, d, 0, h, col); } hit(a, b, c, d, BOXH); }); // 스크린골프 방 안쪽은 어둡게
   g.box('paint', GATE[0], HEAD, -16.2, GATE[1], H, -16, WHITE, 'uew'); g.box('paint', 8.6, HEAD, WAY[0], 8.8, BOXH, WAY[1], WHITE, 'usne'); face(g, 'paint', 'e', 8.8, WAY[0], WAY[1], HEAD, BOXH, '#474e52'); for (const [a, b, c, d] of [[GATE[0], -16.21, GATE[0] + 0.05, -15.99], [GATE[1] - 0.05, -16.21, GATE[1], -15.99], [8.59, WAY[0], 8.81, WAY[0] + 0.05], [8.59, WAY[1] - 0.05, 8.81, WAY[1]]]) g.box('gear', a, 0, b, c, HEAD, d, '#5a5f61'); g.box('gear', GATE[0], HEAD - 0.05, -16.21, GATE[1], HEAD, -15.99, '#5a5f61'); g.box('gear', 8.59, HEAD - 0.05, WAY[0], 8.81, HEAD, WAY[1], '#5a5f61');
   for (const [a, b, y0, y1] of C.front(-8.8, 9.6, H)) skin('n', IN - 0.012, a, b, y0, y1); // 앞벽 안쪽 마감. 벽 자체는 site.js의 선큰 벽
   g.box('paint', FIT[2], HEAD, INNER[0], HALL[0], H, INNER[1], WHITE, 'usn'); hit(-8.8, IN, -7.95, FRONT, H + 0.3); hit(7.95, IN, 9.6, FRONT, H + 0.3);
@@ -120,10 +121,10 @@ export function buildClub(space, { start, mirror }) {
   sign('헬스장 · GX룸', 1.5, 0.3, HALL[0] + 0.02, 1.85, -11.9, PI / 2); sign('GX룸', 0.8, 0.22, -1.94, 2.3, -14.9 + 0.15, PI / 2); sign('스크린골프', 1.1, 0.26, 8.76, 1.85, -15.98, 0); sign('스크린골프', 1.1, 0.26, 8.58, 1.85, WAY[1] + 0.75, -PI / 2);
 
   // ── 골프 로비와 스크린골프 방 ──
-  { const [bu, bv] = TEE, top = SCREEN.y + SCREEN.h, a = bu - SCREEN.w / 2, b = bu + SCREEN.w / 2, v = SCREEN.v, dark = '#23282b', pole = (u, w, y0, y1, r, col) => g.cyl('gear', u, y0, w, r, r, y1 - y0, col, LOW ? 8 : 12);
+  let bag; { const [bu, bv] = TEE, top = SCREEN.y + SCREEN.h, a = bu - SCREEN.w / 2, b = bu + SCREEN.w / 2, v = SCREEN.v, dark = '#23282b', pole = (u, w, y0, y1, r, col) => g.cyl('gear', u, y0, w, r, r, y1 - y0, col, LOW ? 8 : 12);
     // 안내대와 골프백
     pad(g, 5.42, 0, -18.9, 6.1, 1.02, -17.2, BEIGE); g.box('paint', 5.4, 1.02, -18.95, 6.16, 1.06, -17.15, '#f4f1ea'); hit(5.4, -18.95, 6.16, -17.15, 1.06);
-    const bag = (u, w, col) => { g.cyl('gear', u, 0, w, 0.13, 0.15, 0.82, col, 14); g.cyl('gear', u, 0.8, w, 0.155, 0.155, 0.06, K, 14); for (let i = 0; i < 5; i++) { const q = i * 1.3, x = u + Math.cos(q) * 0.07, z = w + Math.sin(q) * 0.07; pole(x, z, 0.8, 1.02 + (i % 3) * 0.05, 0.007, S); pad(g, x - 0.045, 1.0 + (i % 3) * 0.05, z - 0.025, x + 0.045, 1.06 + (i % 3) * 0.05, z + 0.025, i < 2 ? K : S); } hit(u - 0.16, w - 0.16, u + 0.16, w + 0.16, 1.1); };
+    bag = (u, w, col) => { g.cyl('gear', u, 0, w, 0.13, 0.15, 0.82, col, 14); g.cyl('gear', u, 0.8, w, 0.155, 0.155, 0.06, K, 14); for (let i = 0; i < 5; i++) { const q = i * 1.3, x = u + Math.cos(q) * 0.07, z = w + Math.sin(q) * 0.07; pole(x, z, 0.8, 1.02 + (i % 3) * 0.05, 0.007, S); pad(g, x - 0.045, 1.0 + (i % 3) * 0.05, z - 0.025, x + 0.045, 1.06 + (i % 3) * 0.05, z + 0.025, i < 2 ? K : S); } hit(u - 0.16, w - 0.16, u + 0.16, w + 0.16, 1.1); };
     bag(8.25, -19.2, '#7fb5a2'); bag(8.25, -18.7, '#d8604d'); bag(13.3, -23.5, '#5f7f9e');
     // 화면과 테두리, 옆 커튼
     g.box('gear', a - 0.12, 0, v - 0.02, b + 0.12, SCREEN.y, v + 0.1, dark, 's'); g.box('gear', a - 0.12, top, v - 0.02, b + 0.12, BOXH, v + 0.1, dark, 's'); for (const [x0, x1] of [[a - 0.12, a], [b, b + 0.12]]) g.box('gear', x0, SCREEN.y, v - 0.02, x1, top, v + 0.1, dark, 's');
@@ -144,7 +145,10 @@ export function buildClub(space, { start, mirror }) {
     x.fillStyle = '#f7f7f2'; x.fillRect(w * 0.66, h * 0.44, 5, h * 0.22); x.fillStyle = '#e2583e'; x.beginPath(); x.moveTo(w * 0.66 + 5, h * 0.44); x.lineTo(w * 0.66 + 70, h * 0.475); x.lineTo(w * 0.66 + 5, h * 0.51); x.fill(); x.fillStyle = '#1f4a3d'; x.textAlign = 'center'; x.font = `800 92px ${FONT}`; x.fillText('스크린골프', w * 0.5, h * 0.24); x.font = `600 38px ${FONT}`; x.fillText('타석 앞에 서면 칠 수 있어요', w * 0.5, h * 0.34);
   }), 1, 1, false), view = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map: idle })); view.position.set(TEE[0], SCREEN.y + SCREEN.h / 2, SCREEN.v); view.rotation.y = PI; loc.add(view);
   const kit = new THREE.Group(), shaft = new THREE.Group(), heads = ['wood', 'iron', 'putt'].map((k) => { const q = new Geo(); if (k === 'wood') { q.ball('gear', -0.035, 0.02, 0.045, 0.056, 0.034, 0.058, '#2f3437', { d: 3 }); q.box('gear', 0.004, -0.004, 0.005, 0.018, 0.046, 0.086, '#c9d0d1'); } else if (k === 'iron') q.add('gear', new THREE.BoxGeometry(0.013, 0.055, 0.085), 0, 0.022, 0.036, '#c9d0d1', { rz: 0.4 }); else { q.box('gear', -0.022, 0, -0.03, 0.008, 0.026, 0.082, '#c9d0d1'); q.box('gear', -0.008, 0.026, 0.02, -0.004, 0.027, 0.03, '#d8604d'); } return q.build(M, { cast: false }); }); { const q = new Geo(); q.cyl('gear', 0, -1, 0, 0.0055, 0.0075, 1, '#aeb6b8', 8); q.cyl('gear', 0, -0.24, 0, 0.0105, 0.0125, 0.3, '#2b3033', 8); q.build(M, { cast: false, group: shaft }); } kit.add(shaft, ...heads); kit.visible = false; loc.add(kit);
+  // 골프채를 손 자리에 맞춘다(p 발 자리와 도는 각도, s actor.swing이 준 손과 채의 방향, y 발밑 높이)
+  const hold = (o) => (k, a, s, u, v, ry, y = 0.02) => { o.visible = !!s; if (!s) return; const [shaft, ...heads] = o.children; heads.forEach((h, i) => { h.visible = i === k; }); const z = a.k / 1.76, X = s.X, Yv = s.D.clone().negate(), m = new THREE.Matrix4().makeBasis(X, Yv, new THREE.Vector3().crossVectors(X, Yv)); o.quaternion.setFromRotationMatrix(m).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, ry)); o.position.copy(s.G).applyAxisAngle(UP, ry).add(new THREE.Vector3(u, y, v)); shaft.scale.set(z, s.len, z); for (const h of heads) { h.scale.setScalar(z * 1.15); h.position.y = -s.len; } };
   const pill = new THREE.Mesh(new THREE.SphereGeometry(0.0214, 16, 12), new THREE.MeshBasicMaterial({ color: '#fbfbf8' })); pill.position.set(TEE[0], 0.047, TEE[1]); loc.add(pill); // 매트 위의 공
+  const range = buildRange({ g, M, m, loc, hit, lay, pad, bag, sign, kit, hold, pill, space, W, Y });
 
   // ── 자동문 ──
   const leaf = [0, 1].map((i) => { const q = new Geo(), w = (DOOR[1] - DOOR[0]) / 2, x = DOOR[0] + i * w; q.box('glass', x + 0.03, 0.05, -5.462, x + w - 0.03, HEAD - 0.05, -5.452); for (const [a, b, c, d] of [[x, 0, x + 0.045, HEAD], [x + w - 0.045, 0, x + w, HEAD], [x, 0, x + w, 0.06], [x, HEAD - 0.06, x + w, HEAD]]) q.box('gear', a, b, -5.48, c, d, -5.434, '#5a5f61'); const o = q.build(M, { cast: false }); loc.add(o); return o; }), bolt = hit(DOOR[0], -5.5, DOOR[1], -5.42, HEAD); let t0 = 0;
@@ -155,8 +159,8 @@ export function buildClub(space, { start, mirror }) {
   const crew = CREW.map(([id, look, u, v, y, d, job, row]) => { const a = makeActor(id, look); a.root.traverse((o) => { o.castShadow = false; }); loc.add(a.root); const q = { a, u, v, y, ry: d > 0 ? 0 : PI, job, row, ph: u }; if (job && job !== 'run') hit(u - 0.2, v - 0.2, u + 0.2, v + 0.2, 1.7); return q; });
 
   g.build(M, { cast: false, group: loc }); const lid = cover.build(O, { cast: false }); lid.position.copy(loc.position); lid.rotation.copy(loc.rotation);
-  { const walls = [...C.WALLS.map((q) => q.slice(0, 4)), ...C.front(-8.8, 9.6, H).filter((q) => !q[2] && q[3] === H).map(([a, b]) => [a, IN, b, FRONT])], dim = (v) => SPOT.map((q) => [...q, v]), side = (q) => (Math.abs(q[3]) > 1 ? [q[5], q[4]] : [q[4], q[5]]), glow = (v) => LAMPS.map((q) => [...q, v]);
-    useLight(lightMap(W, -14.6, -28, { walls, soft: [...C.GEAR.map((q) => { const [x, z] = side(q); return [q[1] - x, q[2] - z, q[1] + x, q[2] + z]; }), SHELF], day: [...C.WIN.map(([a, b]) => [a, IN, b, IN + 0.15, 1]), [DOOR[0], IN, DOOR[1], IN + 0.15, 1], ...glow(0.74), ...dim(0.6), [TEE[0] - 2.2, SCREEN.v - 0.2, TEE[0] + 2.2, SCREEN.v - 0.1, 0.55]], lamp: [...glow(0.86), ...dim(0.7), [TEE[0] - 2.2, SCREEN.v - 0.2, TEE[0] + 2.2, SCREEN.v - 0.1, 0.6]] }), Y, H, light); }
+  { const walls = [...C.WALLS.map((q) => q.slice(0, 4)), ...C.front(-8.8, 9.6, H).filter((q) => !q[2] && q[3] === H).map(([a, b]) => [a, IN, b, FRONT])], dim = (v) => SPOT.map((q) => [...q, v]), side = (q) => (Math.abs(q[3]) > 1 ? [q[5], q[4]] : [q[4], q[5]]), glow = (v) => [...LAMPS, ...GLOW].map((q) => [...q.slice(0, 4), v]);
+    useLight(lightMap(W, -14.6, -31.75, { walls, soft: [...C.GEAR.map((q) => { const [x, z] = side(q); return [q[1] - x, q[2] - z, q[1] + x, q[2] + z]; }), SHELF], day: [...C.WIN.map(([a, b]) => [a, IN, b, IN + 0.15, 1]), [DOOR[0], IN, DOOR[1], IN + 0.15, 1], ...glow(0.74), ...dim(0.6), [TEE[0] - 2.2, SCREEN.v - 0.2, TEE[0] + 2.2, SCREEN.v - 0.1, 0.55]], lamp: [...glow(0.86), ...dim(0.7), [TEE[0] - 2.2, SCREEN.v - 0.2, TEE[0] + 2.2, SCREEN.v - 0.1, 0.6]] }), Y, H, light); }
 
   const at = (u, v, r, text, act, o) => { const [x, z] = C.toWorld(u, v); return { p: [x, Y, z], r, text, act, ...o }; }, P1 = new THREE.Vector3(), P2 = new THREE.Vector3(); let T = 0;
   const api = {
@@ -165,22 +169,21 @@ export function buildClub(space, { start, mirror }) {
       ...C.SHUT.map(([t, u, v, s]) => at(s === 's' ? u : u + (s === 'e' ? 0.3 : -0.3), s === 's' ? v + 0.3 : v, 1.7, `${t} 문`, () => { sound.latch(); toast(`${t}${(t.charCodeAt(t.length - 1) - 0xac00) % 28 ? '은' : '는'} 아직 문까지만 만들었어요`); })),
     ],
     show(on) { root.visible = on; lid.visible = !on; },
-    title: (x, z) => { const [u, v] = C.toLocal(x, z); return `클럽더휴 ${C.within(BOX, u, v, 0.1) ? '스크린골프' : C.within(LOBBY, u, v, 0.15) ? '골프 로비' : C.within(HALL, u, v, 0.15) || v > IN ? '복도' : C.within(C.GX, u, v) ? 'GX룸' : '헬스장'}`; },
+    title: (x, z) => { const [u, v] = C.toLocal(x, z); return `클럽더휴 ${C.within(BOX, u, v, 0.1) ? '스크린골프' : C.within(C.RANGE, u, v, 0.1) ? '골프연습장' : C.within(C.GREEN, u, v, 0.1) ? '퍼팅존' : C.within(LOBBY, u, v, 0.15) ? '골프 로비' : C.within(HALL, u, v, 0.15) || v > IN ? '복도' : C.within(C.GX, u, v) ? 'GX룸' : '헬스장'}`; },
     rest() { iron.scale.setScalar(1); iron.position.set(STAGE[0], 0.227, STAGE[1] + 0.45); iron.rotation.set(0, 0, 0); plates.forEach((p, i) => { p.visible = i < 2; }); belts[1].visible = false; },
     // 역기를 두 손에 맞춰 든다. n번 성공할수록 원판이 늘어난다
     hold(a, n) { const s = a.c.pet ? a.c.h * 0.8 : a.c.h / 1.76; a.hand(0, P1); a.hand(1, P2); loc.worldToLocal(P1); loc.worldToLocal(P2); iron.scale.setScalar(s); iron.position.addVectors(P1, P2).multiplyScalar(0.5); plates.forEach((p, i) => { p.visible = i <= n; }); },
     belt(u, dy) { belts[1].visible = true; belts[1].position.x = u; belts[1].material.map.offset.y -= dy; },
     // 문과 다른 회원. G: 내가 하고 있는 체조나 에어로빅이 있으면 다 같이 맞춰서 한다
     tick(dt, p, G) {
-      const [u, v] = C.toLocal(p.x, p.z), near = Math.hypot(u - (DOOR[0] + DOOR[1]) / 2, v - FRONT) < 2.4 && Math.abs(p.y - Y) < 1.4; if (near && !t0 && root.visible) sound.slide(true); t0 = Math.min(1, Math.max(0, t0 + (near ? dt : -dt) / 0.55)); const s = t0 * t0 * (3 - 2 * t0) * 0.84; leaf[0].position.x = -s; leaf[1].position.x = s; bolt.off = t0 > 0.45; if (!root.visible) return;
+      const [u, v] = C.toLocal(p.x, p.z), near = Math.hypot(u - (DOOR[0] + DOOR[1]) / 2, v - FRONT) < 2.4 && Math.abs(p.y - Y) < 1.4; if (near && !t0 && root.visible) sound.slide(true); t0 = Math.min(1, Math.max(0, t0 + (near ? dt : -dt) / 0.55)); const s = t0 * t0 * (3 - 2 * t0) * 0.84; leaf[0].position.x = -s; leaf[1].position.x = s; bolt.off = t0 > 0.45; if (!root.visible) return; range.tick(dt, u, v);
       const D = G?.k === 'aero' && G; mats.visible = !D;
       T += dt; belts[0].material.map.offset.y -= dt * 4.2; for (const q of crew) { const o = q.a.root; o.visible = D && q.row ? q.row[3] !== D.cam : !!q.job; if (!o.visible) continue;
         if (D && q.row) { const [ru, rv, rd] = q.row, { i, e, len, sg, b } = D, w = i < 0 ? 0 : cue(i), [k, x] = i < 0 ? [0, 0] : sway(e, len); o.position.set(ru + (spot(i) + w * x) * C.PACE * sg, 0, rv); o.rotation.set(0, rd > 0 ? 0 : PI, 0); q.a.act(w ? part(i)[1] : 'jack', k, w * sg * rd, T, b); continue; }
         o.position.set(q.u, q.y, q.v); o.rotation.set(0, q.ry, 0); if (q.job === 'run') q.a.move((q.ph += dt * 9.4), 0.9, false, T); else if (q.job === 'curl') q.a.act('curl', (1 - Math.cos(T * 2.6)) / 2, Math.floor((T * 2.6) / (2 * PI)) % 2 ? 1 : -1); else if (G?.k === 'gx') q.a.act(G.move, G.v, G.f); else q.a.act('squat', (1 - Math.cos(T * 1.9 + q.v)) * 0.36); }
     },
     reflect: (on) => { glassWall.visible = on; },
-    // 스크린골프. show: 화면에 코스를 띄우고(없으면 대기 그림), stick: 골프채를 손 자리에 맞춘다(p 발 자리와 도는 각도, s actor.swing이 준 손과 채의 방향)
-    golf: { ball: pill, show(t) { view.material.map = t || idle; }, stick(k, a, s, u, v, ry) { kit.visible = !!s; if (!s) return; heads.forEach((h, i) => { h.visible = i === k; }); const z = a.k / 1.76, X = s.X, Yv = s.D.clone().negate(), m = new THREE.Matrix4().makeBasis(X, Yv, new THREE.Vector3().crossVectors(X, Yv)); kit.quaternion.setFromRotationMatrix(m).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, ry)); kit.position.copy(s.G).applyAxisAngle(UP, ry).add(new THREE.Vector3(u, 0.02, v)); shaft.scale.set(z, s.len, z); for (const h of heads) { h.scale.setScalar(z * 1.15); h.position.y = -s.len; } } },
+    range, golf: { ball: pill, show(t) { view.material.map = t || idle; }, stick: hold(kit) }, // 스크린골프. show: 화면에 코스를 띄운다(없으면 대기 그림)
   };
   api.rest(); api.show(false); return api;
 }

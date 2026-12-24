@@ -117,13 +117,91 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 // 11) 캐릭터: 어떤 동작을 이어서 해도 머리·팔·다리·꼬리의 관절이 몸통 제자리에 있다(골프에서 숙인 머리와 팔이 걸을 때 남아 목과 떨어져 보이던 오류). 수치는 키에 대한 비율
 {
   globalThis.location ??= { search: '?high' }; const { CAST, makeActor } = await import('../src/world/actor.js'), DO = [];
-  for (const v of [0, 0.3, 0.6, 1]) { DO.push([0.055, '스윙', (a) => a.swing(v, 0)], [0.055, '스윙 끝', (a) => a.swing(1 - v, v)], [0.055, '퍼팅', (a) => a.swing(0, v, true)], [0.046, '걷기', (a) => a.move(v * 6, 1, false, v)], [0.046, '뛰어오름', (a) => a.move(v * 6, 1, true, v)]); for (const k of ['lift', 'jack', 'squat', 'step', 'kick', 'curl']) for (const f of [-1, 1]) DO.push([0.01, k, (a) => a.act(k, v, f, v, 0.5)]); }
+  for (const v of [0, 0.3, 0.6, 1]) { DO.push([0.055, '스윙', (a) => a.swing(v, 0)], [0.055, '스윙 끝', (a) => a.swing(1 - v, v)], [0.055, '퍼팅', (a) => a.swing(0, v, true)], [0.046, '걷기', (a) => a.move(v * 6, 1, false, v)], [0.046, '뛰어오름', (a) => a.move(v * 6, 1, true, v)], [0.01, '앉기', (a) => a.sit(v, v > 0.5)], [0.046, '걸으며 마시기', (a) => { a.move(v * 6, 1, false, v); a.cup(v); }], [0.046, '앉아서 마시기', (a) => { a.sit(0); a.cup(v); }]); for (const k of ['lift', 'jack', 'squat', 'step', 'kick', 'curl']) for (const f of [-1, 1]) DO.push([0.01, k, (a) => a.act(k, v, f, v, 0.5)]); }
   for (const { id } of CAST) {
     const a = makeActor(id), K = a.root.children, body = K[a.c.pet ? 4 : 2], at = () => { a.root.updateMatrixWorld(true); return K.map((o) => body.worldToLocal(o.getWorldPosition(o.position.clone()))); }; a.move(0, 0, false, 0); const R = at();
     for (const [far, n, f] of [...DO, ...DO]) { f(a); at().forEach((q, i) => { assert.ok(q.distanceTo(R[i]) < far * a.c.h, `${id} ${n}: ${i}번 부위가 몸에서 ${(q.distanceTo(R[i]) * 100).toFixed(1)}cm 떨어짐`); assert.ok(n !== '걷기' || a.c.pet || i > 1 || q.y > R[i].y - 1e-6, `${id} 걷기: 다리가 몸 아래로 빠짐`); }); }
   }
 }
 
+// [트리]
+{ // 중앙 광장 초대형 트리: 별 끝까지 22~25m, 가지 폭 12~14m. 울타리와 소품이 산책로·동 벽·서로와 떨어져 있고, 눈 오는 날 서는 자리는 트리 밖이다
+  const { TREE: t, ANGELS, GIFTS, SNOWMAN, PLAZA, SACKS, POP, HELLO, DANCE, RING, WAY, SAY } = await import('../src/data/tree.js'), gapTo = (x, z, a, b) => { const p = b[0] - a[0], q = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * p + (z - a[1]) * q) / (p * p + q * q))); return Math.hypot(x - a[0] - p * k, z - a[1] - q * k); };
+  const line = (x, z, p, shut) => Math.min(...p.map((a, i) => (i || shut ? gapTo(x, z, p.at(i - 1), a) : 1e9))), far = ([x, z]) => Math.hypot(x - t.c[0], z - t.c[1]), tip = t.star + t.ray, wide = 2 * t.reach; assert.ok(tip >= 22 && tip <= 25 && wide >= 12 && wide <= 14 && t.reach < t.fence, `트리 크기: 높이 ${tip}m, 폭 ${wide}m`);
+  const props = [['울타리', ...t.c, t.fence], ...ANGELS.map(([x, z], i) => [`천사 ${i}`, x, z, 1.1]), ...GIFTS.map(([x, z], i) => [`선물 ${i}`, x, z, 1.4]), ['춤추는 산타들', ...SNOWMAN, DANCE + 0.35], ['산타 상자', ...POP, 0.95], ['마중 산타', ...HELLO[0], 0.25], ['루돌프', HELLO[1][0] + Math.cos(WAY) * 0.55, HELLO[1][1] + Math.sin(WAY) * 0.55, 0.4], ...SACKS.map(([x, z, s], i) => [`선물 꾸러미 ${i}`, x, z, 0.65 * s])];
+  for (const [n, x, z, r] of props.slice(1)) assert.ok(far([x, z]) - r > RING + 0.55, `${n}: 썰매가 지나는 길을 막음`); assert.ok(RING - t.fence > 0.85, '썰매가 울타리에 닿음'); assert.ok([SAY.hello, SAY.deer, SAY.ride, SAY.pop].every((a) => a.length > 1), '번갈아 할 인사말이 모자람'); // 썰매 반폭은 0.45m
+  for (const [i, [name, x, z, r]] of props.entries()) { for (const [w, p] of S.PATHS) assert.ok(line(x, z, p) - w / 2 > r + 0.5, `${name}: 산책로와 겹침`); for (const [home, p] of polys) assert.ok(line(x, z, p, true) > r + 2, `${name}: ${home}에 너무 가까움`); for (const [n2, x2, z2, r2] of props.slice(i + 1)) assert.ok(Math.hypot(x - x2, z - z2) > r + r2, `${name}과 ${n2}이 겹침`); assert.ok(Math.hypot(x - PLAZA[1], z - PLAZA[2]) > r + 1, `서는 자리가 ${name}에 걸림`); }
+  assert.ok(far(PLAZA.slice(1)) > t.fence + 10, '눈 오는 날 서는 자리에서 트리가 한눈에 안 들어옴');
+}
+// [라운지]
+{ // 스카이라운지: 가구가 방 안에 있고 서로·카페·문 앞과 겹치지 않는지, 일어나 설 자리와 메뉴로 들어와 설 자리가 비어 있는지
+  const L = await import('../src/data/lounge.js'), box = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]];
+  const { CAFE: c, INNER: P, EDGES, DOORS, GEAR, SEATS, SCOPE, START, BANDS, POLY } = L, all = GEAR.map((q) => [`${q.k} ${q.x},${q.z}`, L.corners(q)]), way = DOORS.map((d) => { const e = EDGES[d.e], k = e.hz ? 1 : 0, p = e.at + e.n[k] * e.off, q = p + e.n[k] * 1.6, r = [Math.min(p, q), Math.max(p, q)]; return box(e.hz ? [d.a, r[0], d.b, r[1]] : [r[0], d.a, r[1], d.b]); }), cafe = box([c.x, c.z - c.w, c.x + c.d + c.clear, c.z]);
+  for (const [n, p] of all) { for (const [x, z] of p) assert.ok(L.inside(x, z, P), `라운지 ${n}: 벽이나 유리에 걸림`); assert.ok(!overlap(p, cafe), `라운지 ${n}: 카페 앞을 막음`); for (const w of way) assert.ok(!overlap(p, w), `라운지 ${n}: 문 앞을 막음`); }
+  all.forEach(([n, p], i) => all.slice(i + 1).forEach(([m, q]) => assert.ok(!overlap(p, q), `라운지 ${n}와 ${m}가 겹침`)));
+  for (const [n, [x, z]] of [...SEATS.map((q) => [`${q.n} ${q.p}`, q.up]), ['망원경', SCOPE.up], ['들어와 설 자리', START]]) { const b = box([x - 0.24, z - 0.24, x + 0.24, z + 0.24]); assert.ok(b.every(([u, v]) => L.inside(u, v, P)), `라운지 ${n}: 설 자리가 벽에 걸림`); for (const [m, q] of all) assert.ok(!overlap(b, q), `라운지 ${n}: 설 자리에 ${m}`); }
+  assert.ok(Math.abs(BANDS.reduce((a, [x0, z0, x1, z1]) => a + (x1 - x0) * (z1 - z0), 0) - Math.abs(area(POLY))) < 1e-6, '라운지 바닥을 나눈 넓이'); assert.ok(SEATS.length >= 10 && L.DOTS.every(([x, z]) => L.inside(x, z, P) && !L.TRAYS.some(([a, b, u, v]) => x > a && x < u && z > b && z < v)), '라운지 천장 등 자리');
+  const u = [1, 2].map((l) => S.unitOutline(S.unitInfo('1702', l).type, S.unitInfo('1702', l).place)); for (const [x, z] of POLY) assert.ok(u.some((o) => o.some(([a, b], i) => { const [p, q] = o[(i + 1) % o.length], m = Math.hypot(p - a, q - b), t = Math.max(0, Math.min(1, ((x - a) * (p - a) + (z - b) * (q - b)) / (m * m))); return Math.hypot(a + (p - a) * t - x, b + (q - b) * t - z) < 0.02; })), `라운지 둘레가 1·2호 라인 외곽선과 다름: ${x},${z}`);
+}
+// [커피]
+{
+  const K = await import('../src/cafe.js'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, MUST = { espresso: ['', ''], americano: [',water', ',ice,water'], latte: [',milk', ',ice,milk'] }; // 원두를 갈고 내린 다음에 넣는 것 [따뜻하게, 차갑게]
+  for (const kind of Object.keys(K.MENU)) for (const ice of [false, true]) for (let n = 0; n < 12; n++) { // 누르는 빠르기와 순서를 바꿔 가며
+    const q = K.order(kind, ice), done = []; let t = 0, hold = false, up; for (; !up; t += 1 / 60) { if (rnd() < 0.08) up = K.press(q) && t; if (rnd() < 0.1) hold = rnd() < 0.4; if (rnd() < 0.05 && q.i) K.pick(q, { kind: 'latte' }); const k = K.tick(q, 1 / 60, hold); if (k) done.push(k); assert.ok(t < 60, `${K.title(kind, ice)}: ${K.now(q)}에서 막힘`); }
+    assert.equal(done.join(), `cup,grind,brew${MUST[kind][+ice]}`, '커피 순서'); assert.equal(q.kind, kind, '잔을 놓은 뒤에 메뉴가 바뀜'); for (const [k, v] of Object.entries(K.want(kind, ice))) assert.ok(Math.abs(q.in[k] - v) < 1e-9, `${K.title(kind, ice)} ${k} ${q.in[k]} ≠ ${v}`);
+  }
+  const has = (kind, ice) => Object.entries(K.want(kind, ice)).filter((e) => e[1]).map((e) => e[0]).join(); assert.deepEqual([has('espresso', true), has('americano', false), has('americano', true), has('latte', false), has('latte', true)], ['bean,shot', 'bean,shot,water', 'bean,shot,ice,water', 'bean,shot,milk', 'bean,shot,ice,milk'], '커피 재료');
+  for (const kind of Object.keys(K.MENU)) { const c = K.held(kind); let n = 0; while (K.drink(c)) assert.ok(++n < 9); assert.ok(c.left === 0 && n === c.all, '다 마셨는데 남음'); }
+}
+// [놀이터]
+// 놀이터: 기구끼리(그네는 가장 크게 흔들릴 때의 앞뒤 자리까지) 겹치지 않고 고무 바닥 안에 있다. 때맞춰 구르면 높아지고 상한을 넘지 않으며, 안 구르면 줄어든다. 손은 정말 줄과 손잡이를 잡는다
+{
+  const P = await import('../src/data/playground.js'), { rx, rz } = S.PLAY, hit = (p, q) => Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 0.02 && Math.min(p[4], q[4]) - Math.max(p[2], q[2]) > 0.02, spot = [S.SPOTS.play[1] - S.PLAY.c[0], S.SPOTS.play[2] - S.PLAY.c[1]];
+  for (const [i, p] of P.AREAS.entries()) {
+    for (const x of [p[1], p[3]]) for (const z of [p[2], p[4]]) assert.ok((x / (rx - 1)) ** 2 + (z / (rz - 1.1)) ** 2 < 1, `놀이터 ${p[0]}: 고무 바닥 밖`);
+    for (const q of P.AREAS.slice(i + 1)) assert.ok(!hit(p, q) || (p[0] === '데크와 계단' && q[0].startsWith('미끄럼틀')), `놀이터 겹침: ${p[0]} / ${q[0]}`); assert.ok(!hit(p, ['', spot[0] - 0.5, spot[1] - 0.5, spot[0] + 0.5, spot[1] + 0.5]), `놀이터 빠른 이동 자리와 겹침: ${p[0]}`);
+  }
+  // 그네: dt마다 when(s)이면 구른다. 60초 동안 가장 높이 오른 각도와 마지막 각도
+  const sway = (when, s = P.still(), sec = 60) => { let top = 0; for (let t = 0; t < sec; t += 1 / 60) { if (when(s, t)) P.kick(s); P.swing(s, 1 / 60); top = Math.max(top, Math.abs(s.a)); } return [top, P.peak(s), s]; }, sync = (s) => P.peak(s) < 0.1 || Math.abs(P.phase(s) - 0.1) < 0.15;
+  const [best, , high] = sway(sync), [mash] = sway((s, t) => Math.round(t * 60) % 9 === 0), begun = P.peak(high), [, rest] = sway(() => false, high), lazy = P.still(); assert.ok(best > 0.9 && best < P.SWING.max + 0.01, `그네 최고 ${best}`); assert.ok(mash < best * 0.65, `그네를 마구 눌러도 ${mash}`); assert.ok(rest < begun * 0.3, `그네가 안 줄어듦 ${begun} → ${rest}`);
+  for (let t = 0, was = 0; t < 20; t += 1 / 60) { const q = sync(lazy) ? P.kick(lazy) : 0; P.swing(lazy, 1 / 60); if (q > 0 && t > 3) { assert.ok(P.peak(lazy) > was - 0.02, '때맞춰 굴렀는데 낮아짐'); was = P.peak(lazy); } } P.swing(lazy, 0.05); assert.ok(Number.isFinite(lazy.a) && P.left(lazy) >= 0 && P.left(lazy) < 3);
+  // 시소: 땅에 닿을 때 구르면 세지고, 안 구르면 다시 약해진다. 판은 정해 둔 기울기를 넘지 않는다
+  const see = (when, s, sec = 40) => { let top = 0; for (let t = 0; t < sec; t += 1 / 60) { if (when(s)) P.stomp(s); P.saw(s, 1 / 60); top = Math.max(top, s.pow); assert.ok(Math.abs(P.tilt(s)) <= P.SAW.tilt + 1e-9 && s.pow >= 0 && s.pow <= 1); } return top; }, s = P.level();
+  assert.ok(see((q) => Math.abs(P.land(q)) < 0.05, s) > 0.99 && s.pow > 0.8, '시소가 안 높아짐'); see(() => false, s); assert.equal(s.pow, 0); assert.ok(P.SAW.y - P.SAW.seat * Math.sin(P.SAW.tilt) > 0.25 && P.crest(1) < 1.6);
+  // 미끄럼틀: 앉아서 내려갈 만한 기울기이고 5초 안에 끝까지 간다. 높이는 데크에서 끝까지 이어진다
+  for (const L of Object.values(P.SLIDES)) { const q = { u: 0.02, v: 0.75 }; let t = 0; while (!P.glide(L, q, 1 / 60) && t < 9) { t += 1 / 60; assert.ok(P.chute(L, q.u)[1] < 0.7 && q.v < 5); } assert.ok(t > 1 && t < 5, `미끄럼틀 ${L.name} ${t}초`); assert.ok(Math.abs(P.chute(L, 0)[0] - P.DECK[L.deck].h) < 0.04 && Math.abs(P.chute(L, 9)[0] - P.LIP) < 1e-9); }
+  // 키가 다른 캐릭터 모두 두 손이 그네 줄과 시소 손잡이에 닿고, 팔이 지나치게 늘거나 줄지 않는다
+  const { CAST, makeActor } = await import('../src/world/actor.js'), [gx, gy, gz] = P.SAW.grab;
+  for (const { id } of CAST) { const a = makeActor(id), h = a.root.position.clone(); for (const [g, lean] of [...[-0.46, -0.2, 0, a.c.pet ? 0.1 : 0.34].map((q) => [[P.SWING.rope, null, 0], q]), [[gx, gy, gz - (P.SAW.near[id] || 0)], 0.12]]) for (const v of [-0.4, 0, 1]) { a.root.position.set(0, 0, 0); a.root.rotation.set(0, 0, 0); a.sit(v, g, lean); a.root.updateMatrixWorld(true); for (const i of [0, 1]) { a.hand(i, h); const k = a.root.children[a.c.pet ? i : i + 4]; assert.ok(Math.hypot(Math.abs(h.x) - g[0], g[1] == null ? 0 : h.y - g[1], h.z - g[2]) < 0.02, `${id} 손이 ${g[1] == null ? '그네 줄' : '시소 손잡이'}에서 떨어짐 ${h.toArray().map((q) => q.toFixed(3))}`); assert.ok(k.scale.y > 0.6 && k.scale.y < 1.75, `${id} 팔 길이 ${k.scale.y.toFixed(2)}배`); } } }
+}
+// [연습장] 골프연습장과 퍼팅존: 대지 안에 있고 지하주차장·승강기·진입로·옆방과 겹치지 않는다. 들어가는 길과 타석이 벽이나 기둥에 막히지 않는다. 같은 세기는 같은 거리, 세게 치면 더 멀리. 퍼팅은 경사에 휘고, 추천대로 치면 정해 둔 횟수 안에 들어간다
+{
+  const quad = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]], apart = ([a, b, c, d], [e, f, g, h]) => c <= e + 1e-6 || g <= a + 1e-6 || d <= f + 1e-6 || h <= b + 1e-6, stop = [...C.WALLS, C.POST], free = (q) => quad(q).every(([u, v]) => C.inside(u, v)) && stop.every((w) => apart(q, w)), R = S.RAMP, ramp = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = (a > 0 ? R.len : 0) + a, v = b * (R.w / 2 + 0.4); return [R.x + u * Math.cos(R.r) - v * Math.sin(R.r), R.z + u * Math.sin(R.r) + v * Math.cos(R.r)]; });
+  for (const [name, r] of [['골프연습장', C.RANGE], ['퍼팅존', C.GREEN]]) {
+    const p = quad([r[0] - 0.2, r[1] - 0.2, r[2] + 0.2, r[3] + 0.2]).map((q) => C.toWorld(...q)); assert.ok(p.every((q) => inside(q, S.BOUNDARY)), `${name} 대지 밖`); assert.ok(!overlap(p, ramp), `${name} ↔ 주차장 진입로 겹침`); for (const o of [C.FIT, C.HALL, C.LOBBY, C.BOX, C.RANGE, C.GREEN]) assert.ok(o === r || apart(r, o), `${name} ↔ 옆방 겹침`);
+    for (const [a, b, c, d] of RECTS[-1]) assert.ok(!overlap(p, quad([a, b, c, d])), `${name} ↔ 지하주차장 겹침`); for (const d of S.DONG_IDS) for (const c of S.DONGS[d].cores) assert.ok(!coreRects(d, c).body.some((q) => overlap(p, q)), `${name} ↔ ${d}동 승강기·계단 겹침`);
+  }
+  const door = (C.INTO[0] + C.INTO[1]) / 2, way = [[7.1, -15], [7.1, door], [7.1, -26], [7.1, door], [4, door], [-7, -22.7]]; way.slice(1).forEach(([c, d], i) => { const [a, b] = way[i]; for (let t = 0; t <= 1; t += 0.02) { const u = a + (c - a) * t, v = b + (d - b) * t; assert.ok(free([u - 0.3, v - 0.3, u + 0.3, v + 0.3]), `들어가는 길이 막힘 (${u.toFixed(1)}, ${v.toFixed(1)})`); } });
+  const { v, out, back, w, h, y } = C.ROW; C.BAYS.forEach((u, i) => { for (const [n, q] of [['치는 자리', [u - 1.3, v - 0.35, u + 0.35, v + 0.35]], ['물러서는 자리', [u - 0.35, out - 0.35, u + 0.35, out + 0.35]], ['화면', [u - w / 2, back, u + w / 2, back + 0.1]]]) assert.ok(free(q), `${i + 1}번 타석 ${n}`); assert.ok(!i || u - C.BAYS[i - 1] > w + 0.2, '화면끼리 겹침'); assert.ok(free([u - 0.1, back, u + 0.1, v]), `${i + 1}번 타석 앞이 막힘`); }); assert.ok(y + h < C.BOXH && C.TAKEN.length < C.BAYS.length);
+  const F = G.field(G.YARD), drive = (k, m) => { const b = G.run(G.hit(G.ball(F), k, m, 0, 0, 'tee'), F); return Math.hypot(b.x, b.d); }; G.BAG.slice(0, G.PUTT).forEach(([n, far], k) => { let was = 0; for (let p = 0.2; p < 1.01; p += 0.1) { const m = drive(k, far * p); assert.equal(m, drive(k, far * p), `${n} 같은 세기인데 거리가 다름`); assert.ok(m > was && Math.abs(m - far * p) < 1, `${n} ${(far * p).toFixed(0)}m가 아니라 ${m.toFixed(1)}m`); was = m; } });
+  assert.deepEqual([G.TURNS.length, new Set(G.TURNS).size], [10, G.FAR.length]); G.FAR.forEach((far, i) => { assert.ok(Math.abs(Math.hypot(...G.MARKS[i]) - far) < 0.01, `${far}m 표적 자리`); let was = 10; for (let m = 0; m < far * 0.3; m += far / 200) { const n = G.points(far, m); assert.ok(n <= was, '멀수록 점수가 오름'); was = n; } assert.deepEqual([G.points(far, 0), was], [10, 0]); F.pin = G.MARKS[i]; const b = G.ball(F), q = G.plan(F, b); G.run(G.hit(b, q.k, far, G.face(b, F.pin), 0, 'tee'), F); assert.ok(b.end === 'in' || G.points(far, G.left(F, b)) === 10, `${far}m 표적을 맞게 쳤는데 10점이 아님`); });
+  const L = G.lawn(), [x0, v0, x1, v1] = C.GREEN; for (const [i, { from, pin }] of G.CUPS.entries()) {
+    L.pin = pin; assert.ok(G.edge(...pin) < -0.3 && G.edge(...from) < -0.1, `${i + 1}번 컵이나 공이 그린 밖`); const s = G.ball(L, ...from); G.run(G.hit(s, G.PUTT, G.left(L, s) + 0.35, G.face(s, pin)), L); assert.notEqual(s.end, 'in', `${i + 1}번 컵은 똑바로 쳐도 들어감`);
+    for (const at of [from, [x0 + 0.6, -v0 - 0.6], [x1 - 0.6, -v1 + 0.6], [x1 - 0.6, -v0 - 0.6]]) { let b = G.ball(L, ...at), n = 0; while (b.end !== 'in' && n++ < G.TRIES) { b = G.ball(L, b.x, b.d); const q = G.read(L, b); G.run(G.hit(b, G.PUTT, q.dist, q.dir), L); } assert.ok(b.end === 'in' && n <= (at === from ? 2 : G.TRIES), `${i + 1}번 컵 추천대로 ${n}번`); }
+    for (let a = 0; a < 6.28; a += 0.31) { const b = G.run(G.hit(G.ball(L, ...from), G.PUTT, 12, a), L); assert.ok(b.end && C.within(C.GREEN, b.x, -b.d), `${i + 1}번 컵에서 세게 친 공이 방 밖으로`); }
+  }
+}
+// [도장] 13) 도장 열두 개: 자리마다 제 도장이 찍히고, 시작하는 자리에서는 아무것도 찍히지 않고, 로비는 1층에서만 찍힌다
+{
+  const { STAMPS, here } = await import('../src/data/stamps.js'), { PLAZA } = await import('../src/data/tree.js'); assert.ok(here({ area: 'site', x: PLAZA[1], z: PLAZA[2] }).includes('lawn'), '눈 오는 날 광장 도장'); assert.equal(new Set(STAMPS.map((s) => s.id)).size, 12);
+  for (const s of STAMPS) { const q = { area: s.c ? 'site' : s.dong ? 'hall' : s.area, x: s.c?.[0], z: s.c?.[1], dong: s.dong, floor: 1 }; assert.ok(here(q).includes(s.id) && (!s.c || inside(s.c, S.BOUNDARY)), `${s.name} 도장 자리`); assert.ok(!s.dong || !here({ ...q, floor: 9 }).length, `${s.name} 도장이 다른 층에서 찍힘`); }
+  assert.deepEqual(here({ area: 'site', x: S.SPOTS.gate[1], z: S.SPOTS.gate[2] }), []); for (const [k, id] of [['plaza', 'lawn'], ['play', 'play']]) assert.ok(here({ area: 'site', x: S.SPOTS[k][1], z: S.SPOTS[k][2] }).includes(id), `${k} 시작 자리에서 도장이 안 찍힘`);
+}
+// 14) 트리 옆 캐럴: 멜로디와 반주의 길이가 맞고, 음이 오르골 음역 안에 있다
+{
+  const { SONGS, score, hz } = await import('../src/carol.js'), sum = (s) => s.split(' ').reduce((a, q) => a + +q.split(':')[1], 0); assert.equal(hz('A4'), 440);
+  SONGS.forEach((s, i) => { assert.equal(sum(s.tune), sum(s.chords), `${s.name} 멜로디와 반주 길이`); assert.ok(score(i).notes.every(([t, f]) => t >= 0 && f > 100 && f < 1500), `${s.name} 음역`); });
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 캐릭터 이음새, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 자료 근거 모두 이상 없음');

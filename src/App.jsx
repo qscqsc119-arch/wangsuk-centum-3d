@@ -5,12 +5,13 @@ import { sound } from './sound.js';
 import Golf from './Golf.jsx';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
+import { STAMPS } from './data/stamps.js';
 import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
@@ -34,7 +35,7 @@ const useMedia = (q) => {
 };
 
 export default function App() {
-  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win', gym = s.view === 'gym', done = gym && !!s.gym?.end, golf = s.view === 'golf' && (s.golf?.end ? 'end' : /aim|up|down/.test(s.golf?.ph) ? 'tee' : 'fly');
+  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win', gym = s.view === 'gym', done = gym && !!s.gym?.end, fun = s.view === 'fun', golf = s.view === 'golf' && (s.golf?.end ? 'end' : /aim|up|down/.test(s.golf?.ph) ? 'tee' : 'fly');
   const touch = useMedia('(pointer: coarse)'), wide = useMedia('(min-width: 900px)') && !touch, side = useMedia('(min-width: 640px) and (orientation: landscape)') || wide, slim = useMedia('(max-width: 639px)'), flat = useMedia('(max-height: 560px) and (orientation: landscape)') && !wide; // 큰 휴대폰을 눕히거나 태블릿으로 열어도 터치 기기는 휴대폰 배치를 쓴다
   useEffect(() => {
     if (sim) return;
@@ -46,8 +47,8 @@ export default function App() {
     if (!sim) return;
     sim.loose = !wide; // 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
     if (!play) sim.pad = side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 };
-    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
-  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, s.gym?.k]);
+    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, fun, s.fun?.b, s.gym?.k]);
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
   useEffect(() => {
@@ -58,9 +59,10 @@ export default function App() {
   if (s.fail) return <Fail text={s.fail} />;
   return (
     <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}`}>
-      <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />
+      <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
+      {play && s.stamp && <Stamp key={s.stamp.id} s={s.stamp} />}
       {s.toast && <p className="toast" role="status">{s.toast}</p>}
       {s.notice && <Notice />}
     </div>
@@ -152,18 +154,19 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys); // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys); // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className="left">
-      {s.view !== 'top' && !over && !(touch && (car || gym)) && !golf && <MiniMap s={s} />}
+      {s.view !== 'top' && !over && !(touch && (car || gym || fun)) && !golf && <MiniMap s={s} />}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
     {gym && s.gym && free && <Gym g={s.gym} touch={touch} />}
     {golf && s.golf && free && <Golf g={s.golf} sim={sim} touch={touch} />}
-    {!s.fade && free && !gym && !golf && (
+    {fun && s.fun && free && <Fun f={s.fun} touch={touch} />}
+    {!s.fade && free && !gym && !golf && !fun && (
       <div className={`low ${s.view}`}>
         {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
         {s.lift.moving && s.lift.target && <p className="riding card"><Arrow up={s.lift.target > s.lift.here} />{D.floorName(s.lift.target)}으로 가는 중</p>}
@@ -187,7 +190,7 @@ function Hud({ s, wide, touch, slim }) {
       </div>
     )}
     {!over && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
-      {s.view === 'drone' ? AROUND : golf ? '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+      {s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
       {!touch && walk && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
@@ -221,14 +224,33 @@ function Gym({ g, touch }) {
   </>);
 }
 
+// 규칙이 간단한 놀이가 같이 쓰는 화면. 글과 단추는 play/*.js가 set({ fun })으로 채운다. 단추: [이름표, 글, 'beat' 큰 동그라미 | 'sub' 흰색 | 없으면 초록, 못 누름]
+function Fun({ f, touch }) {
+  const tap = (id) => (e) => sim.fun?.tap?.(id, e);
+  return (<>
+    <section className="score card" aria-label={`${f.name} 상태`}>
+      <p><small>{f.name}</small>{f.main != null && <b>{f.main}</b>}</p>
+      {(f.stats || []).map(([n, v]) => <p key={n}><small>{n}</small><b>{v}</b></p>)}
+      <button onClick={() => sim.setView('walk')}>{f.quit || '끝내기'}</button>
+    </section>
+    <div className="pulse fun">
+      {f.say ? <p key={f.id} className="say">{f.say}</p> : f.tip && <p className="tip">{f.tip}</p>}
+      {(f.opts || []).map(([name, list, on]) => <div className="pick card" key={name}><Seg name={name} list={list} on={on} pick={(k) => sim.fun?.tap?.(name, k)} /></div>)}
+      <div className="row">{(f.btns || []).map(([id, name, kind, off]) => (kind === 'beat'
+        ? <button key={id} className="beat" disabled={off} onPointerDown={tap(id)} onClick={(e) => e.detail === 0 && tap(id)(e)}><i ref={(e) => { sim.rings[0] = e; }} /><span>{name}{!touch && <kbd>Space</kbd>}</span></button>
+        : <button key={id} className={`act${kind === 'sub' ? ' sub' : ''}`} disabled={off} onClick={tap(id)}>{name}</button>))}</div>
+    </div>
+  </>);
+}
+
 // 창밖 보기: 창 고르기, 좌우 둘러보기, 시야각
 function Window({ win }) {
   return (
-    <div className="view card">
-      <Seg name="창" list={win.list.map((n) => [n, n])} on={win.n} pick={(n) => sim.look(n)} />
+    <div className={`view card${win.tele ? ' tele' : ''}`}>
+      <Seg name={win.tele ? '겨냥할 곳' : '창'} n={win.tele ? 3 : undefined} list={win.list.map((n) => [n, n])} on={win.n} pick={(n) => sim.look(n)} />
       <button className="out" onClick={() => sim.setView('walk')}>나가기</button>
-      <div className="acts c3" role="group" aria-label="둘러보기">{[[-1, '왼쪽'], [0, '정면'], [1, '오른쪽']].map(([k, n]) => <button key={k} onClick={() => sim.turnTo(k)}>{n}</button>)}</div>
-      <label>시야각<input type="range" min="24" max={win.max} value={win.fov} aria-valuetext={`${win.fov}도`} onChange={(e) => sim.wide(+e.target.value)} /><output>{win.fov}°</output></label>
+      {!win.tele && <div className="acts c3" role="group" aria-label="둘러보기">{[[-1, '왼쪽'], [0, '정면'], [1, '오른쪽']].map(([k, n]) => <button key={k} onClick={() => sim.turnTo(k)}>{n}</button>)}</div>}
+      <label>{win.tele ? '확대' : '시야각'}<input type="range" min={win.min} max={win.max} value={win.fov} aria-valuetext={`${win.fov}도`} onChange={(e) => sim.wide(+e.target.value)} /><output>{win.fov}°</output></label>
       <p className="mini">{AROUND}</p>
     </div>
   );
@@ -267,10 +289,16 @@ function Panel({ s, wide, slim }) {
             <div className={`acts c2${OUT.length % 2 ? ' odd' : ''}`}>{OUT.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
             <p className="mini">로비와 주차장은 {s.sel.dong}동 쪽으로 가요.</p>
           </section>
+          <section>
+            <h2>단지 한 바퀴 도장 <b>{s.stamps.length}/{STAMPS.length}</b></h2>
+            <div className="stamps">{STAMPS.map((q, i) => { const got = s.stamps.includes(q.id); return <button key={q.id} className={got ? 'got' : ''} aria-label={`${q.name} ${got ? '찍음' : '아직 안 찍음'}`} onClick={() => toast(got ? `${q.name} 도장은 찍었어요` : q.hint)}><i aria-hidden="true">{got ? '✓' : i + 1}</i>{q.name}</button>; })}</div>
+            {s.stamps.length === STAMPS.length ? <div className="acts"><button onClick={() => sim.mods.find((m) => m.again).again()}>처음부터 다시 모으기</button></div> : <p className="mini">그 자리에 가면 저절로 찍혀요. 단지 안에서 남은 곳은 미니맵에 초록 동그라미로 보여요.</p>}
+          </section>
         </>}
         {s.tab === 'look' && <>
           <section><h2>캐릭터</h2><Cast s={s} /></section>
           <section><h2>시간대</h2><Seg name="시간대" list={TIME} on={s.time} pick={(k) => sim.setTime(k)} /></section>
+          <section><h2>날씨</h2><Seg name="날씨" list={[[false, '맑음'], [true, '눈 오는 날']]} on={s.snow} pick={(k) => sim.setSnow(k)} /></section>
           <section>
             <h2>시점</h2>
             <Seg name="시점" n={2} list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : s.view} off={(k) => (k === 'top' || k === 'win') && !s.inUnit && !s.sel.line} pick={(k) => { if (k !== 'fp' && k !== 'tp') return view(k); sim.setPov(k === 'fp'); if (!walk) view('walk'); }} />
@@ -321,6 +349,15 @@ function Interior({ s }) {
     </footer>
   </>;
 }
+
+// 도장이 찍힐 때. 마지막 도장이면 색종이가 날린다
+const Stamp = ({ s }) => (
+  <div className={`stamp${s.end ? ' end' : ''}`} role="status">
+    {s.end && Array.from({ length: 34 }, (_, i) => <i key={i} style={{ '--x': `${((i * 53) % 340) - 170}px`, '--y': `${-40 - ((i * 37) % 110)}px`, '--d': `${2 + (i % 7) * 0.28}s`, '--c': ['#2f6f5e', '#e6b84d', '#d8604d', '#6fa3b8', '#e58fa6'][i % 5] }} />)}
+    <b>{s.name}<small>도장 {s.n}/{STAMPS.length}</small></b>
+    {s.end ? <p>단지 한 바퀴를 다 돌았어요!<br />산책왕 왕관을 드릴게요</p> : s.n === 1 && <p>단지 곳곳에서 도장을 모아 보세요</p>}
+  </div>
+);
 
 // ── 엘리베이터 ──
 const Arrow = ({ up }) => <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d={up ? 'M5 1.5 9 8.5H1z' : 'M5 8.5 1 1.5h8z'} fill="currentColor" /></svg>;

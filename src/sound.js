@@ -2,9 +2,9 @@
 import { get } from './store.js';
 
 let ac, out, hum;
-const ready = () => ac && ac.state === 'running' && get().sound;
-function tone(f, t, dur, vol, type = 'sine', to) { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + dur); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(out); o.start(s); o.stop(s + dur + 0.02); }
-function air(t, dur, vol, f0, f1, q = 0.8) { const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), at = ac.currentTime + t; s.buffer = b; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.linearRampToValueAtTime(f1, at + dur); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + dur * 0.25); g.gain.linearRampToValueAtTime(0.0001, at + dur); s.connect(f).connect(g).connect(out); s.start(at); }
+export const ready = () => ac && ac.state === 'running' && get().sound;
+export function tone(f, t, dur, vol, type = 'sine', to) { const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + dur); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + dur); o.connect(g).connect(out); o.start(s); o.stop(s + dur + 0.02); }
+export function air(t, dur, vol, f0, f1, q = 0.8) { const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), at = ac.currentTime + t; s.buffer = b; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.linearRampToValueAtTime(f1, at + dur); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + dur * 0.25); g.gain.linearRampToValueAtTime(0.0001, at + dur); s.connect(f).connect(g).connect(out); s.start(at); }
 export const sound = {
   unlock() { try { if (!ac) { ac = new AudioContext(); out = ac.createGain(); out.gain.value = 0.55; const c = ac.createDynamicsCompressor(); out.connect(c).connect(ac.destination); } ac.resume(); } catch { /* 소리를 못 쓰는 브라우저 */ } },
   button() { if (ready()) { tone(1180, 0, 0.07, 0.09, 'triangle'); tone(1760, 0.012, 0.05, 0.04); } },
@@ -12,6 +12,8 @@ export const sound = {
   slide(open) { if (ready()) { air(0, 0.95, 0.075, open ? 380 : 620, open ? 700 : 360); tone(open ? 92 : 78, open ? 0.02 : 0.86, 0.16, 0.12); } },
   lock() { if (ready()) { [988, 1319, 1568].forEach((f, i) => tone(f, i * 0.085, 0.1, 0.07, 'triangle')); air(0.3, 0.16, 0.12, 900, 300, 1.4); } },
   latch() { if (ready()) { air(0, 0.1, 0.12, 1400, 500, 1.2); tone(120, 0.03, 0.12, 0.1); } },
+  bells() { if (ready()) [[1568, 0], [2093, 0.09], [1760, 0.18], [2637, 0.3]].forEach(([f, t]) => { tone(f, t, 0.9, 0.09); tone(f * 2.76, t, 0.3, 0.03); }); }, // 트리 불빛을 바꿀 때 작은 종소리
+  jingle(v = 1) { if (v > 0.02 && ready()) { [[4310, 0], [5270, 0.014], [6480, 0.032], [4870, 0.058]].forEach(([f, t]) => tone(f, t, 0.17, 0.045 * v, 'triangle')); air(0, 0.08, 0.06 * v, 6600, 8400, 1.6); } }, // 썰매 방울
   // 헬스장: 박자(약·강), 맞춤, 놓침, 발소리
   tick(on) { if (ready()) { if (on) { tone(150, 0, 0.16, 0.3, 'sine', 46); air(0, 0.05, 0.05, 5200, 7600, 1.2); } else air(0, 0.035, 0.035, 7000, 8200, 1.4); } },
   hit(n, iron) { if (ready()) { const f = [523, 587, 659, 784, 880][n % 5]; tone(f, 0, 0.22, 0.13, 'triangle'); tone(f * 2, 0.01, 0.12, 0.04); if (iron) { tone(1730, 0, 0.16, 0.05, 'square'); tone(2610, 0.012, 0.2, 0.035); } } },
