@@ -7,6 +7,8 @@ let s = {
   char: 'man', time: 'day', view: 'walk', fp: false, sound: true, thumbs: {},
   sel: { dong: '1703', floor: 12, type: 'A', line: 3 }, // 누구의 집도 아닌 예시값
   opt: BASE, cat: 'floor', // 고른 인테리어 옵션(options.js), 인테리어 탭에서 펼친 묶음
+  golf: null, // 스크린골프 한 판의 상태 (round.js의 show)
+  gym: null, club: false, // gym: 헬스장 박자 놀이 { k, n, miss, best, end, first, say }, club: 지금 클럽더휴 안에 있는지
   where: '', mapName: '', hint: null, toast: '', inUnit: null, home: false, win: null, // home: 지금 세대 안에 있는지, win: 창밖 보기 상태 { n, list, fov, max }
   lift: { open: false, moving: false, target: null, floors: [], here: 1 },
 };

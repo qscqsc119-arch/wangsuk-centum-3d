@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sim } from './engine.js';
 import { get, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
+import Golf from './Golf.jsx';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
@@ -9,7 +10,7 @@ import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
@@ -33,7 +34,7 @@ const useMedia = (q) => {
 };
 
 export default function App() {
-  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win';
+  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win', gym = s.view === 'gym', done = gym && !!s.gym?.end, golf = s.view === 'golf' && (s.golf?.end ? 'end' : /aim|up|down/.test(s.golf?.ph) ? 'tee' : 'fly');
   const touch = useMedia('(pointer: coarse)'), wide = useMedia('(min-width: 900px)') && !touch, side = useMedia('(min-width: 640px) and (orientation: landscape)') || wide, slim = useMedia('(max-width: 639px)'), flat = useMedia('(max-height: 560px) and (orientation: landscape)') && !wide; // 큰 휴대폰을 눕히거나 태블릿으로 열어도 터치 기기는 휴대폰 배치를 쓴다
   useEffect(() => {
     if (sim) return;
@@ -45,8 +46,8 @@ export default function App() {
     if (!sim) return;
     sim.loose = !wide; // 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
     if (!play) sim.pad = side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 };
-    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
-  }, [play, side, wide, slim, flat, s.panel, top, win]);
+    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, s.gym?.k]);
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
   useEffect(() => {
@@ -56,7 +57,7 @@ export default function App() {
   }, [play, touch]);
   if (s.fail) return <Fail text={s.fail} />;
   return (
-    <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}`}>
+    <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}`}>
       <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
@@ -151,16 +152,18 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys); // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys); // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className="left">
-      {s.view !== 'top' && !over && !(touch && car) && <MiniMap s={s} />}
+      {s.view !== 'top' && !over && !(touch && (car || gym)) && !golf && <MiniMap s={s} />}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
-    {!s.fade && free && (
+    {gym && s.gym && free && <Gym g={s.gym} touch={touch} />}
+    {golf && s.golf && free && <Golf g={s.golf} sim={sim} touch={touch} />}
+    {!s.fade && free && !gym && !golf && (
       <div className={`low ${s.view}`}>
         {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
         {s.lift.moving && s.lift.target && <p className="riding card"><Arrow up={s.lift.target > s.lift.here} />{D.floorName(s.lift.target)}으로 가는 중</p>}
@@ -184,10 +187,37 @@ function Hud({ s, wide, touch, slim }) {
       </div>
     )}
     {!over && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
-      {s.view === 'drone' ? AROUND : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+      {s.view === 'drone' ? AROUND : golf ? '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
-      {!touch && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
+      {!touch && walk && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
+  </>);
+}
+
+// 헬스장 박자 놀이. 고리의 크기는 엔진이 매 장면 바로 바꾼다 (engine.js의 train)
+const PLAY = { run: ['러닝머신', (n) => `${n * 10}m`], lift: ['역기', (n) => `${n}회`], gx: ['체조', (n) => `${n}회`], aero: ['에어로빅', (n) => `${n}동작`] };
+const WAYS = [[-1, '왼쪽', '←'], [0, '점프', '↑'], [1, '오른쪽', '→']];
+function Gym({ g, touch }) {
+  const [name, unit] = PLAY[g.k], aero = g.k === 'aero', more = useRef(null), t0 = useRef(0), out = () => sim.setView('walk');
+  useEffect(() => { if (!g.end) return; t0.current = performance.now(); const t = setTimeout(() => more.current?.focus(), 700); return () => clearTimeout(t); }, [g.end]);
+  if (g.end) return (
+    <section className="result card" aria-label="운동 결과" onClickCapture={(e) => performance.now() - t0.current < 600 && e.stopPropagation() /* 박자를 맞추던 손가락이 결과 버튼을 잘못 누르지 않게 */}>
+      <p role="status"><small>{name}</small><b>{unit(g.n)}</b><span className={g.first ? 'new' : ''}>{g.first ? '새 기록이에요!' : g.best ? `내 최고 기록 ${unit(g.best)}` : '천천히 다시 맞춰 보세요'}</span></p>
+      <div className="acts c2"><button onClick={out}>끝내기</button><button ref={more} className="act" onClick={() => sim.again()}>다시 하기</button></div>
+    </section>
+  );
+  return (<>
+    <section className="score card" aria-label="운동 기록">
+      <p><small>{name}</small><b>{unit(g.n)}</b></p>
+      <p><small>최고</small><b>{unit(g.best)}</b></p>
+      <span className="lives" role="img" aria-label={`남은 기회 ${3 - g.miss}번`}>{[2, 1, 0].map((i) => <i key={i} className={i < g.miss ? 'off' : ''} />)}</span>
+      <button onClick={out}>끝내기</button>
+    </section>
+    <div className="pulse">
+      {g.n + g.miss < 3 ? <p className="tip">{aero ? '초록 버튼에 흰 고리가 겹칠 때 누르세요' : '흰 고리가 버튼에 겹칠 때 누르세요'}<br />세 번 놓치면 끝나요</p> : <p key={g.id} className={`say${/놓쳤|달라/.test(g.say) ? ' bad' : ''}`}>{g.say}</p>}
+      {aero ? <div className="steps">{WAYS.map(([w, n, k]) => <button key={w} data-way={w} className={`beat${g.cue === w ? ' on' : ''}`} onPointerDown={() => sim.beat(w)} onClick={(e) => e.detail === 0 && sim.beat(w)}><i ref={(e) => { sim.rings[w] = e; }} /><span>{n}<b aria-hidden="true">{k}</b></span></button>)}</div>
+        : <button className="beat" onPointerDown={() => sim.beat()} onClick={(e) => e.detail === 0 && sim.beat()}><i ref={(e) => { sim.rings[0] = e; }} /><span>누르기{!touch && <kbd>Space</kbd>}</span></button>}
+    </div>
   </>);
 }
 
@@ -234,7 +264,7 @@ function Panel({ s, wide, slim }) {
           </section>
           <section>
             <h2>단지 빠른 이동</h2>
-            <div className="acts c2">{OUT.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
+            <div className={`acts c2${OUT.length % 2 ? ' odd' : ''}`}>{OUT.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
             <p className="mini">로비와 주차장은 {s.sel.dong}동 쪽으로 가요.</p>
           </section>
         </>}
@@ -307,7 +337,7 @@ function Lift({ lift, sel }) {
 }
 
 // ── 조작 ──
-const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
+const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프, 운동 박자, 스윙'], ['← → ↑ ↓', '에어로빅, 골프 방향과 클럽'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문, 운동'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
 function Help() {
   return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
 }
@@ -330,7 +360,7 @@ function Stick() {
 
 // ── 자료 안내 ──
 const KINDS = { 확인: '공식 자료에 적힌 내용', 추정: facts.meta.estimate, 미확인: '공식 자료에서 찾지 못한 내용', 연출: '보기 좋게 넣은 배경과 소품' };
-const SRC = { N: '입주자모집공고문', M: '마감재리스트', H: '공식 홈페이지', P: '세대안내', V: 'E-모델하우스', G: '국토교통부고시 제2025-940호', R: '국토교통부고시 제2024-678호', Y: '남양주시청 토지이용계획', L: 'LH 토지이용계획도' };
+const SRC = { N: '입주자모집공고문', M: '마감재리스트', H: '공식 홈페이지', P: '세대안내', V: 'E-모델하우스', G: '국토교통부고시 제2025-940호', R: '국토교통부고시 제2024-678호', Y: '남양주시청 토지이용계획', L: 'LH 토지이용계획도', C: '클럽더휴 안내 그림' };
 const Tag = ({ k }) => <span className="tag" data-k={k}>{k}</span>;
 function Notice() {
   const box = useRef(null), [only, setOnly] = useState(''), all = facts.sections.flatMap((q) => q.items), close = () => set({ notice: false });
@@ -344,7 +374,7 @@ function Notice() {
           <div className="kinds">{Object.entries(KINDS).map(([k, v]) => <button key={k} aria-pressed={only === k} onClick={() => setOnly(only === k ? '' : k)}><span><Tag k={k} /> {all.filter((r) => r[2] === k).length}개</span><small>{v}</small></button>)}</div>
           {facts.sections.map((q) => {
             const rows = q.items.filter((r) => !only || r[2] === only);
-            return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPVGRYL]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
+            return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPVGRYLC]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
           })}
           <section>
             <h2>참고한 공식 자료</h2>

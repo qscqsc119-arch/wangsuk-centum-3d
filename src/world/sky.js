@@ -20,8 +20,8 @@ export const noise = noiseTex();
 const col = (c) => new THREE.Color(c);
 
 export class Sky {
-  constructor(scene, renderer) {
-    this.scene = scene; this.r = renderer;
+  constructor(scene, renderer, solo) { // solo: 스크린골프 화면 속 하늘처럼 앱 전체의 빛과 밝기는 건드리지 않는 하늘
+    this.scene = scene; this.r = renderer; this.solo = solo;
     const u = (this.u = { uTop: { value: col('#fff') }, uHor: { value: col('#fff') }, uLow: { value: col('#fff') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: col('#fff') }, uCl: { value: col('#fff') }, uCs: { value: col('#fff') }, uCover: { value: 0.5 }, uT: U.time, uNight: { value: 0 }, uN: { value: noise } });
     const mt = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: `varying vec3 vD; uniform vec3 uTop,uHor,uLow,uSun,uSunC,uCl,uCs; uniform float uCover,uT,uNight; uniform sampler2D uN;
       float cl(vec2 p){ return texture2D(uN,p).r*.6+texture2D(uN,p*2.7+.3).r*.27+texture2D(uN,p*7.1+.7).r*.13; }
@@ -39,15 +39,15 @@ export class Sky {
     this.pm = new THREE.PMREMGenerator(renderer); this.env = new THREE.Scene(); this.env.add(this.mesh.clone()); const g = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#888' })); g.position.y = -3; this.env.add(g); this.gnd = g.material;
     scene.fog = new THREE.Fog('#fff', 180, 900);
   }
-  set(k) {
-    const t = TIMES[k], a = (t.az * Math.PI) / 180, e = (t.el * Math.PI) / 180; this.key = k; this.t = t;
+  set(k, o) { // o: 해 방향처럼 따로 바꿀 값
+    const t = { ...TIMES[k], ...o }, a = (t.az * Math.PI) / 180, e = (t.el * Math.PI) / 180; this.key = k; this.t = t;
     const d = this.dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
     const u = this.u; u.uTop.value.set(t.top); u.uHor.value.set(t.hor); u.uLow.value.set(t.fog); u.uSun.value.copy(d); u.uSunC.value.set(t.sun).multiplyScalar(k === 'night' ? 0.16 : 1); u.uCl.value.set(t.cloud); u.uCs.value.set(t.cs); u.uCover.value = t.cover; u.uNight.value = k === 'night' ? 1 : 0;
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.gnd); this.hemi.intensity = t.hi; this.sun.color.set(t.sun); this.sun2.color.set(t.sun); this.sun.intensity = this.sun2.intensity = t.si;
-    this.scene.fog.color.set(t.fog); this.scene.fog.near = k === 'night' ? 120 : 200; this.r.toneMappingExposure = t.exp;
-    U.day.value.setRGB(...t.day); U.night.value = t.lamp;
+    this.scene.fog.color.set(t.fog); this.scene.fog.near = k === 'night' ? 120 : 200; 
+    if (!this.solo) { this.r.toneMappingExposure = t.exp; U.day.value.setRGB(...t.day); U.night.value = t.lamp; }
     this.gnd.color.set(t.gnd).multiplyScalar(0.55); this.rt?.dispose(); this.rt = this.pm.fromScene(this.env, 0.01, 0.1, 100); this.scene.environment = this.rt.texture; this.scene.environmentIntensity = k === 'night' ? 0.5 : 0.55;
-    const { O } = materials(); O.lampGlow.color.setScalar(t.lamp > 0.3 ? 1.6 : 0.72); O.shop.emissiveIntensity = t.lamp * 0.75; O.glow.color.setScalar(1);
+    if (this.solo) return; const { O } = materials(); O.lampGlow.color.setScalar(t.lamp > 0.3 ? 1.6 : 0.72); O.shop.emissiveIntensity = t.lamp * 0.75; O.glow.color.setScalar(1);
     this.frame(this.sun, 0, 20, 2, 112); if (this.at) this.near(...this.at);
   }
   near(x, y, z, r) { this.at = [x, y, z, r]; this.frame(this.sun2, x, y, z, r); } // 세대·홀 둘레

@@ -47,7 +47,7 @@ button:disabled { color: #9aa1a4; background: rgba(255, 255, 255, .5); cursor: d
 .acts button { padding: 0 4px; font-size: 13.5px; }
 .c2 { grid-template-columns: repeat(2, 1fr); }
 .c3 { grid-template-columns: repeat(3, 1fr); }
-.seg.odd button:last-child { grid-column: 1 / -1; }
+.odd button:last-child { grid-column: 1 / -1; }
 
 /* 시작 화면 */
 .start { position: absolute; left: 40px; top: max(20px, calc(50% - 368px)); width: 474px; max-height: calc(100% - 40px); display: flex; flex-direction: column; }
@@ -146,6 +146,71 @@ details .list { padding: 0 12px 14px; }
 .act.sub { border-color: transparent; background: var(--paper); color: var(--ink); }
 .act.sub:active:not(:disabled) { background: var(--mint); }
 .row { display: flex; gap: 8px; }
+/* 헬스장 박자 놀이 */
+.score { position: absolute; left: var(--mid); top: calc(70px + var(--t)); translate: -50% 0; width: max-content; display: flex; align-items: center; gap: 18px; padding: 7px 8px 7px 16px; }
+.score p, .result p { line-height: 1.25; }
+.score b { display: block; min-width: 46px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.score p + p b { color: var(--sub); }
+.lives { display: flex; gap: 5px; }
+.lives i { width: 13px; height: 13px; border-radius: 50%; background: #d8604d; }
+.lives i.off { background: none; box-shadow: inset 0 0 0 2px #aab2b1; }
+.pulse { position: absolute; left: var(--mid); bottom: calc(66px + var(--b)); translate: -50% 0; width: max-content; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.pulse p { position: relative; z-index: 1; } /* 줄어드는 고리가 글자 위를 지나가지 않게 */
+.pulse .tip { padding: 6px 12px; border-radius: 8px; text-align: center; }
+.beat { position: relative; width: 108px; height: 108px; padding: 0; border: 0; border-radius: 50%; background: var(--green); color: #fff; font-size: 17px; font-weight: 800; line-height: 1.3; box-shadow: 0 8px 24px rgba(35, 40, 43, .3); pointer-events: auto; touch-action: none; }
+.beat:active:not(:disabled) { background: var(--deep); scale: .95; }
+.beat i { position: absolute; inset: 0; border: 6px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--green), inset 0 0 0 1.5px var(--green); opacity: 0; pointer-events: none; }
+.beat kbd { display: block; width: max-content; margin: 4px auto 0; font-size: 12px; line-height: 19px; }
+.steps { display: flex; gap: 12px; }
+.steps .beat { width: 100px; height: 100px; background: rgba(255, 255, 255, .92); color: var(--ink); }
+.steps .beat.on { background: var(--green); color: #fff; }
+.steps b { display: block; font-size: 24px; line-height: 1; }
+.say { padding: 4px 16px; border-radius: 10px; background: var(--paper); color: var(--deep); font-size: 20px; font-weight: 800; animation: say .8s both; }
+.say.bad { color: #8c3a27; }
+.result { position: absolute; left: var(--mid); bottom: calc(66px + var(--b)); translate: -50% 0; width: min(300px, calc(100% - 32px)); padding: 16px; text-align: center; animation: grow .26s cubic-bezier(.2, .8, .3, 1); }
+.result b { display: block; margin: 2px 0; font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.result span { font-size: 14px; color: var(--sub); }
+.result .new { font-weight: 700; color: var(--deep); }
+.result .acts { margin-top: 14px; }
+.result .acts button { min-height: 48px; font-size: 15px; box-shadow: none; }
+/* 스크린골프 */
+.shift .tee { right: 340px; }
+.hole { position: absolute; left: calc(16px + var(--l)); top: calc(16px + var(--t)); width: 118px; height: 208px; pointer-events: none; }
+.score.golf { left: calc(146px + var(--l)); top: calc(16px + var(--t)); translate: none; } /* 핀이 있는 화면 가운데를 비워 둔다 */
+.shift .score.golf { top: calc(70px + var(--t)); }
+.tee { position: absolute; right: calc(16px + var(--r)); bottom: calc(16px + var(--b)); width: min(360px, calc(100% - 20px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.tee > section { width: 100%; display: grid; gap: 8px; padding: 10px; pointer-events: auto; }
+:is(.tee, .shot) .tip { padding: 6px 12px; border-radius: 8px; text-align: center; }
+.lie { display: flex; align-items: baseline; justify-content: center; gap: 16px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lie b { font-size: 17px; font-weight: 800; }
+.wind { display: inline-block; height: 14px; vertical-align: -2px; color: var(--deep); }
+.wind svg { display: block; }
+.club { display: grid; grid-template-columns: 54px 1fr 54px; gap: 8px; }
+.club > button { min-height: 48px; padding: 0; touch-action: none; }
+.club > div { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: center; }
+.club div button { min-height: 46px; padding: 0; border: 0; background: none; font-size: 20px; }
+.club p { line-height: 1.25; }
+.club b { display: block; font-size: 15px; font-weight: 800; }
+.gauge { position: relative; height: 24px; margin: 6px 0 17px; border-radius: 6px; background: rgba(35, 40, 43, .12); font-variant-numeric: tabular-nums; }
+.gauge i { position: absolute; top: 0; bottom: 0; }
+.gauge .fill { left: 16.667%; background: #a9cdbf; border-radius: 0 6px 6px 0; }
+.gauge.putt .fill { left: 0; border-radius: 6px; }
+.gauge .zone { background: var(--green); }
+.gauge .mark { top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+.gauge .flag { top: -7px; width: 2px; margin-left: -1px; background: #c23a24; }
+.gauge .flag::after { content: ""; position: absolute; left: 2px; top: 0; border: solid transparent; border-width: 5px 0 5px 9px; border-left-color: #c23a24; }
+.gauge small { position: absolute; top: calc(100% + 2px); translate: -50% 0; }
+.gauge small:last-of-type { translate: -100% 0; }
+.swing { min-height: 54px; font-size: 17px; font-weight: 800; touch-action: none; }
+.swing kbd { margin: 0 0 0 10px; }
+.shot { position: absolute; left: var(--mid); bottom: calc(66px + var(--b)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.shot > b:empty { display: none; }
+.shot > b { min-width: 104px; padding: 2px 16px; border-radius: 10px; background: var(--paper); font-size: 26px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.shot .say { animation: pop .22s; }
+.golf.result { width: min(340px, calc(100% - 32px)); }
+.golf ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
+.golf li { padding: 6px 2px; border-radius: 8px; background: rgba(35, 40, 43, .06); }
+.golf li b { font-size: 19px; }
 kbd { display: inline-block; min-width: 22px; margin-right: 10px; padding: 0 6px; border-radius: 4px; background: #fff; color: var(--deep); font: inherit; font-size: 13px; line-height: 22px; text-align: center; }
 .tip, .note { padding: 3px 10px; border-radius: 6px; background: rgba(255, 255, 255, .8); font-size: 12.5px; color: #454d51; }
 .low .tip { padding: 6px 12px; border-radius: 8px; text-align: center; pointer-events: none; }
@@ -207,6 +272,7 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
 .fail { max-width: 420px; margin: 18vh auto 0; padding: 0 24px; display: grid; gap: 12px; }
 .fail h1 { font-size: 22px; }
 
+@media (max-width: 1099px) { .score.golf { top: calc(70px + var(--t)); } }
 /* 휴대폰·태블릿·좁은 화면. backdrop-filter는 -webkit- 줄을 먼저 써야 빌드에서 둘 다 남는다 */
 @media (min-width: 900px) and (pointer: fine) { .card { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); --paper: rgba(255, 255, 255, .84); } }
 @media (max-width: 899px), (pointer: coarse) {
@@ -249,6 +315,12 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
   .toast { top: calc(66px + var(--t)); left: auto; right: calc(10px + var(--r)); translate: none; max-width: calc(100% - 176px); }
   :is(.car, .shift) .toast { left: var(--mid); right: auto; translate: -50% 0; max-width: calc(100% - 24px); } /* 탄 동안이나 메뉴를 편 동안은 미니맵이 없어 가운데가 빈다 */
   .shift .toast { max-width: calc(100% - 354px); }
+  .score, .score.golf { top: calc(62px + var(--t)); gap: 14px; }
+  .score.golf { left: 50%; translate: -50% 0; }
+  .pulse, .result, .tee { bottom: calc(44px + var(--b)); }
+  .tee { left: 10px; right: 10px; width: auto; max-width: 420px; margin: auto; }
+  .tee .tip { position: fixed; top: calc(130px + var(--t)); left: calc(104px + var(--l)); right: calc(10px + var(--r)); max-width: 380px; margin-inline: auto; } /* 발밑의 공을 가리지 않게 지도 옆에 */
+  .hole { left: calc(10px + var(--l)); top: calc(130px + var(--t)); width: 84px; height: 148px; border-radius: 10px; }
   .view .out { order: 0; }
   .view > .acts, .view > label { flex-basis: 220px; }
   .lift { position: fixed; z-index: 2; left: 50%; translate: -50% 0; width: min(640px, calc(100% - 16px)); bottom: calc(38px + var(--b)); max-height: 70%; animation: grow .26s cubic-bezier(.2, .8, .3, 1); }
@@ -279,8 +351,21 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
   .bill { gap: 4px; padding: 6px 12px 8px; }
   .bill b { font-size: 16px; }
   .bill .main { min-height: 44px; }
+  .score { left: calc(10px + var(--l)); translate: none; }
+  .app.golfing .where { display: none; } /* 홀 번호는 점수 카드에도 있다. 핀이 가리지 않게 비운다 */
+  .score.golf { left: auto; right: calc(84px + var(--r)); top: calc(10px + var(--t)); translate: none; }
+  .hole { top: calc(10px + var(--t)); width: clamp(60px, 10vw, 84px); height: auto; aspect-ratio: 168 / 296; }
+  .pulse { left: auto; right: calc(24px + var(--r)); translate: none; }
+  .result { left: auto; right: calc(16px + var(--r)); translate: none; width: 264px; }
+  .tee { left: auto; right: calc(10px + var(--r)); bottom: calc(38px + var(--b)); width: 320px; }
+  .tee .tip { position: static; }
+  .pulse .tip, .pulse .say { position: absolute; right: calc(100% + 26px); bottom: 30px; width: max-content; }
+  .steps { gap: 8px; }
+  .steps .beat { width: 84px; height: 84px; font-size: 15px; }
   .low.top { left: auto; right: calc(12px + var(--r)); bottom: calc(50px + var(--b)); translate: none; max-width: 190px; align-items: flex-end; } /* 평면을 크게 보이게 옆으로 비킨다 */
 }
+@keyframes say { from { opacity: 0; transform: scale(.7); } 22% { opacity: 1; transform: scale(1.14); } 60% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.8); } }
 @keyframes grow { from { transform: translateY(44px); } }
 @keyframes sheet { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

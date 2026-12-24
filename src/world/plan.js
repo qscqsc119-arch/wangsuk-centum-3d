@@ -1,8 +1,9 @@
-// 미니맵 그림: 단지 배치도 / 지하주차장 / 엘리베이터 홀 / 세대 평면도
+// 미니맵 그림: 단지 배치도 / 지하주차장 / 엘리베이터 홀 / 세대 평면도 / 클럽더휴
 // 각 그림은 { cv, name, fit, names: [[글자, x, y, 작은 글자, 정렬]], at(x, z, yaw) → [그림 x, 그림 y, 화살표 각도] }
 // 글자는 그림에 박지 않고 엔진이 화면 크기에 맞춰 그린다
 import * as D from '../data/site.js';
 import * as P from '../data/parking.js';
+import * as C from '../data/club.js';
 import { AREA, MAP_SCALE, footprints } from './ground.js';
 import { canvas, FONT } from './kit.js';
 
@@ -29,6 +30,16 @@ export function corePlan(c) {
   return { fit: true, names: names.map(([t, x, z, ...o]) => [t, (x - x0) * s, (z - z0) * s, ...o]), name: `${D.floorName(c.f)} ${c.f === 1 ? '로비' : '홀'}`, at: (x, z, a) => { const [u, v] = D.toWing(c.w, x, z); return [(u - c.c.u - x0) * s, (v - z0) * s, a - c.w.r]; }, cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
     g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.lineJoin = 'round'; poly(g, c.P); g.lineWidth = 0.4; g.strokeStyle = '#4a4f52'; g.stroke(); g.fillStyle = '#f3f0ea'; g.fill(); g.fillStyle = '#d5e4dd'; g.strokeStyle = '#2f6f5e'; g.lineWidth = 0.08; g.fillRect(lx - 0.8, lz - 0.8, 1.6, 1.6); g.strokeRect(lx - 0.8, lz - 0.8, 1.6, 1.6);
     for (const e of c.E) for (const o of e.ops) { if (o.kind === 'win') continue; g.fillStyle = o.kind === 'stair' ? '#c9c4ba' : '#ffffff'; e.hz ? g.fillRect(o.a, e.at - 0.2, o.b - o.a, 0.4) : g.fillRect(e.at - 0.2, o.a, 0.4, o.b - o.a); }
+  }) };
+}
+
+export function clubPlan() {
+  const s = 24, x0 = -9.4, z0 = -25.4, x1 = 14.5, z1 = -4.2, K = D.SUNKEN;
+  return { fit: true, name: '클럽더휴', names: [['헬스장', 0.9, -13], ['GX룸', -5.4, -17.4], ['복도', 7.3, -11], ['골프 로비', 7, -17.6, true], ['스크린골프', 11, -21.6], ['선큰', 0, -4.75, true]].map(([t, u, v, q]) => [t, (u - x0) * s, (v - z0) * s, q]), at: (x, z, a) => { const [u, v] = C.toLocal(x, z); return [(u - x0) * s, (v - z0) * s, a - C.W.r]; }, cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
+    g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); const R = ([a, b, c, d], col) => { g.fillStyle = col; g.fillRect(a, b, c - a, d - b); };
+    R([-8.8, -21, 9.6, C.FRONT], '#3f4649'); R([5.2, -24.8, 13.9, -16], '#3f4649'); R(C.FIT, '#f1ebdd'); R(C.HALL, '#e6e4df'); R(C.LOBBY, '#d9d5cd'); R(C.BOX, '#c9d3c4'); R([C.GATE[0], -16.3, C.GATE[1], -15.9], '#e6e4df'); R([8.5, C.WAY[0], 8.9, C.WAY[1]], '#d9d5cd'); R([C.TEE[0] - 1.6, C.TEE[1] - 1.2, C.TEE[0] + 1.6, C.TEE[1] + 1.2], '#8fb98a'); R([C.TEE[0] - C.SCREEN.w / 2, C.SCREEN.v - 0.12, C.TEE[0] + C.SCREEN.w / 2, C.SCREEN.v + 0.12], '#ffffff'); R([-8.6, -8.05, 5, C.IN], '#c3c8c9'); R([5, C.INNER[0], 5.2, C.INNER[1]], '#f1ebdd'); R([C.DOOR[0], C.IN, C.DOOR[1], C.FRONT], '#ffffff'); for (const [a, b] of C.WIN) R([a, C.IN, b, C.FRONT], '#cfe2ea'); R([-K.w / 2, C.FRONT, K.w / 2, z1], '#d9d4ca');
+    for (const w of C.WALLS) R(w, '#3f4649'); for (const w of C.GLASS) R([w[0] - 0.05, w[1], w[2] + 0.05, w[3]], '#9fb4bd'); R(C.SHELF, '#dccfb9'); C.MATS.forEach(([u, v, a], i) => R(a ? [u - 0.88, v - 0.31, u + 0.88, v + 0.31] : [u - 0.31, v - 0.88, u + 0.31, v + 0.88], i ? '#b9c0c2' : '#7fb5a2'));
+    for (const [, u, v, a, hx, hz] of C.GEAR) { g.save(); g.translate(u, v); g.rotate(-a); R([-hx, -hz, hx, hz], '#8d9698'); g.restore(); } R([C.STAGE[0] - 1.25, C.STAGE[1] - 0.75, C.STAGE[0] + 1.25, C.STAGE[1] + 0.85], '#7fb5a2');
   }) };
 }
 

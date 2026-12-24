@@ -1,6 +1,7 @@
 // 단지 외부: 바닥, 램프, 선큰, 문주, 부대시설, 놀이터, 조경 배치
 import * as THREE from 'three';
 import * as D from '../data/site.js';
+import * as CLUB from '../data/club.js';
 import { Geo, materials, label, tex, rng, LOW, canvas } from './kit.js';
 import { AREA, groundCanvas, grassMask, siteMap } from './ground.js';
 import { shopfront, C } from './towers.js';
@@ -48,21 +49,25 @@ export function buildSite(space) {
     q.hit(-0.2, w, R.hole + 0.2, w + 0.3, -6, 1.05); q.hit(-0.2, -w - 0.3, R.hole + 0.2, -w, -6, 1.05); q.hit(R.hole, -w, R.hole + 0.3, w, -1.7, 1.05); q.floor(0, -w, L, w, 0, deep);
     q.text('지하주차장', 3.4, 0.46, -1.02, 3.58, 0, -Math.PI / 2);
   }
-  // ── 선큰: 클럽더휴로 내려가는 계단 (내부는 공개 도면이 없어 출입면만) ──
+  // ── 선큰: 클럽더휴로 내려가는 계단. 안쪽 벽에 헬스장 창과 출입문이 있다 (data/club.js) ──
   {
-    const a = K.w / 2, b = K.d / 2, y = D.B1, q = zone(K.c[0], K.c[1], K.r);
+    const a = K.w / 2, b = K.d / 2, y = D.B1, q = zone(K.c[0], K.c[1], K.r), BED = [[-3.8, -2.5], [3.6, 2.3]]; // 화단 자리는 배치도를 눈으로 읽은 값
     q.draw(() => {
-      g.box('stone', -a, y - 0.2, -b, a, y, b, '#cdc7bc', 'dnsew'); g.box('stone', -a + 3.2, y, -b + 0.9, a - 3.9, y + 0.36, -b + 3.1, '#d8d4cb'); g.box('leaf', -a + 3.3, y, -b + 1, a - 4, y + 0.46, -b + 3, '#7f9a57'); g.box('wood', 1.5, y, 0.5, a - 1, y + 0.1, b - 2.8, '#c8a782');
-      for (const [x0, z0, x1, z1] of [[-a - 0.3, -b - 0.3, a + 0.3, -b], [-a - 0.3, b, a + 0.3, b + 0.3], [-a - 0.3, -b, -a, b - 2.6], [a, -b, a + 0.3, b]]) g.box('stone', x0, y, z0, x1, 0.12, z1, '#b7afa4');
+      g.box('stone', -a, y - 0.2, -b, a, y, b, '#cdc7bc', 'dnsew'); for (const [u, v] of BED) { g.box('stone', u - 1, y, v - 1, u + 1, y + 0.36, v + 1, '#d8d4cb'); g.box('leaf', u - 0.88, y, v - 0.88, u + 0.88, y + 0.46, v + 0.88, '#7f9a57'); }
+      for (const [x0, z0, x1, z1] of [[-a - 0.3, b, a + 0.3, b + 0.3], [-a - 0.3, -b, -a, b - 2.6], [a, -b, a + 0.3, b]]) g.box('stone', x0, y, z0, x1, 0.12, z1, '#b7afa4');
       g.box('stone', -a - 0.3, y, b - 2.6, -a, -0.01, b, '#b7afa4');
+      for (const [u0, u1, y0, y1] of CLUB.front(-a - 0.3, a + 0.3, 0.12 - y)) g.box('stone', u0, y + y0, -b - 0.3, u1, y + y1, -b, '#b7afa4');
+      for (const [u0, u1, n] of CLUB.WIN) { const w = (u1 - u0) / n; for (let i = 0; i <= n; i++) g.box('metal', Math.max(u0, u0 + i * w - 0.03), y + CLUB.SILL, -b - 0.2, Math.min(u1, u0 + i * w + 0.03), y + CLUB.HEAD, -b - 0.12, '#5a5f61'); for (const h of [CLUB.SILL, CLUB.HEAD - 0.05]) g.box('metal', u0, y + h, -b - 0.2, u1, y + h + 0.05, -b - 0.12, '#5a5f61'); }
+      g.box('metal', CLUB.DOOR[0] - 0.3, y + CLUB.HEAD + 0.05, -b, CLUB.DOOR[1] + 0.3, y + CLUB.HEAD + 0.13, -b + 1.1, '#5a5f61');
       for (const [x0, z0, x1, z1] of [[-a, -b - 0.18, a, -b - 0.12], [-a - 0.18, -b, -a - 0.12, b - 2.6], [a + 0.12, -b, a + 0.18, b], [-a, b + 0.12, a, b + 0.18]]) { g.box('pane', x0, 0.12, z0, x1, 1.15, z1); g.box('metal', x0, 1.15, z0 - 0.01, x1, 1.2, z1 + 0.01, C.rail); }
       for (let i = 0; i < 28; i++) g.box('stone', -a + i * 0.3, y, b - 2.6, -a + 0.3 + i * 0.3, -(i + 1) * 0.175, b, i % 2 ? '#c8c2b7' : '#cfc9be');
       g.box('shop', a - 0.12, y + 0.05, -b + 1.2, a - 0.06, y + 3, b - 1.2); for (let i = 0; i <= 5; i++) { const z = -b + 1.2 + (i * (K.d - 2.4)) / 5; g.box('metal', a - 0.16, y, z - 0.04, a - 0.04, y + 3.05, z + 0.04, '#5a5f61'); } g.box('wall', a - 0.6, y + 3, -b + 1, a, y + 3.3, b - 1, C.white);
     });
-    for (const [x0, z0, x1, z1, h] of [[-a - 0.3, -b - 0.3, a + 0.3, -b, 1.2], [-a - 0.3, b, a + 0.3, b + 0.3, 1.2], [-a - 0.3, -b, -a, b - 2.6, 1.2], [a - 0.15, -b, a + 0.3, b, 1.2], [-a + 3.2, -b + 0.9, a - 3.9, -b + 3.1, y + 0.46]]) q.hit(x0, z0, x1, z1, y, h);
+    q.hit(CLUB.DOOR[0], -b - 0.3, CLUB.DOOR[1], -b, y + CLUB.HEAD, 1.2);
+    for (const [x0, z0, x1, z1, h] of [[-a - 0.3, -b - 0.3, CLUB.DOOR[0], -b, 1.2], [CLUB.DOOR[1], -b - 0.3, a + 0.3, -b, 1.2], [-a - 0.3, b, a + 0.3, b + 0.3, 1.2], [-a - 0.3, -b, -a, b - 2.6, 1.2], [a - 0.15, -b, a + 0.3, b, 1.2], ...BED.map(([u, v]) => [u - 1, v - 1, u + 1, v + 1, y + 0.46])]) q.hit(x0, z0, x1, z1, y, h);
     for (let i = 0; i < 7; i++) q.hit(-a + i * 1.2, b - 2.72, -a + (i + 1) * 1.2, b - 2.6, y, -(i + 1) * 0.7 + 1.5, { see: true });
     q.floor(-a, b - 2.6, -a + 8.4, b, 0, y); q.floor(-a, -b, a, b, y);
-    q.text('클럽더휴(지하 1층 주민공동시설)', 5.2, 0.42, a - 0.62, y + 3.16, 0, -Math.PI / 2);
+    q.text('클럽더휴', 2, 0.5, (CLUB.DOOR[0] + CLUB.DOOR[1]) / 2, y + 3.12, -b + 0.012, 0, { size: 0.8, fg: '#ffffff' }); q.text('소셜라운지', 1.6, 0.34, a - 0.62, y + 3.16, 0, -Math.PI / 2);
   }
   // ── 문주와 경비실, 차단기 ──
   {
