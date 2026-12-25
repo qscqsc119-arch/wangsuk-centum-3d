@@ -204,13 +204,22 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 }
 // 15) 같이 걷기: 앱과 서버가 같은 목록을 쓰고, 로비·세대나 2층 위의 자리는 서버도 받지 않는다. 글자와 엉뚱한 숫자도 버린다
 {
-  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { CAP, clean, group, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
+  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { MAX, clean, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
   assert.equal(M.CHARS, CAST.length, '캐릭터 가짓수'); assert.ok(!M.AREAS.some((a) => ['hall', 'car', 'unit'].includes(a)), '남에게 보이면 안 되는 구역'); assert.deepEqual(Object.values(M.ACT), M.ACTS.slice(1).map((_, i) => i + 1), '하는 일 번호'); assert.equal(new Set(Array.from({ length: M.NAMES }, (_, n) => M.nameOf(n))).size, M.NAMES, '이름이 겹침');
   for (const k of ['gate', 'plaza', 'play']) assert.ok(M.fits(0, S.SPOTS[k][1], 0, S.SPOTS[k][2]), `${k}에서 안 보임`);
   for (const d of S.DONG_IDS) for (let f = 2; f <= facts.dongs[d].top; f++) M.AREAS.forEach((a, i) => assert.ok(!M.fits(i, 0, S.floorY(d, f), 0) || (a === 'sky' && d === '1702' && f === 29), `${d}동 ${f}층 높이를 받아 줌`));
   assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
-  assert.deepEqual([group([]), group([CAP]), group([CAP, 3]), group([CAP - 1, 5])], [0, 1, 1, 0]); assert.equal(pick(new Set(), 7), 7); assert.notEqual(pick(new Set([7]), 7), 7);
+  assert.ok(MAX <= M.NAMES, '다 들어오면 이름이 모자람'); assert.equal(pick(new Set(), 7), 7); assert.notEqual(pick(new Set([7]), 7), 7);
+}
+// 16) 채팅: 보통 말은 보내고 동·호수, 연락처, 욕설은 막는다. 서버는 앱을 거치지 않은 글도 다시 거르고, 가까운 사람에게만 전한다
+{
+  const { HEAR, LONG, hears, pace, tidy } = await import('../src/data/chat.js'), { word } = await import('../server/rules.js'), at = (a, x, y = 0) => [0, a, x, y, 0, 0, 0, 0, 0];
+  for (const t of ['안녕하세요 ㅎㅎ', '29층 라운지에서 만나요', '7시 30분에 트리 앞이요', '2029년 입주 기대돼요', '18홀 다 치셨어요?', '다시 발표해 주세요', '새끼 고양이 귀여워요', '질병 신고는 어디서 하나요', '커피 2잔이요', '메리 크리스마스 🎄❤️', 'Merry Christmas!']) assert.equal(tidy(t).text, t, `보통 말을 막음: ${t}`);
+  for (const t of ['1703동이에요', '9동 3호', '제 번호는 010 1234 5678', '①⑦⓪③', '공일공일이삼사오육칠팔', 'www.naver.com', '카톡 아이디 알려 주세요', '씨발', '씨 발', '시1발', 'ㅅㅂ', 'fuck', '\u1109\u1175\u1107\u1161\u11af', '가'.repeat(LONG + 1), 'привет']) assert.ok(tidy(t).why, `막아야 할 글을 보냄: ${t}`);
+  assert.deepEqual([tidy('  \u200b ').why, tidy('줄\n바꿈').text, word('["안녕"]')], ['', '줄 바꿈', '안녕']); for (const bad of ['["1703동"]', '["씨발"]', '["안녕","또"]', '[["안녕"]]', '["안녕"', '[1]', `["${'a'.repeat(300)}"]`]) assert.equal(word(bad), '', `서버가 받으면 안 되는 글: ${bad}`);
+  assert.deepEqual([hears(at(0, 0), at(0, HEAR - 1)), hears(at(0, 0), at(0, HEAR + 1)), hears(at(0, 0), at(2, 0)), hears(at(1, 0, -4), at(1, 0, -7.8)), hears(at(0, 0), []), hears([], at(0, 0))], [true, false, false, false, false, false]);
+  const b = {}; assert.deepEqual([0, 1, 2, 3, 4, 2600].map((t) => pace(b, t)), [true, true, true, true, false, true]);
 }
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, 자료 근거 모두 이상 없음');

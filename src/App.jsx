@@ -4,10 +4,10 @@ import { get, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
 import Golf from './Golf.jsx';
 import { Chip, Meet } from './Meet.jsx';
-import { power } from './play/online.js';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { STAMPS } from './data/stamps.js';
+import { HEAR } from './data/chat.js';
 import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
 
@@ -103,7 +103,7 @@ function Start({ s }) {
           <Seg name="시작 위치" list={[[false, '단지 정문에서 시작'], [true, '내 동·호수 바로 가기']]} on={home} pick={setHome} />
           {home && <Unit s={s} />}
         </section>
-        {s.net && <section className="list"><Switch name="같이 걷기" note="지금 들어와 있는 이웃이 보여요. 집 안은 서로 안 보여요" on={s.net.on} flip={() => power(!s.net.on)} /></section>}
+        {s.net && <p className="mini">지금 접속한 이웃과 서로 보이고 채팅도 해요. 집 안은 안 보여요.</p>}
       </div>
       <footer>
         <button className="main" disabled={!ok} onClick={start}>
@@ -163,7 +163,7 @@ function Hud({ s, wide, touch, slim }) {
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className={`left${talk ? ' talk' : ''}`}>
       {s.view !== 'top' && !over && !(touch && (car || gym || fun || talk)) && !golf && <MiniMap s={s} />}
-      {chat && (talk ? <Meet net={s.net} sim={sim} /> : <Chip net={s.net} />)}
+      {chat && (talk ? <Meet net={s.net} sim={sim} touch={touch} /> : <Chip net={s.net} />)}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
@@ -311,7 +311,6 @@ function Panel({ s, wide, slim }) {
             <h2>소리와 도움말</h2>
             <div className="list">
               <Switch name="효과음" on={s.sound} flip={() => { sound.unlock(); if (s.sound) sound.hum(0); set({ sound: !s.sound }); }} />
-              {s.net && <Switch name="같이 걷기" note="지금 들어와 있는 이웃이 보여요" on={s.net.on} flip={() => power(!s.net.on)} />}
               <button onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ help: true }); }}>조작법 다시 보기</button>
               <button onClick={() => set({ notice: true })}>자료 출처와 추정 부분 보기</button>
             </div>
@@ -381,7 +380,7 @@ function Lift({ lift, sel }) {
 // ── 조작 ──
 const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프, 운동 박자, 스윙'], ['← → ↑ ↓', '에어로빅, 골프 방향과 클럽'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문, 운동'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
 function Help() {
-  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().net ? [['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().net ? [['Enter', '이웃과 채팅하기'], ['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
 }
 function Stick() {
   const box = useRef(null), id = useRef(null), [k, setK] = useState([0, 0]);
@@ -419,8 +418,9 @@ function Notice() {
             return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPVGRYLC]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
           })}
           {get().net && <section>
-            <h2>같이 걷기</h2>
-            <p>캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙고, 글은 보낼 수 없어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 서버에는 아무것도 저장하지 않고, 메뉴의 보기에서 언제든 끌 수 있어요.</p>
+            <h2>함께 접속한 이웃</h2>
+            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 서버에는 아무것도 저장하지 않아요.</p>
+            <p>채팅은 같은 곳에서 {HEAR}m 안에 있는 이웃에게만 들려요. 동·호수나 전화번호 같은 숫자, 연락처, 욕설은 보내지 못하게 거르지만 모두 막지는 못해요. 불편한 말을 하는 이웃은 채팅 창의 말 숨기기로 안 보이게 할 수 있고, 새로고침하면 풀려요.</p>
           </section>}
           <section>
             <h2>참고한 공식 자료</h2>

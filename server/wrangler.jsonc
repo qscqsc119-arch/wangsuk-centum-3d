@@ -4,8 +4,8 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "vars": { "ORIGINS": "https://qscqsc119-arch.github.io" }, // 접속을 받아 줄 사이트. 띄어쓰기로 여럿
+  "vars": { "ORIGINS": "https://qscqsc119-arch.github.io", "CHAT": "1" }, // ORIGINS: 접속을 받아 줄 사이트. 띄어쓰기로 여럿. CHAT: "0"으로 바꿔 올리면 채팅만 꺼지고 같이 걷기와 인사말은 그대로다
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }], // 무료 요금제에서 되는 종류
-  "observability": { "enabled": false } // 접속 기록을 남기지 않는다
+  "observability": { "enabled": false } // 접속도 채팅도 기록을 남기지 않는다
 }

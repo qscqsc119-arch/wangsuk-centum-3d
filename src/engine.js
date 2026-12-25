@@ -106,7 +106,7 @@ export class Sim {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Space' && e.target.matches?.('.beat, .swing')) e.preventDefault(); }); addEventListener('blur', () => this.keys.clear());
     const pts = new Map(), cv = this.cv; let pinch = 0, tap = null; this.pts = pts;
-    cv.addEventListener('pointerdown', (e) => { if (get().screen !== 'play') return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); tap = pts.size === 1 ? [e.clientX, e.clientY] : null; pinch = 0; document.activeElement?.blur?.(); if (this.play) this.beat(Math.sign(Math.round((e.clientX / innerWidth - 0.5) * 3))); if (this.round && this.round.ph !== 'aim') this.round.press(e.timeStamp); this.fun?.press?.(e); });
+    cv.addEventListener('pointerdown', (e) => { if (get().screen !== 'play') return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); tap = pts.size === 1 && document.activeElement?.type !== 'text' ? [e.clientX, e.clientY] : null; pinch = 0; document.activeElement?.blur?.(); if (this.play) this.beat(Math.sign(Math.round((e.clientX / innerWidth - 0.5) * 3))); if (this.round && this.round.ph !== 'aim') this.round.press(e.timeStamp); this.fun?.press?.(e); });
     cv.addEventListener('pointermove', (e) => {
       const o = pts.get(e.pointerId); if (!o) { cv.style.cursor = get().view === 'drone' && get().screen === 'play' && this.tagAt(e.clientX, e.clientY) ? 'pointer' : ''; return; } if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 7) tap = null; const dx = e.clientX - o[0], dy = e.clientY - o[1], view = get().view; pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.wheel((pinch - d) * 2.4); pinch = d; return; }
@@ -128,7 +128,7 @@ export class Sim {
     if (get().view !== 'walk') return; this.setPov(!get().fp); if (!get().fp && this.inU) setTimeout(() => { if (!get().fp && this.inU && !this.actor.root.visible) toast('바로 뒤가 벽이라 캐릭터가 안 보여요. 조금 걸으면 나타나요'); }, 900);
   }
   act() { if (get().view === 'walk' && this.hot && !this.busy) this.hot.act(this.p); }
-  tap(x, y) { if (get().talk) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); const d = get().view === 'drone' && this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고, 드론뷰에서는 동 이름표를 고른다
+  tap(x, y) { if (get().talk && this.loose) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); const d = get().view === 'drone' && this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고(채팅을 쓰던 중이면 자판만 닫는다), 드론뷰에서는 동 이름표를 고른다
   tagAt(x, y) { const b = this.cv.getBoundingClientRect(), ray = (this.ray ||= new THREE.Raycaster()); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.cam); const h = ray.intersectObjects(this.tags.children)[0]; return h ? D.DONG_IDS[this.tags.children.indexOf(h.object)] : null; }
   stroll(pts, face) { this.goal = { pts, face, t: 0 }; } // 버튼 한 번으로 타고 내리기: 정해 둔 자리까지 스스로 걷고, face가 있으면 그쪽을 바라본다
   // ── 이동 ──

@@ -3,14 +3,14 @@ import { useSyncExternalStore } from 'react';
 import { BASE } from './data/options.js';
 
 const now = new Date(), xmas = now.getMonth() === 11 ? now.getDate() > 14 : now.getMonth() === 0 && now.getDate() < 7; // 연말에는 눈 오는 단지로 시작한다
-// 같이 걷기: 서버 주소 없이 지으면 통째로 숨는다. st는 off 끔, wait 연결 중, on 이어짐, full 자리 없음, alone 연결 안 됨
-const net = () => { let on = true; try { on = localStorage.getItem('wangsuk-net') !== '0'; } catch { /* 저장을 막아 둔 브라우저 */ } return { on, st: on ? 'wait' : 'off', n: 0, name: '', say: 0, hid: false }; };
+// 같이 걷기: 서버 주소 없이 지으면 통째로 숨는다. st는 wait 연결 중, on 이어짐, full 자리 없음, alone 연결 안 됨
+const net = { st: 'wait', n: 0, name: '', say: 0, hid: false, chat: false, ear: 0, shut: 0, log: [], fresh: 0, last: null };
 let s = {
   ready: false, load: 0, loadText: '단지를 짓는 중', fail: '', screen: 'start', fade: false, notice: false, help: false, tab: 'go', panel: matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches, map: true,
   char: 'man', time: 'day', snow: xmas, view: 'walk', fp: false, sound: true, thumbs: {},
   sel: { dong: '1703', floor: 12, type: 'A', line: 3 }, // 누구의 집도 아닌 예시값
   opt: BASE, cat: 'floor', // 고른 인테리어 옵션(options.js), 인테리어 탭에서 펼친 묶음
-  net: import.meta.env.VITE_ONLINE_URL ? net() : null, talk: false, // n 접속 인원, name 내 이름, say 지금 하는 인사말, hid 남에게 안 보이는 곳에 있는지. talk: 인사말 창 (play/online.js, Meet.jsx)
+  net: import.meta.env.VITE_ONLINE_URL ? net : null, talk: false, // n 접속 인원, name 내 이름, say 지금 하는 인사말, hid 남에게 안 보이는 곳에 있는지, chat 채팅이 되는 서버인지, ear 내 말이 들리는 이웃 수, shut 말을 숨긴 이웃 수, log 주고받은 말(이 화면에만 있다), fresh 안 읽은 글 수, last 방금 들은 말. talk: 채팅 창 (play/online.js, Meet.jsx)
   fun: null, // 놀이터·라운지 같은 놀이 화면 (play/index.js)
   golf: null, // 스크린골프 한 판의 상태 (round.js의 show)
   stamps: [], stamp: null, // 모은 도장, 방금 찍혀서 화면에 보여 주는 도장 (play/stamps.js)

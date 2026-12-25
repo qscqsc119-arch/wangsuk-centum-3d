@@ -71,12 +71,17 @@ function sleigh(g) {
   const pile = (x, y, z, ry, w, h, i) => gift(g, x, y, z, ry, w, h, ...WRAP[i], 'a'); pile(0.16, 0.36, -0.62, 0.2, 0.34, 0.32, 1); pile(-0.18, 0.36, -0.56, -0.3, 0.32, 0.42, 2); pile(-0.02, 0.36, -0.36, 0.1, 0.24, 0.5, 4); pile(0.15, 0.68, -0.62, 0.7, 0.25, 0.22, 3); pile(-0.17, 0.78, -0.55, 0.4, 0.22, 0.2, 0); pile(0, 0.36, -0.8, 0.5, 0.26, 0.5, 3); // 짐칸의 선물
 }
 // ── 말풍선: 다가가면 톡 튀어나온다. 멀어도 글씨가 화면에서 12px보다 작아지지 않는다 ──
-const cards = {}, card = (text) => (cards[text] ||= (() => { const f = `700 46px ${FONT}`; let w = 0; canvas(4, 4, (g) => { g.font = f; w = Math.ceil(g.measureText(text).width) + 72; }); const c = canvas(w, 124, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, 92, 44) : g.rect(3, 3, w - 6, 92); g.moveTo(w / 2 - 17, 93); g.lineTo(w / 2, 121); g.lineTo(w / 2 + 17, 93); g.fill(); g.fillStyle = '#24453a'; g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 51); }); return { map: tex(c, 1, 1, false), k: w / 124 }; })());
-export function bubble(root) { // 같이 걷기의 인사말도 쓴다
+const cards = new Map(), wrap = (g, text, max) => { // 낱말 사이에서 줄을 바꾸고, 한 줄보다 긴 낱말은 글자 사이에서 자른다
+  const rows = [], fits = (t) => g.measureText(t).width <= max; let row = ''; for (const word of text.split(' ')) { const next = row ? `${row} ${word}` : word; if (fits(next)) { row = next; continue; } if (row) rows.push(row); row = ''; for (const c of word) { if (row && !fits(row + c)) { rows.push(row); row = ''; } row += c; } } return [...rows, row];
+}, card = (text) => {
+  const old = cards.get(text); if (old) return old; const f = `700 46px ${FONT}`; let w = 0, rows; canvas(4, 4, (g) => { g.font = f; rows = wrap(g, text, 620); w = Math.ceil(Math.max(...rows.map((t) => g.measureText(t).width))) + 72; }); const b = 36 + 56 * rows.length, c = canvas(w, b + 32, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, b, 44) : g.rect(3, 3, w - 6, b); g.moveTo(w / 2 - 17, b + 1); g.lineTo(w / 2, b + 29); g.lineTo(w / 2 + 17, b + 1); g.fill(); g.fillStyle = '#24453a'; g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; rows.forEach((t, i) => g.fillText(t, w / 2, 51 + i * 56)); }), q = { map: tex(c, 1, 1, false), k: w / 124, m: (b + 32) / 124 };
+  cards.set(text, q); if (cards.size > 48) { const [t, o] = cards.entries().next().value; o.map.dispose(); cards.delete(t); } return q; // 채팅 글이 끝없이 쌓이지 않게 오래된 그림은 버린다
+};
+export function bubble(root) { // 같이 걷기의 인사말과 채팅도 쓴다
   const o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false })), at = new V3(); let v = 0, now = null; o.center.set(0.5, 0); o.renderOrder = 9; o.visible = false; root.add(o);
-  const say = (text, d, y, dt, cam) => { // text가 비면 사라진다. d: 말하는 인형, y: 머리 위 높이
+  const say = (text, d, y, dt, cam, over) => { // text가 비면 사라진다. d: 말하는 인형, y: 머리 위 높이, over: 15m 안에서는 앞에 선 내 캐릭터에 가려지지 않게 맨 위에 그린다
     v = max(0, min(1, v + (text && text === now ? dt * 4.5 : -dt * 7))); if (text && text !== now && v === 0) { now = text; o.material.map = card(text).map; o.material.needsUpdate = true; } o.visible = v > 0; if (!v) return;
-    at.set(0, y, 0).applyMatrix4(d.root.matrixWorld); o.position.copy(at); const h = max(0.3, (at.distanceTo(cam.position) * 68 * Math.tan((cam.fov * P) / 360)) / innerHeight) * (1 + 2.2 * (1 - v) ** 2 * v) * v; o.scale.set(h * card(now).k, h, 1);
+    at.set(0, y, 0).applyMatrix4(d.root.matrixWorld); o.position.copy(at); const q = card(now), far = at.distanceTo(cam.position), r = far * Math.tan((cam.fov * P) / 360), h = min(max(0.3, (r * 68) / innerHeight), (r * cam.aspect * 1.56) / q.k) * (1 + 2.2 * (1 - v) ** 2 * v) * v; o.scale.set(h * q.k, h * q.m, 1); o.material.depthTest = !over || far > 15; // 가까이서도 화면 폭의 78%를 넘지 않는다
   };
   say.o = o; return say;
 }
