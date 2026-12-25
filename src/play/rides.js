@@ -46,6 +46,7 @@ class Ride {
 }
 
 class Swing extends Ride {
+  act = 'swing'; // 같이 걷기에서 남에게 보일 모습 (data/meet.js의 ACT)
   constructor(mod, i) { super(mod); this.i = i; this.s = mod.sway[i]; this.part = mod.parts.swings[i]; this.v = this.lean = this.pump = 0; this.cm = -1; }
   start() {
     const [x, z] = P.at(P.SWING.x[this.i], P.SWING.z), w = this.i ? 1 : -1, s = this.sim; Object.assign(this.s, P.still()); this.mod.on = this.i; this.at = [x, z]; this.old = book().swing || 0;
@@ -73,6 +74,7 @@ class Swing extends Ride {
 }
 
 class Slide extends Ride {
+  act = 'slide';
   constructor(mod, k, deck) { super(mod); this.k = k; this.deck = deck; this.walk = 0; this.dip = -0.3; }
   start() { this.count = book().slide || 0; this.sim.vis = 0; this.ui = { ...this.ui, name: '이번에 탄 횟수', b: 232 }; this.climb(this.deck); }
   // 계단 → 데크 → (긴 것은 비탈 다리 → 높은 데크) → 미끄럼틀 앞
@@ -113,6 +115,7 @@ class Slide extends Ride {
 }
 
 class Saw extends Ride {
+  act = 'saw';
   constructor(mod, w) { super(mod); this.w = w; this.part = mod.parts.plank; this.s = P.level(); this.me = { a: null, seat: this.seat, v: 0, up: 0, vy: 0, w }; this.pal = { a: null, seat: new THREE.Group(), v: 0, up: 0, vy: 0, w: -w }; } // w: 1 남쪽 자리, -1 북쪽 자리
   start() {
     const [x, z] = P.at(P.SAW.x, P.SAW.z), s = this.sim, w = this.w; this.mod.on = 'saw'; this.at = [x, z]; this.old = book().saw || 0; this.part.add(this.seat, this.pal.seat); s.p.set(x, 0, z + w * P.SAW.seat); s.vis = 0; this.s.t = 0.6;

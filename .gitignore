@@ -3,3 +3,5 @@ dist
 *.log
 docs/화면개편_전후.jpg
 .DS_Store
+.wrangler
+*.local

@@ -14,6 +14,8 @@ const PI2 = Math.PI / 2;
 export const actorLight = planSet(); // 지금 있는 구역의 빛 지도를 그때그때 물려받는다
 const skinMat = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), true, actorLight);
 const M = { a: skinMat };
+// 바깥에 있는 이웃이 입는 재질. 세대나 라운지의 창 너머로 내려다볼 때도 바깥 빛을 받는다
+const outMat = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), true, actorLight), lit = outMat.onBeforeCompile; outMat.defines.SUN_PICK = 0; outMat.onBeforeCompile = (s) => { lit(s); s.uniforms.uIn = { value: 0 }; };
 // 카메라가 등에 바짝 붙었을 때 쓰는 비치는 재질. 팔다리가 겹쳐 비치지 않게 깊이만 먼저 그린다
 const ghost = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, transparent: true }), true, actorLight), first = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
 const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }), t = new THREE.Mesh(o.children[0].geometry, first); t.renderOrder = 4; t.visible = false; o.add(t); o.position.set(x, y, z); return o; };
@@ -83,6 +85,7 @@ function human(c) {
     sit(v = 0, hold = false, lean = 0) { const m0 = hold.length && seatOf(root); base(); root.position.y -= leg - H * 0.045; L.forEach((l, i) => { l.rotation.set(-0.95 - 0.55 * v, 0, side(i) * 0.12); }); A.forEach((a, i) => { a.rotation.set(hold ? -1.75 : -0.7, 0, side(i) * (hold ? 0.5 : -0.12)); a.scale.y = hold ? 0.72 : 0.9; }); if (skirt) { skirt.rotation.x = -1.42 - lean; skirt.scale.set(1, 1.1, 0.5); } if (lean) { body.rotation.x = lean; head.rotation.x = lean * 0.8; for (const o of [head, ...A]) o.position.sub(body.position).applyAxisAngle(XX, lean).add(body.position); } if (m0) grip(root, m0, A, H * 0.264, hold); },
     // 오른손(x가 0보다 작은 쪽)으로 잔 들기. move나 sit 뒤에 부르면 그 팔만 바꾼다
     cup(v = 0, o) { const y = head.position.y, s = mug(v, new V3(-sh * 1.42, y - H * 0.145, H * 0.165), new V3(0, y + R * 0.52, R * 0.97), o); aim(A[0], s.side(-1), H * 0.264); head.rotation.x -= 0.14 * v; s.put(root); },
+    wave(v, t) { const a = A[0].rotation; a.set(a.x * (1 - v), a.y * (1 - v), a.z + (-2.62 + 0.3 * Math.sin(t * 11) - a.z) * v); A[0].scale.y += (1 - A[0].scale.y) * v; head.rotation.z += (-0.09 - head.rotation.z) * v; }, // 다른 자세 뒤에 부르면 오른손만 들어 흔든다
     move(ph, k, air) { base(); const s = Math.sin(ph) * k; L[0].rotation.x = s * 0.75; L[1].rotation.x = -s * 0.75; A[0].rotation.set(-s * 0.7, 0, -0.17); A[1].rotation.set(s * 0.7, 0, 0.17); if (air) { L[0].rotation.x = 0.5; L[1].rotation.x = -0.35; A[0].rotation.z = -0.7; A[1].rotation.z = 0.7; } const b = (Math.abs(Math.cos(ph)) - 1) * k * 0.028 * H; for (const o of [body, head, ...A]) o.position.y += b; head.rotation.z = Math.sin(ph) * k * 0.035; } };
 }
 function pet(c) {
@@ -122,10 +125,12 @@ function pet(c) {
       const g = mug(e, sat ? new V3(0, -R * 1.75, R * 1.3) : new V3(0, R * 0.86, -R * 0.1), new V3(0, -R * (dog ? 0.42 : 0.36), R * (dog ? 1.22 : 0.98)), o); if (!sat) g.p.z += Math.sin(Math.PI * e) * R * 1.1; g.put(head);
       if (k) [-1, 1].forEach((d, i) => { const l = legs[i], w = root.worldToLocal(l.localToWorld(new V3(0, -lh, 0))); aim(l, w.lerp(root.worldToLocal(head.localToWorld(g.side(d))), k), lh); });
     },
+    wave(v, t) { const l = legs[0].rotation; l.x += (-1.75 + 0.42 * Math.sin(t * 11) - l.x) * v; head.rotation.x += (-0.22 - head.rotation.x) * v; tail.rotation.z += (Math.sin(t * 17) * 0.65 - tail.rotation.z) * v; },
     move(ph, k, air, t) { rest(root); legs.forEach((l, i) => { l.rotation.x = air ? (i < 2 ? -0.7 : 0.7) : Math.sin(ph * 1.5 + (i === 0 || i === 3 ? 0 : Math.PI)) * k * 0.75; }); body.position.y += Math.abs(Math.sin(ph * 1.5)) * k * 0.018; tail.rotation.z = Math.sin(t * (dog ? 9 : 2)) * (dog ? 0.45 : 0.25); head.rotation.x = Math.sin(ph * 1.5) * k * 0.06; } };
 }
 export function makeActor(id, look) { // look: 옷 색을 바꿀 때
   const c = { ...(CAST.find((x) => x.id === id) || CAST[0]), ...look }, a = c.pet ? pet(c) : human(c); let thin = false; a.c = c; a.root.rotation.order = 'YXZ';
   a.fade = (v) => { ghost.opacity = v; if (thin !== v < 0.99) { thin = !thin; for (const { children: [m, t] } of a.skirt ? [...a.root.children, a.skirt] : a.root.children) { m.material = thin ? ghost : skinMat; m.renderOrder = thin ? 5 : 0; t.visible = thin; } } }; // v: 1이면 평소 모습, 0에 가까울수록 투명
+  a.out = (v) => a.root.traverse((o) => { if (o.isMesh && o.material !== first) o.material = v ? outMat : skinMat; });
   return a;
 }

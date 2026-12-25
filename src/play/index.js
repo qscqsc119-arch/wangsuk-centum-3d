@@ -3,6 +3,7 @@
 //   new Mod(sim)      단지를 다 지은 뒤 한 번 만든다
 //   items(area)       이 구역에서 할 수 있는 행동 [{ p, r, text, act, aim }]. 장면마다 부르니 배열은 미리 만들어 둔다
 //   frame(dt, p)      놀고 있지 않을 때도 장면마다
+//   marks() / dots(구역) 미니맵에 그릴 남은 도장 자리와 이웃
 //   go: { 이름(sel) }  메뉴의 빠른 이동으로 들어가는 곳
 // 놀이 한 판은 sim.begin(판)으로 시작하고 sim.setView('walk')로 끝난다
 //   start() / stop() / out() → [x, y, z, yaw, pitch] 끝내고 설 자리
@@ -15,5 +16,6 @@ import Cafe from './cafe.js';
 import Range from './range.js';
 import Stamps from './stamps.js';
 import Carol from './carol.js';
+import Online from './online.js';
 
-export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol];
+export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Online]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 해서 맨 뒤에 둔다

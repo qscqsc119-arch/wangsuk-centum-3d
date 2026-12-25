@@ -11,6 +11,7 @@ const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['nig
 
 // 한 자리에 앉아 쉬는 동안. 화면을 밀면 고개를 돌려 둘러본다
 class Sit {
+  act = 'sit';
   constructor(sim, seat) { Object.assign(this, { sim, seat, fp: false, k: 0, far: 2.6, t: 0, d: 0, turn: 0 }); }
   start() { const { sim, seat: q } = this, u = sim.unit, [x, z] = u.world(...q.p); this.at = [x, u.y + q.y, z]; sim.p.set(x, u.y, z); sim.vis = u.y; sim.v.set(0, 0); this.face = sim.face = sim.yaw = heading(u.w, Math.sin((q.a * Math.PI) / 180), Math.cos((q.a * Math.PI) / 180)); sim.pitch = -0.1; this.ui(); }
   out() { const { sim, seat: q, face } = this, [x, z] = sim.unit.world(...q.up); return [x, sim.unit.y, z, face, -0.1]; }

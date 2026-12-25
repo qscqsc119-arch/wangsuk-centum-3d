@@ -35,6 +35,7 @@ const fx = {
 
 // 커피 한 잔 내리는 판
 class Brew {
+  act = 'brew';
   constructor(mod, cafe) { Object.assign(this, { mod, sim: mod.sim, cafe }); }
   start() { const { last } = this.mod; Object.assign(this, { q: order(last.kind, last.ice), hold: false, up: null, n: 0, beat: 0, say: '', sid: 0, turn: [0, 0], E: null }); this.mod.clear(); this.fresh(); const o = this.out(); this.sim.place(...o); this.ui(); }
   stop() { this.d?.free(); this.d = null; this.q = null; }

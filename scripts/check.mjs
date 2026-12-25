@@ -202,6 +202,15 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   const { SONGS, score, hz } = await import('../src/carol.js'), sum = (s) => s.split(' ').reduce((a, q) => a + +q.split(':')[1], 0); assert.equal(hz('A4'), 440);
   SONGS.forEach((s, i) => { assert.equal(sum(s.tune), sum(s.chords), `${s.name} 멜로디와 반주 길이`); assert.ok(score(i).notes.every(([t, f]) => t >= 0 && f > 100 && f < 1500), `${s.name} 음역`); });
 }
+// 15) 같이 걷기: 앱과 서버가 같은 목록을 쓰고, 로비·세대나 2층 위의 자리는 서버도 받지 않는다. 글자와 엉뚱한 숫자도 버린다
+{
+  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { CAP, clean, group, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
+  assert.equal(M.CHARS, CAST.length, '캐릭터 가짓수'); assert.ok(!M.AREAS.some((a) => ['hall', 'car', 'unit'].includes(a)), '남에게 보이면 안 되는 구역'); assert.deepEqual(Object.values(M.ACT), M.ACTS.slice(1).map((_, i) => i + 1), '하는 일 번호'); assert.equal(new Set(Array.from({ length: M.NAMES }, (_, n) => M.nameOf(n))).size, M.NAMES, '이름이 겹침');
+  for (const k of ['gate', 'plaza', 'play']) assert.ok(M.fits(0, S.SPOTS[k][1], 0, S.SPOTS[k][2]), `${k}에서 안 보임`);
+  for (const d of S.DONG_IDS) for (let f = 2; f <= facts.dongs[d].top; f++) M.AREAS.forEach((a, i) => assert.ok(!M.fits(i, 0, S.floorY(d, f), 0) || (a === 'sky' && d === '1702' && f === 29), `${d}동 ${f}층 높이를 받아 줌`));
+  assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
+  assert.deepEqual([group([]), group([CAP]), group([CAP, 3]), group([CAP - 1, 5])], [0, 1, 1, 0]); assert.equal(pick(new Set(), 7), 7); assert.notEqual(pick(new Set([7]), 7), 7);
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 자료 근거 모두 이상 없음');

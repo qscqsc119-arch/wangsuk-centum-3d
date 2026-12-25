@@ -3,6 +3,8 @@ import { Sim } from './engine.js';
 import { get, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
 import Golf from './Golf.jsx';
+import { Chip, Meet } from './Meet.jsx';
+import { power } from './play/online.js';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { STAMPS } from './data/stamps.js';
@@ -25,7 +27,7 @@ const pick = (p) => {
 };
 const selName = (q) => `${q.dong}동 ${q.line ? D.hoName(q.floor, q.line) : `${q.floor}층`}`;
 // 열려 있는 것을 하나씩 닫는다 (휴대폰 뒤로 가기와 PC의 Esc). 닫을 것이 없으면 false
-const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
 const sheet = () => Math.max(innerHeight * 0.56, 392); // 휴대폰 메뉴 시트의 높이 (ui.css의 .sheet와 같게)
 
 const useMedia = (q) => {
@@ -101,6 +103,7 @@ function Start({ s }) {
           <Seg name="시작 위치" list={[[false, '단지 정문에서 시작'], [true, '내 동·호수 바로 가기']]} on={home} pick={setHome} />
           {home && <Unit s={s} />}
         </section>
+        {s.net && <section className="list"><Switch name="같이 걷기" note="지금 들어와 있는 이웃이 보여요. 집 안은 서로 안 보여요" on={s.net.on} flip={() => power(!s.net.on)} /></section>}
       </div>
       <footer>
         <button className="main" disabled={!ok} onClick={start}>
@@ -154,12 +157,13 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys); // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     <p className="where" role="status">{s.where || '이동 중'}</p>
-    <div className="left">
-      {s.view !== 'top' && !over && !(touch && (car || gym || fun)) && !golf && <MiniMap s={s} />}
+    <div className={`left${talk ? ' talk' : ''}`}>
+      {s.view !== 'top' && !over && !(touch && (car || gym || fun || talk)) && !golf && <MiniMap s={s} />}
+      {chat && (talk ? <Meet net={s.net} sim={sim} /> : <Chip net={s.net} />)}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
@@ -268,7 +272,7 @@ function MiniMap({ s }) {
 function Panel({ s, wide, slim }) {
   const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
   const walk = s.view === 'walk';
-  if (!s.panel) return <button className="tools" aria-expanded="false" onClick={() => set({ panel: true })}>메뉴</button>;
+  if (!s.panel) return <button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>;
   return (
     <aside className={`panel card${slim ? ' sheet' : ''}`} aria-label="메뉴">
       <header>
@@ -307,6 +311,7 @@ function Panel({ s, wide, slim }) {
             <h2>소리와 도움말</h2>
             <div className="list">
               <Switch name="효과음" on={s.sound} flip={() => { sound.unlock(); if (s.sound) sound.hum(0); set({ sound: !s.sound }); }} />
+              {s.net && <Switch name="같이 걷기" note="지금 들어와 있는 이웃이 보여요" on={s.net.on} flip={() => power(!s.net.on)} />}
               <button onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ help: true }); }}>조작법 다시 보기</button>
               <button onClick={() => set({ notice: true })}>자료 출처와 추정 부분 보기</button>
             </div>
@@ -376,7 +381,7 @@ function Lift({ lift, sel }) {
 // ── 조작 ──
 const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프, 운동 박자, 스윙'], ['← → ↑ ↓', '에어로빅, 골프 방향과 클럽'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문, 운동'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
 function Help() {
-  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().net ? [['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
 }
 function Stick() {
   const box = useRef(null), id = useRef(null), [k, setK] = useState([0, 0]);
@@ -413,6 +418,10 @@ function Notice() {
             const rows = q.items.filter((r) => !only || r[2] === only);
             return rows.length > 0 && <section key={q.title}><h2>{q.title}</h2><dl>{rows.map(([a, b, k, src]) => <div key={a}><dt>{a} <Tag k={k} /></dt><dd>{b}{src !== '-' && <small>{src.replace(/\b[NMHPVGRYLC]\b/g, (m) => SRC[m])}</small>}</dd></div>)}</dl></section>;
           })}
+          {get().net && <section>
+            <h2>같이 걷기</h2>
+            <p>캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙고, 글은 보낼 수 없어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 서버에는 아무것도 저장하지 않고, 메뉴의 보기에서 언제든 끌 수 있어요.</p>
+          </section>}
           <section>
             <h2>참고한 공식 자료</h2>
             <ul>{Object.values(facts.meta.sources).map((v) => <li key={v.url}><a href={v.url} target="_blank" rel="noreferrer">{v.name}</a></li>)}</ul>

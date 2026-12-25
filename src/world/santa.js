@@ -72,12 +72,13 @@ function sleigh(g) {
 }
 // ── 말풍선: 다가가면 톡 튀어나온다. 멀어도 글씨가 화면에서 12px보다 작아지지 않는다 ──
 const cards = {}, card = (text) => (cards[text] ||= (() => { const f = `700 46px ${FONT}`; let w = 0; canvas(4, 4, (g) => { g.font = f; w = Math.ceil(g.measureText(text).width) + 72; }); const c = canvas(w, 124, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, 92, 44) : g.rect(3, 3, w - 6, 92); g.moveTo(w / 2 - 17, 93); g.lineTo(w / 2, 121); g.lineTo(w / 2 + 17, 93); g.fill(); g.fillStyle = '#24453a'; g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, 51); }); return { map: tex(c, 1, 1, false), k: w / 124 }; })());
-function bubble(root) {
+export function bubble(root) { // 같이 걷기의 인사말도 쓴다
   const o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false })), at = new V3(); let v = 0, now = null; o.center.set(0.5, 0); o.renderOrder = 9; o.visible = false; root.add(o);
-  return (text, d, y, dt, cam) => { // text가 비면 사라진다. d: 말하는 인형, y: 머리 위 높이
+  const say = (text, d, y, dt, cam) => { // text가 비면 사라진다. d: 말하는 인형, y: 머리 위 높이
     v = max(0, min(1, v + (text && text === now ? dt * 4.5 : -dt * 7))); if (text && text !== now && v === 0) { now = text; o.material.map = card(text).map; o.material.needsUpdate = true; } o.visible = v > 0; if (!v) return;
     at.set(0, y, 0).applyMatrix4(d.root.matrixWorld); o.position.copy(at); const h = max(0.3, (at.distanceTo(cam.position) * 68 * Math.tan((cam.fov * P) / 360)) / innerHeight) * (1 + 2.2 * (1 - v) ** 2 * v) * v; o.scale.set(h * card(now).k, h, 1);
   };
+  say.o = o; return say;
 }
 
 export function buildSanta(space, u) { // u: 트리와 함께 쓰는 빛 값
