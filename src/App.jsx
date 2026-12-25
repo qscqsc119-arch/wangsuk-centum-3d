@@ -4,6 +4,7 @@ import { get, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
 import Golf from './Golf.jsx';
 import { Chip, Meet } from './Meet.jsx';
+import { Ox, Pick } from './Ox.jsx';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { STAMPS } from './data/stamps.js';
@@ -37,7 +38,7 @@ const useMedia = (q) => {
 };
 
 export default function App() {
-  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win', gym = s.view === 'gym', done = gym && !!s.gym?.end, fun = s.view === 'fun', golf = s.view === 'golf' && (s.golf?.end ? 'end' : /aim|up|down/.test(s.golf?.ph) ? 'tee' : 'fly');
+  const cv = useRef(null), s = useStore((x) => x), play = s.screen === 'play', top = s.view === 'top', win = s.view === 'win', gym = s.view === 'gym', done = gym && !!s.gym?.end, fun = s.view === 'fun', quiz = s.view === 'walk' && !!s.ox?.on, golf = s.view === 'golf' && (s.golf?.end ? 'end' : /aim|up|down/.test(s.golf?.ph) ? 'tee' : 'fly');
   const touch = useMedia('(pointer: coarse)'), wide = useMedia('(min-width: 900px)') && !touch, side = useMedia('(min-width: 640px) and (orientation: landscape)') || wide, slim = useMedia('(max-width: 639px)'), flat = useMedia('(max-height: 560px) and (orientation: landscape)') && !wide; // 큰 휴대폰을 눕히거나 태블릿으로 열어도 터치 기기는 휴대폰 배치를 쓴다
   useEffect(() => {
     if (sim) return;
@@ -49,8 +50,8 @@ export default function App() {
     if (!sim) return;
     sim.loose = !wide; // 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
     if (!play) sim.pad = side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 };
-    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
-  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, fun, s.fun?.b, s.gym?.k]);
+    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, fun, quiz, s.fun?.b, s.gym?.k]);
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
   useEffect(() => {
@@ -60,7 +61,7 @@ export default function App() {
   }, [play, touch]);
   if (s.fail) return <Fail text={s.fail} />;
   return (
-    <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}`}>
+    <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}`}>
       <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
@@ -157,20 +158,21 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk, quiz = walk && !over && !s.fade && s.ox; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className={`left${talk ? ' talk' : ''}`}>
-      {s.view !== 'top' && !over && !(touch && (car || gym || fun || talk)) && !golf && <MiniMap s={s} />}
+      {s.view !== 'top' && !over && !(touch && (car || gym || fun || talk || quiz?.on)) && !golf && <MiniMap s={s} />}
       {chat && (talk ? <Meet net={s.net} sim={sim} touch={touch} /> : <Chip net={s.net} />)}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
+    {quiz && !(quiz.on ? car : car || keys) && <Ox q={quiz} sim={sim} />}{quiz?.on && !(touch && talk) && <Pick q={quiz} sim={sim} />}
     {gym && s.gym && free && <Gym g={s.gym} touch={touch} />}
     {golf && s.golf && free && <Golf g={s.golf} sim={sim} touch={touch} />}
     {fun && s.fun && free && <Fun f={s.fun} touch={touch} />}
-    {!s.fade && free && !gym && !golf && !fun && (
+    {!s.fade && free && !gym && !golf && !fun && !quiz?.on && (
       <div className={`low ${s.view}`}>
         {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
         {s.lift.moving && s.lift.target && <p className="riding card"><Arrow up={s.lift.target > s.lift.here} />{D.floorName(s.lift.target)}으로 가는 중</p>}

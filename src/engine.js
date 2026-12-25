@@ -138,7 +138,7 @@ export class Sim {
   spaces() { return this.area === 'car' && this.core.lift.st === 'moving' ? [this.sp.car] : Object.values(this.sp); }
   axes() { const k = this.keys, on = (a, b) => (k.has(a) || k.has(b) ? 1 : 0); return [this.joy.x + on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), this.joy.y + on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')]; }
   walk(dt) {
-    const k = this.keys, a = this.actor.c; let [x, y] = this.axes(); if (this.busy) x = y = 0;
+    const k = this.keys, a = this.actor.c; let [x, y] = this.axes(); if (this.busy || this.hold) x = y = 0;
     const G = this.goal; if (G) { const [gx, , gz] = G.pts[0] || G.face || [], dx = gx - this.p.x, dz = gz - this.p.z, m = Math.hypot(dx, dz), si = Math.sin(this.yaw), co = Math.cos(this.yaw), q = Math.min(1, m * 3) / m; if (x || y || this.busy || (G.t += dt) > 8 || !(m > 0)) this.goal = null; else if (G.pts.length) { if (m < 0.14) G.pts.shift(); else { x = (dx * co + dz * si) * q; y = (dx * si - dz * co) * q; } } else { const r = turn(Math.atan2(dx, -dz) - this.yaw), e = 1 - Math.exp(-4 * dt); this.yaw = turn(this.yaw + r * e); this.face = turn(this.face + turn(this.yaw - this.face) * e * 2); if (Math.abs(r) < 0.03 || this.pts.size) this.goal = null; } }
     let l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; l = 1; } const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.94, out = this.area === 'site' || this.area === 'park', sp = (run ? a.run * (out ? 1 : 0.8) : a.walk) * (out ? 1.4 : 1), si = Math.sin(this.yaw), co = Math.cos(this.yaw), e = 1 - Math.exp(-11 * dt);
     this.v.x += ((x * co + y * si) * sp - this.v.x) * e; this.v.y += ((x * si - y * co) * sp - this.v.y) * e; const away = this.core.shove(this.p, a.r); if (away) [this.v.x, this.v.y] = away; const spd = this.v.length(), S = this.spaces(), p = this.p, n = Math.max(1, Math.ceil((spd * dt) / 0.08)), ox = p.x, oz = p.z;
@@ -198,6 +198,7 @@ export class Sim {
   }
   // ── 지금 있는 곳 ──
   siteName(x, z) {
+    if (get().ox?.on) return '중앙 광장 OX 퀴즈';
     if (inEllipse(x, z, D.LAWN.c, D.LAWN.rx + (get().snow ? 6 : 2), D.LAWN.rz + (get().snow ? 6 : 2))) return '중앙 광장(센트럴가든)'; if (inEllipse(x, z, D.PLAY.c, D.PLAY.rx + 1, D.PLAY.rz + 1)) return '어린이 놀이터'; if (inEllipse(x, z, D.TODDLER.c, 6.5, 6.5)) return '유아놀이터';
     if (this.p.y < -0.4 && !inSunken(x, z)) return '지하주차장 진입로'; if (x > -4 && x < 34 && z > 42 && z < 64) return '정문(주출입구)'; if (inPoly(x, z, D.GYM)) return '주민운동시설'; if (Math.hypot(x - K.c[0], z - K.c[1]) < 10) return '클럽더휴 선큰'; if (Math.hypot(x - D.CAFE.c[0], z - D.CAFE.c[1]) < 7) return '그린카페';
     if (!inPoly(x, z, D.BOUNDARY)) return '단지 바깥길'; let best = 24, n = ''; for (const d of D.DONG_IDS) for (const l of Object.keys(D.DONGS[d].units)) { const u = D.unitInfo(d, l), [a, b] = D.unitToWing(u.place, 6.5, u.type === 'A' ? -4.5 : 4.5), [wx, wz] = D.toWorld(u.wing, a, b), m = Math.hypot(x - wx, z - wz); if (m < best) { best = m; n = m < 5.5 && this.p.y < 1 ? `${d}동 1층 필로티${(d === '1703' && l === '1') || (d === '1704' && l === '2') ? ' 유아놀이·휴게시설' : ''}` : `${d}동 앞`; } }

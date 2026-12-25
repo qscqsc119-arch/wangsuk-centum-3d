@@ -220,6 +220,15 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   assert.deepEqual([hears(at(0, 0), at(0, HEAR - 1)), hears(at(0, 0), at(0, HEAR + 1)), hears(at(0, 0), at(2, 0)), hears(at(1, 0, -4), at(1, 0, -7.8)), hears(at(0, 0), []), hears([], at(0, 0))], [true, false, false, false, false, false]);
   const b = {}; assert.deepEqual([0, 1, 2, 3, 4, 2600].map((t) => pace(b, t)), [true, true, true, true, false, true]);
 }
+// 17) 광장 OX 퀴즈: 단지 문제의 답이 자료와 맞고, 시간표가 빈틈없이 이어지고, 칸이 단지 안의 갈 수 있는 자리다
+{
+  const { QUIZ, START, LEAD, INTRO, ASK, LOCK, SHOW, TURN, END, COURT, near, phase, side } = await import('../src/data/ox.js'), ans = (t) => { const q = QUIZ.filter((o) => o.q.includes(t)); assert.equal(q.length, 1, `문제 없음: ${t}`); return q[0].a === 'O'; }, tops = Object.values(facts.dongs).map((d) => d.top);
+  assert.equal(ans('모두 4개 동'), S.DONG_IDS.length === 4); assert.equal(ans('가장 높은 층은 30층'), Math.max(...tops) === 30); assert.ok(QUIZ.some((q) => q.why.includes(`${Math.max(...tops)}층`))); assert.equal(ans('59B 타입이 59C'), facts.totals.B > facts.totals.C); assert.ok(QUIZ.some((q) => q.why.includes(`59B는 ${facts.totals.B}세대, 59C는 ${facts.totals.C}세대`))); assert.equal(ans('29층 스카이라운지는 1702동'), facts.dongs['1702'].top === 29);
+  assert.ok(QUIZ.every((q) => /^[OX]$/.test(q.a) && q.q.length <= 30 && q.why.length <= 30) && Math.abs(QUIZ.filter((q) => q.a === 'O').length * 2 - QUIZ.length) <= 2, '문제 길이나 답이 치우침');
+  const p = (s) => phase(START + s * 1000), L = INTRO + QUIZ.length * TURN, seq = []; for (let t = -LEAD; t < L + END - 0.05; t += 0.1) { const f = p(t + 1e-4), k = f.ph + f.k; assert.ok(f.left >= 0); if (seq.at(-1) !== k) seq.push(k); }
+  assert.equal(TURN, ASK + LOCK + SHOW); assert.deepEqual(seq, ['wait-1', 'intro-1', ...QUIZ.flatMap((_, k) => [`ask${k}`, `lock${k}`, `show${k}`]), `end${QUIZ.length}`]); assert.deepEqual([p(-LEAD - 1), p(L + END + 1)], [null, null]);
+  assert.deepEqual([side(COURT.x - 4, COURT.z), side(COURT.x + 4, COURT.z), side(COURT.x, COURT.z + 9), side(0, 0)], ['O', 'X', null, null]); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = COURT.x + i * COURT.w, z = COURT.z + j * COURT.d; assert.ok(side(x, z) && near(x, z) && inside([x, z], S.BOUNDARY), 'OX 칸이 단지 밖'); }
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 자료 근거 모두 이상 없음');

@@ -16,6 +16,7 @@ import Cafe from './cafe.js';
 import Range from './range.js';
 import Stamps from './stamps.js';
 import Carol from './carol.js';
+import Ox from './ox.js';
 import Online from './online.js';
 
-export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Online]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 해서 맨 뒤에 둔다
+export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, Online]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 해서 맨 뒤에 둔다
