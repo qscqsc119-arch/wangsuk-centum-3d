@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sim } from './engine.js';
-import { get, set, toast, useStore } from './store.js';
+import { get, keepOpt, set, toast, useStore } from './store.js';
 import { sound } from './sound.js';
 import Golf from './Golf.jsx';
 import { Chip, Meet } from './Meet.jsx';
 import { Ox, Pick } from './Ox.jsx';
+import { Big, Cheer, NewYear, News } from './NewYear.jsx';
+import { Call, Finder, Photo } from './Photo.jsx';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
 import { STAMPS } from './data/stamps.js';
 import { HEAR } from './data/chat.js';
-import { BASE, bill, CATS, fitOpt, OPTIONS, price, tagOf, total, TYPES, won } from './data/options.js';
+import { BASE, bill, CATS, fitOpt, OPTIONS, pack, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
@@ -28,7 +30,16 @@ const pick = (p) => {
 };
 const selName = (q) => `${q.dong}동 ${q.line ? D.hoName(q.floor, q.line) : `${q.floor}층`}`;
 // 열려 있는 것을 하나씩 닫는다 (휴대폰 뒤로 가기와 PC의 Esc). 닫을 것이 없으면 false
-const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.fun?.shot) sim.photo.again(); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+// 링크로 받은 옵션 보기. 내 옵션은 따로 두었다가 돌아갈 때 되살린다
+const see = () => { const { got, mine, opt } = get(); set({ mine: mine || opt, cat: OPTIONS.find((o) => o.id in got.opt && got.opt[o.id] !== BASE[o.id])?.cat || 'floor' }); sim.setOpt(got.opt); };
+const sum = (rows, type) => `59${type} ${rows.length ? `유상옵션 ${rows.length}개, 합계 ${won(total(rows))}` : '기본 그대로, 유상옵션 없음'}`;
+const SHARE = matchMedia('(pointer: coarse)').matches && !!navigator.share; // 휴대폰은 공유 창을, PC는 주소 복사를 쓴다
+const send = async (opt, type) => {
+  const url = `${location.origin}${location.pathname}#${pack(opt, type)}`, title = '왕숙 한신더휴 센텀 미리 걷기';
+  if (SHARE) try { return await navigator.share({ title, text: `${title}\n${sum(bill(opt, type), type)}`, url }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요. 카톡에 붙여 넣어 보내세요'); } catch { prompt('아래 주소를 복사해서 보내세요', url); }
+};
 const sheet = () => Math.max(innerHeight * 0.56, 392); // 휴대폰 메뉴 시트의 높이 (ui.css의 .sheet와 같게)
 
 const useMedia = (q) => {
@@ -46,12 +57,8 @@ export default function App() {
     try { sim = window.__sim = new Sim(cv.current); sim.store = { get, set }; sim.init().catch(fail); } catch (e) { fail(e); } // __sim은 검수 스크립트가 쓴다
   }, []);
   // 카드와 패널이 가리는 만큼 3D 화면의 가운데를 옮긴다
-  useEffect(() => {
-    if (!sim) return;
-    sim.loose = !wide; // 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
-    if (!play) sim.pad = side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 };
-    else sim.pad = { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
-  }, [play, side, wide, slim, flat, s.panel, top, win, gym, done, golf, fun, quiz, s.fun?.b, s.gym?.k]);
+  const pad = !play ? (side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 }) : { ...(top && (flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260, l: s.fun?.photo ? 190 : 0 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  useEffect(() => { if (sim) { sim.loose = !wide; sim.pad = pad; } }); // loose: 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
   useEffect(() => {
@@ -59,10 +66,11 @@ export default function App() {
     const back = () => { if (shut()) return arm(); toast('한 번 더 뒤로 가면 앱에서 나가요'); t = setTimeout(arm, 3200); };
     arm(); addEventListener('popstate', back); return () => { clearTimeout(t); removeEventListener('popstate', back); };
   }, [play, touch]);
+  useEffect(() => { const f = () => location.reload(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []); // 켜 둔 화면에서 다른 옵션 링크를 열었을 때
   if (s.fail) return <Fail text={s.fail} />;
   return (
     <div className={`app${play && !slim && s.panel ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}`}>
-      <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}
+      <canvas ref={cv} className="gl" aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}{play && s.splat > 0 && <i className="splat" key={s.splat} />}{fun && s.fun?.photo && <Finder f={s.fun} pad={pad} />}
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
       {play && s.stamp && <Stamp key={s.stamp.id} s={s.stamp} />}
@@ -87,9 +95,9 @@ const Switch = ({ on, name, note, cost, off, flip }) => <button role="switch" ar
 
 // ── 시작 화면 ──
 function Start({ s }) {
-  const [home, setHome] = useState(false), where = useRef(null), ok = s.ready && (!home || s.sel.line);
-  useEffect(() => { if (home) where.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [home]);
-  const start = () => { sound.unlock(); set({ screen: 'play', fade: true, help: true }); sim.go(home ? '거실' : 'gate'); };
+  const { got } = s, [home, setHome] = useState(got ? 'got' : false), where = useRef(null), ok = s.ready && (home !== true || s.sel.line);
+  useEffect(() => { if (home === true) where.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [home]);
+  const start = () => { const gift = home === 'got'; sound.unlock(); set({ screen: 'play', fade: true, help: !gift }); if (gift) { pick({ dong: '1703', floor: 9, type: got.type }); see(); set({ panel: true, tab: 'home' }); } sim.go(home ? '거실' : 'gate'); }; // 받은 옵션은 예시 세대에서 보여 준다
   return (
     <main className={`start card${home ? ' home' : ''}`}>
       <div className="scroll">
@@ -97,19 +105,20 @@ function Start({ s }) {
           <p className="mini">남양주왕숙 A-17BL</p>
           <h1>왕숙 한신더휴 센텀 미리 걷기</h1>
           <p>단지를 걸어 보고, 원하는 세대의 창밖 높이까지 확인해 보세요.</p>
+          {got ? <p className="news gift"><small>링크로 받은 인테리어 옵션</small><b>{sum(bill(got.opt, got.type), got.type)}</b>{bill(got.opt, got.type).map((q) => q[0]).join(', ')}</p> : <News />}
         </header>
         <section><h2>캐릭터</h2><Cast s={s} /></section>
         <section ref={where}>
           <h2>시작 위치</h2>
-          <Seg name="시작 위치" list={[[false, '단지 정문에서 시작'], [true, '내 동·호수 바로 가기']]} on={home} pick={setHome} />
-          {home && <Unit s={s} />}
+          <Seg name="시작 위치" n={2} list={[[false, '단지 정문에서 시작'], [true, '내 동·호수 바로 가기'], ...(got ? [['got', '받은 옵션으로 집 보기']] : [])]} on={home} pick={setHome} />
+          {home === true && <Unit s={s} />}
         </section>
         {s.net && <p className="mini">지금 접속한 이웃과 서로 보이고 채팅도 해요. 집 안은 안 보여요.</p>}
       </div>
       <footer>
         <button className="main" disabled={!ok} onClick={start}>
           {!s.ready && <i style={{ width: `${s.load * 100}%` }} />}
-          <span>{!s.ready ? `${s.loadText} ${Math.round(s.load * 100)}%` : !home ? '정문에서 시작하기' : s.sel.line ? `${selName(s.sel)}에서 시작하기` : '이 층에는 세대가 없어요'}</span>
+          <span>{!s.ready ? `${s.loadText} ${Math.round(s.load * 100)}%` : !home ? '정문에서 시작하기' : home === 'got' ? '받은 옵션으로 집 보기' : s.sel.line ? `${selName(s.sel)}에서 시작하기` : '이 층에는 세대가 없어요'}</span>
         </button>
         <p className="mini">{facts.meta.notice} <button className="link" onClick={() => set({ notice: true })}>자료와 추정 부분 보기</button></p>
       </footer>
@@ -158,7 +167,7 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk, quiz = walk && !over && !s.fade && s.ox; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk, quiz = walk && !over && !s.fade && s.ox, ny = !over && !s.fade && s.ny; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     <p className="where" role="status">{s.where || '이동 중'}</p>
@@ -168,10 +177,12 @@ function Hud({ s, wide, touch, slim }) {
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
     <Panel s={s} wide={wide} slim={slim} />
-    {quiz && !(quiz.on ? car : car || keys) && <Ox q={quiz} sim={sim} />}{quiz?.on && !(touch && talk) && <Pick q={quiz} sim={sim} />}
+    {quiz && !(quiz.on ? car : car || keys || (touch && talk)) && <Ox q={quiz} sim={sim} />}{quiz?.on && !(touch && talk) && <Pick q={quiz} sim={sim} />}
+    {ny && <Big q={ny} />}{ny && walk && !quiz && !(car || keys) && !(touch && talk) && <NewYear q={ny} sim={sim} />}
     {gym && s.gym && free && <Gym g={s.gym} touch={touch} />}
     {golf && s.golf && free && <Golf g={s.golf} sim={sim} touch={touch} />}
-    {fun && s.fun && free && <Fun f={s.fun} touch={touch} />}
+    {fun && s.fun && free && (s.fun.photo ? <Photo f={s.fun} net={s.net} sim={sim} snow={s.snow} touch={touch} /> : <Fun f={s.fun} touch={touch} />)}
+    {s.call && walk && !s.fade && !quiz && !ny && !over && !(car || keys) && !(touch && talk) && <Call q={s.call} sim={sim} />}
     {!s.fade && free && !gym && !golf && !fun && !quiz?.on && (
       <div className={`low ${s.view}`}>
         {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
@@ -180,6 +191,8 @@ function Hud({ s, wide, touch, slim }) {
           {s.hint && (s.still ? <p className="riding card">{s.hint}</p> : <button className="act" onClick={() => sim.act()}>{!touch && <kbd>E</kbd>}{s.hint}</button>)}
           {car && !keys && !s.lift.moving && <button className="act sub" onClick={() => sim.floors()}>층 버튼 보기</button>}
           {s.home && !touch && <button className="act sub" onClick={() => sim.look()}>창밖 보기</button>}
+          {s.toss && !touch && <button className="act sub" onClick={() => sim.snowball.toss()}><kbd>F</kbd>눈 던지기</button>}
+          {ny?.on && ny.ph === 'show' && !ny.big && <Cheer sim={sim} net={s.net} />}
         </div>}
         {s.view === 'win' && s.win && <Window win={s.win} />}
         {!walk && s.view !== 'win' && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button><p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
@@ -193,6 +206,7 @@ function Hud({ s, wide, touch, slim }) {
         <button className={s.hint && !s.still ? 'on' : ''} disabled={!s.hint || s.still} onClick={() => sim.act()}>상호작용</button>
         <button onPointerDown={() => sim.jump()}>점프</button>
         {s.home && <button className="look" onClick={() => sim.look()}>창밖<br />보기</button>}
+        {s.toss && <button className="look" onPointerDown={() => sim.snowball.toss()}>눈<br />던지기</button>}
       </div>
     )}
     {!over && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
@@ -272,7 +286,7 @@ function MiniMap({ s }) {
 }
 
 function Panel({ s, wide, slim }) {
-  const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
+  const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); if (w === 'photo') sim.photo.open(); else sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
   const walk = s.view === 'walk';
   if (!s.panel) return <button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>;
   return (
@@ -330,6 +344,10 @@ function Interior({ s }) {
   return <>
     <div className="cats"><Seg name="옵션 묶음" list={CATS} on={s.cat} pick={(cat) => set({ cat })} /></div>
     <div className="scroll" key={s.cat}>
+      {s.got && <section className="gift">
+        <p><small>{s.mine ? '링크로 받은 옵션을 보고 있어요' : '링크로 받은 옵션이 있어요'}</small><b>{sum(bill(s.got.opt, s.got.type), s.got.type)}</b></p>
+        {s.mine ? <div className="acts c2"><button onClick={() => { sim.setOpt(s.mine); set({ mine: null }); }}>내 옵션으로 돌아가기</button><button onClick={() => { set({ mine: null, got: null }); keepOpt(); toast('내 옵션으로 저장했어요'); }}>내 옵션으로 저장</button></div> : <div className="acts"><button onClick={see}>받은 옵션 보기</button></div>}
+      </section>}
       {!s.inUnit && <p className="mini into">{s.sel.line ? `보러 가기를 누르면 ${selName(s.sel)}로 들어가요. 세대는 이동 탭에서 바꿀 수 있어요.` : '고른 층에 세대가 없어요. 이동 탭에서 다른 층을 골라 주세요.'}</p>}
       {list.map((o, i) => {
         const v = opt[o.id]; if (!o.list) { const off = price(o, true, type) === null; return <div className="list one" key={o.id}><Switch name={o.name} note={off ? '59A에만 있는 옵션이에요' : o.note} cost={off ? '' : tagOf(o, true, type)} on={v} off={off} flip={() => put(o, !v)} /></div>; }
@@ -347,11 +365,11 @@ function Interior({ s }) {
           <div className="acts"><button onClick={() => sim.setOpt(Object.fromEntries(OPTIONS.filter((o) => o.cat !== 'show').map((o) => [o.id, BASE[o.id]])))}>모두 기본으로 되돌리기</button></div>
         </section>
       )}
-      <p className="mini into">금액은 입주자모집공고문의 추가선택품목 표를 옮긴 것이고, 부가가치세 포함·취득세 별도예요. 모습은 공식 사진과 도면을 보고 그린 예시라 실제와 다를 수 있어요.</p>
+      <p className="mini into">금액은 입주자모집공고문의 추가선택품목 표를 옮긴 것이고, 부가가치세 포함·취득세 별도예요. 모습은 공식 사진과 도면을 보고 그린 예시라 실제와 다를 수 있어요. 고른 옵션은 이 기기에만 저장돼서 다음에 들어와도 그대로예요. 보내는 링크에는 타입과 옵션만 담기고 동·호수는 들어가지 않아요.</p>
     </div>
     <footer className="bill">
-      <p aria-live="polite"><small>59{type} 유상옵션 {rows.length}개 합계</small><b>{rows.length ? won(total(rows)) : '0원'}</b></p>
-      <button className="main" disabled={!s.inUnit && !s.sel.line} onClick={() => sim.see(aim.id)}>{aim.name} 보러 가기</button>
+      <p aria-live="polite"><small>59{type} <i>유상옵션 </i>{rows.length}개 합계</small><b>{rows.length ? won(total(rows)) : '0원'}</b></p>
+      <div><button onClick={() => send(s.opt, type)}>{SHARE ? '보내기' : '링크 복사'}</button><button className="main" disabled={!s.inUnit && !s.sel.line} onClick={() => sim.see(aim.id)}>{aim.name} 보러 가기</button></div>
     </footer>
   </>;
 }
@@ -382,7 +400,7 @@ function Lift({ lift, sel }) {
 // ── 조작 ──
 const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프, 운동 박자, 스윙'], ['← → ↑ ↓', '에어로빅, 골프 방향과 클럽'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문, 운동'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
 function Help() {
-  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().net ? [['Enter', '이웃과 채팅하기'], ['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().snow ? [['F', '눈 던지기']] : [], get().net ? [['Enter', '이웃과 채팅하기'], ['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
 }
 function Stick() {
   const box = useRef(null), id = useRef(null), [k, setK] = useState([0, 0]);
@@ -421,9 +439,13 @@ function Notice() {
           })}
           {get().net && <section>
             <h2>함께 접속한 이웃</h2>
-            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 서버에는 아무것도 저장하지 않아요.</p>
+            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅, 던진 눈만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 서버에는 아무것도 저장하지 않아요.</p>
             <p>채팅은 같은 곳에서 {HEAR}m 안에 있는 이웃에게만 들려요. 동·호수나 전화번호 같은 숫자, 연락처, 욕설은 보내지 못하게 거르지만 모두 막지는 못해요. 불편한 말을 하는 이웃은 채팅 창의 말 숨기기로 안 보이게 할 수 있고, 새로고침하면 풀려요.</p>
           </section>}
+          <section>
+            <h2>저장과 보내기</h2>
+            <p>고른 인테리어 옵션, 모은 도장, 놀이 기록은 이 기기에만 저장돼요. 옵션을 보내는 링크에는 타입과 고른 옵션만 담기고 동·호수는 들어가지 않아요. 단체 사진도 이 기기에서만 만들고 서버로 보내지 않아요.</p>
+          </section>
           <section>
             <h2>참고한 공식 자료</h2>
             <ul>{Object.values(facts.meta.sources).map((v) => <li key={v.url}><a href={v.url} target="_blank" rel="noreferrer">{v.name}</a></li>)}</ul>

@@ -6,7 +6,7 @@ import { INNER } from './data/parking.js';
 import * as CLUB from './data/club.js';
 import { fresh, flow, press, gap, STEP, LIVES, cue, part, spot, pulse, sway } from './beat.js';
 import { Round } from './round.js';
-import { get, set, toast } from './store.js';
+import { get, keepOpt, set, toast } from './store.js';
 import { sound } from './sound.js';
 import { U, LOW, materials, label, FONT } from './world/kit.js';
 import { Space, support, push, headroom, blocked } from './world/physics.js';
@@ -93,7 +93,7 @@ export class Sim {
   dropUnit() { this.unit?.dispose(); this.unit = null; this.plans.unit = null; if (get().inUnit) set({ inUnit: null }); }
   closeUnit() { if (this.unit) { this.dropUnit(); this.glassOpen(); } }
   setOpt(k, v) { // k에 묶음을 주면 여러 옵션을 한 번에 바꾼다
-    const q = typeof k === 'string' ? { [k]: v } : k, u = this.unit; set({ opt: { ...get().opt, ...q } }); if ('around' in q) this.around.show(q.around);
+    const q = typeof k === 'string' ? { [k]: v } : k, u = this.unit; set({ opt: { ...get().opt, ...q } }); keepOpt(); if ('around' in q) this.around.show(q.around);
     if (u?.set(get().opt, Object.keys(q))) { this.relight(); this.plans.unit = unitPlan(u); this.shade(); push(this.spaces(), this.p, this.actor.c.r, this.actor.c.h); }
   }
   // ── 조작 ──
@@ -199,7 +199,7 @@ export class Sim {
   // ── 지금 있는 곳 ──
   siteName(x, z) {
     if (get().ox?.on) return '중앙 광장 OX 퀴즈';
-    if (inEllipse(x, z, D.LAWN.c, D.LAWN.rx + (get().snow ? 6 : 2), D.LAWN.rz + (get().snow ? 6 : 2))) return '중앙 광장(센트럴가든)'; if (inEllipse(x, z, D.PLAY.c, D.PLAY.rx + 1, D.PLAY.rz + 1)) return '어린이 놀이터'; if (inEllipse(x, z, D.TODDLER.c, 6.5, 6.5)) return '유아놀이터';
+    if (get().ny?.on || inEllipse(x, z, D.LAWN.c, D.LAWN.rx + (get().snow ? 6 : 2), D.LAWN.rz + (get().snow ? 6 : 2))) return '중앙 광장(센트럴가든)'; if (inEllipse(x, z, D.PLAY.c, D.PLAY.rx + 1, D.PLAY.rz + 1)) return '어린이 놀이터'; if (inEllipse(x, z, D.TODDLER.c, 6.5, 6.5)) return '유아놀이터';
     if (this.p.y < -0.4 && !inSunken(x, z)) return '지하주차장 진입로'; if (x > -4 && x < 34 && z > 42 && z < 64) return '정문(주출입구)'; if (inPoly(x, z, D.GYM)) return '주민운동시설'; if (Math.hypot(x - K.c[0], z - K.c[1]) < 10) return '클럽더휴 선큰'; if (Math.hypot(x - D.CAFE.c[0], z - D.CAFE.c[1]) < 7) return '그린카페';
     if (!inPoly(x, z, D.BOUNDARY)) return '단지 바깥길'; let best = 24, n = ''; for (const d of D.DONG_IDS) for (const l of Object.keys(D.DONGS[d].units)) { const u = D.unitInfo(d, l), [a, b] = D.unitToWing(u.place, 6.5, u.type === 'A' ? -4.5 : 4.5), [wx, wz] = D.toWorld(u.wing, a, b), m = Math.hypot(x - wx, z - wz); if (m < best) { best = m; n = m < 5.5 && this.p.y < 1 ? `${d}동 1층 필로티${(d === '1703' && l === '1') || (d === '1704' && l === '2') ? ' 유아놀이·휴게시설' : ''}` : `${d}동 앞`; } }
     return n || '단지 보행로';
@@ -261,10 +261,11 @@ export class Sim {
   frame(dt) {
     const s = get(), play = s.screen === 'play', c = this.core, rode = c.tick(dt, this.p); if (rode) { this.p.y += rode; this.vis += rode; if (this.safe) this.safe.y += rode; }
     if (this.area === 'car' && (c.lift.st === 'moving' || s.lift.open)) { if (c.lift.st === 'moving') U.fy.value = c.lift.y; if (!this.pts.size && !this.keys.size && !this.joy.x && !this.joy.y) { const h = heading(c.w, ...c.lp.n), q = 1 - Math.exp(-1.6 * dt); this.yaw = turn(this.yaw + turn(h - this.yaw) * q); this.face = turn(this.face + turn(h - this.face) * q); } }
-    if (this.play) this.train(dt); else if (this.round) this.round.tick(dt); else if (this.fun) this.fun.tick(dt); else if (play && s.view === 'walk') this.walk(dt); else this.pose(false); this.unit?.tick(dt, this.p); this.club.tick(dt, this.p, this.play); for (const m of this.mods) m.frame?.(dt, this.p); this.locate(); this.camera(dt); this.hint(); U.glow.value.setRGB(0.3, 0.26, 0.21).multiplyScalar(U.night.value); this.snow.tick(dt, this.cam, (this.h * this.pr) / (2 * Math.tan((this.cam.fov * rad) / 2)), s.view === 'drone', this.p, play && this.area === 'site' && (s.view === 'walk' || s.view === 'fun'));
+    if (this.play) this.train(dt); else if (this.round) this.round.tick(dt); else if (this.fun) this.fun.tick(dt); else if (play && s.view === 'walk') this.walk(dt); else this.pose(false); this.unit?.tick(dt, this.p); this.club.tick(dt, this.p, this.play); for (const m of this.mods) m.frame?.(dt, this.p); this.locate(); this.camera(dt); this.hint(); U.glow.value.setRGB(0.3, 0.26, 0.21).multiplyScalar(U.night.value); this.snow.tick(dt, this.cam, (this.h * this.pr) / (2 * Math.tan((this.cam.fov * rad) / 2)), s.view === 'drone', this.p, play && this.area === 'site' && (s.view === 'walk' || (s.view === 'fun' && this.fun !== this.photo))); // 단체 사진을 찍는 동안에는 산타가 말을 걸지 않고 카메라를 본다
     const drone = s.view === 'drone', win = s.view === 'win', topv = s.view === 'top' && !!this.unit, sh = this.r.shadowMap.needsUpdate; this.around.names(this.cam, this.w, this.h, play && (drone || win), { top: 60, b: (this.pad.b || 90) + 12, r: this.pad.r || 0, boxes: this.boxes || [] }, drone ? this.tags.children : [], win ? this.win : null); if (win) this.actor.root.visible = false; this.tags.visible = drone; if (drone) this.actor.root.visible = play && this.area === 'site'; if (topv) this.actor.root.visible = true;
     this.unit?.lid(!topv); c.root && (c.root.visible = !topv); this.sky.mesh.visible = !topv && !this.cut; this.scene.background = topv || this.cut ? (this.plain ||= new THREE.Color('#eceeea')) : null; c.cut(this.cut); if (this.cut) this.park.root.visible = false; if (this.unit) this.unit.root.visible = !this.cut && !(this.unit.sky && drone); this.towers.lounge(!this.unit?.sky || drone); // 뒷벽 밖에서 볼 때는 칸 뒤에 있는 것들이 끼어들지 않게 모두 숨긴다
     if (this.round?.paint()) return; // 스크린골프 화면 속에 들어가 있으면 코스만 그린다
+    this.fun?.snap?.();
     const showOut = this.showOut && !this.cut; this.out.visible = sh || showOut; if (sh) this.r.shadowMap.needsUpdate = true;
     this.r.render(this.scene, this.cam); if (sh && !showOut) { this.out.visible = false; this.r.render(this.scene, this.cam); } if (((this.fc = (this.fc || 0) + 1) & 3) === 0) this.minimap();
   }

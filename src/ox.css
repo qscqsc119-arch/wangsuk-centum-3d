@@ -1,6 +1,6 @@
 /* 중앙 광장 OX 퀴즈: 위쪽 문제 카드, 다른 곳에 있을 때의 안내 띠, 아래쪽 O·X 단추 */
 .ox { --o: #2f7fc4; --x: #cf4a31; position: absolute; z-index: 1; left: var(--mid); top: calc(66px + var(--t)); translate: -50% 0; width: min(460px, calc(100% - 610px)); min-width: 300px; padding: 11px 16px 13px; display: grid; gap: 7px; text-align: center; --paper: rgba(255, 255, 255, .97); }
-.app:not(.shift) .ox { width: min(460px, calc(100% - 530px)); }
+.app:not(.shift) .ox:not(.call) { width: min(460px, calc(100% - 530px)); }
 .ox header { display: flex; justify-content: space-between; }
 .ox small { font-size: 12.5px; color: var(--sub); }
 .ox b { color: var(--deep); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -34,10 +34,12 @@
 .oxk button[aria-pressed="true"] { outline: 4px solid #23282b; outline-offset: 1px; }
 .oxk .wrong { opacity: .5; }
 .quiz .toast { top: auto; bottom: calc(160px + var(--b)); }
+.app:has(.ox.call) .toast { top: calc(134px + var(--t)); } /* 부르는 띠가 떠 있으면 그 아래로 */
 @media (max-width: 899px), (pointer: coarse) {
   .ox, .app:not(.shift) .ox { top: calc(62px + var(--t)); left: 50%; min-width: 0; width: min(440px, calc(100% - 20px)); padding: 9px 13px 11px; }
   .ox h2 { font-size: 19px; }
   .ox.call, .app:not(.shift) .ox.call { left: auto; right: calc(10px + var(--r)); translate: none; width: calc(100% - 176px - var(--l) - var(--r)); max-width: 300px; display: grid; gap: 8px; padding: 10px 10px 10px 12px; }
+  .app:has(.ox.call) .toast { top: calc(182px + var(--t)); }
   .ox.call b { font-size: 13.5px; }
   .ox.call span { font-size: 12.5px; }
   .ox.call button { min-height: 44px; padding: 0 9px; font-size: 13px; }

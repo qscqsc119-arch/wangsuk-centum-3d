@@ -1,7 +1,7 @@
 // 같이 걷기: 몇 명이 들어와 있는지 보여 주는 단추, 채팅과 인사말 창. 연결과 이웃의 캐릭터는 play/online.js가 맡는다
 import { useEffect, useRef, useState } from 'react';
 import { set } from './store.js';
-import { SAYS, menu, nameOf } from './data/meet.js';
+import { SAYS, josa, menu, nameOf } from './data/meet.js';
 import { LONG } from './data/chat.js';
 import './meet.css';
 
@@ -43,7 +43,7 @@ export function Meet({ net: N, sim, touch }) {
           {N.log.length ? N.log.map((q) => <li key={q.k} className={q.me ? 'me' : undefined}><b>{q.me ? '나' : q.name}</b>{q.text}</li>) : <li className="none">가까이 있는 이웃에게 말을 걸어 보세요. 이름, 동·호수, 전화번호는 적지 말아 주세요. 쓴 글은 어디에도 저장하지 않아요.</li>}
         </ul>
         <form onSubmit={send}>
-          <input ref={box} type="text" aria-label="이웃에게 할 말" placeholder={`${N.name}${(N.name.charCodeAt(N.name.length - 1) - 44032) % 28 ? '으로' : '로'} 말하기`} defaultValue={draft} maxLength={LONG} disabled={N.hid} enterKeyHint="send" autoComplete="off" onInput={(e) => { draft = e.currentTarget.value; if (why) setWhy(''); }} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
+          <input ref={box} type="text" aria-label="이웃에게 할 말" placeholder={`${josa(N.name, '으로', '로')} 말하기`} defaultValue={draft} maxLength={LONG} disabled={N.hid} enterKeyHint="send" autoComplete="off" onInput={(e) => { draft = e.currentTarget.value; if (why) setWhy(''); }} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
           <button className="main" disabled={N.hid} onMouseDown={(e) => e.preventDefault() /* 누르는 사이에 자판이 닫혀 자리가 밀리지 않게 */}>보내기</button>
         </form>
         <p className={`mini${why ? ' bad' : ''}`}><span role="status">{why || (hide ? '누구의 말을 숨길까요?' : N.hid ? WHY.hid : N.ear ? `가까운 이웃 ${N.ear}명에게 들려요` : '가까이에 이웃이 없어요. 다가가면 들려요')}</span>{!why && some && <button className="link" onClick={() => { box.current.blur(); setPick(!pick); }}>{hide ? '취소' : '말 숨기기'}</button>}</p>

@@ -8,6 +8,7 @@
 // 놀이 한 판은 sim.begin(판)으로 시작하고 sim.setView('walk')로 끝난다
 //   start() / stop() / out() → [x, y, z, yaw, pitch] 끝내고 설 자리
 //   tick(dt) 캐릭터 움직이기 / eye(cam, dt, fit) 카메라를 놓고 세로 시야각을 돌려준다
+//   snap() 장면이 다 놓인 뒤, 화면을 그리기 직전에 (단체 사진)
 //   key(code) → true면 처리 끝 / press(event) 화면 누르기 / drag(dx, dy) / wheel(d) / tap(단추 이름, event) / title() 위쪽 장소 이름
 // 화면의 글과 단추는 set({ fun: { name, main, stats, say, id, tip, btns, opts, note, b } })로 채운다 (App.jsx의 Fun)
 import Rides from './rides.js';
@@ -17,6 +18,9 @@ import Range from './range.js';
 import Stamps from './stamps.js';
 import Carol from './carol.js';
 import Ox from './ox.js';
+import NewYear from './newyear.js';
+import Photo from './photo.js';
 import Online from './online.js';
+import Snowball from './snowball.js';
 
-export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, Online]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 해서 맨 뒤에 둔다
+export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Online, Snowball]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다

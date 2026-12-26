@@ -36,7 +36,18 @@ export const sound = {
     for (let p = 0; p < 8 * n; p++) { const w = 0.19 + Math.random() * 0.1, v = 0.25 + Math.random() * 0.5, k = 0.2 + Math.random() * 0.4, e = R * (0.005 + Math.random() * 0.008); for (let t = Math.random() * 0.25; t < T - 0.13; t += w * (0.88 + Math.random() * 0.24)) { const z = Math.floor(t * R), a = v * (1 - t / T) ** 0.7; for (let i = 0, c = 0; i < R * 0.12; i++) { c += (Math.random() * 2 - 1 - c) * k; d[z + i] += c * a * (Math.exp(-i / e) + 0.16 * Math.exp(-i / (R * 0.045))); } } }
     s.buffer = b; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.45; g.gain.value = 1.1 / Math.sqrt(n); s.connect(f).connect(g).connect(out); s.start(ac.currentTime + 0.3);
   },
+  snow(v) { if (v > 0.03 && ready()) { air(0, 0.17, 0.42 * v, 1500, 480, 0.5); tone(150, 0, 0.08, 0.24 * v, 'sine', 58); } }, // 눈덩이가 퍽 부서진다
+  // 새해: 마지막 10초, 0시의 큰 종, 불꽃이 솟는 소리와 터지는 소리(late초 뒤, sizzle이면 자글자글)
+  count(n) { if (ready()) { const f = n > 3 ? 660 : 880; tone(f, 0, 0.22, 0.22, 'triangle'); tone(f * 2, 0, 0.12, 0.06); tone(120, 0, 0.18, 0.26, 'sine', 60); } },
+  gong() { if (ready()) for (const [k, v, d] of [[1, 0.42, 6.5], [2.02, 0.2, 5], [2.41, 0.12, 4], [3.03, 0.09, 3], [4.22, 0.05, 2]]) tone(104 * k, 0, d, v); },
+  rise(v) { if (v > 0.03 && ready()) { tone(340, 0, 1.25, 0.05 * v, 'sine', 1500); air(0, 1.3, 0.09 * v, 900, 3600, 1.2); } },
+  boom(v, late, sizzle) {
+    if (v < 0.03 || !ready()) return; tone(92, late, 0.55, 0.62 * v, 'sine', 30); air(late, 0.32, 0.5 * v, 900, 140, 0.5); air(late + 0.06, 1.3, 0.13 * v, 260, 90, 0.5); if (!sizzle) return;
+    const R = ac.sampleRate, T = 1.7, b = ac.createBuffer(1, R * T, R), d = b.getChannelData(0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); for (let i = 0; i < 150; i++) { const z = Math.floor(Math.random() ** 0.8 * (T - 0.02) * R), a = (0.3 + Math.random() * 0.7) * (1 - z / d.length); for (let j = 0; j < 160; j++) d[z + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / 34); }
+    s.buffer = b; f.type = 'highpass'; f.frequency.value = 2600; g.gain.value = 0.2 * v; s.connect(f).connect(g).connect(out); s.start(ac.currentTime + late + 0.35);
+  },
   miss() { if (ready()) { tone(196, 0, 0.26, 0.13, 'triangle', 98); air(0, 0.16, 0.07, 520, 180, 1.1); } },
+  shutter() { if (ready()) { air(0, 0.03, 0.5, 5200, 2600, 0.9); tone(1900, 0, 0.025, 0.1, 'square', 900); air(0.085, 0.05, 0.42, 3600, 1500, 0.8); tone(180, 0.085, 0.05, 0.16, 'sine', 80); } }, // 찰칵
   step() { if (ready()) air(0, 0.07, 0.055, 260, 150, 1); },
   hum(dir) { // 1 올라감 / -1 내려감 / 0 멈춤
     if (hum) { const h = hum; hum = null; const t = ac.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, 0.22); h.o.forEach((o) => { o.frequency.setTargetAtTime(o.base * 0.86, t, 0.3); o.stop(t + 1.2); }); }

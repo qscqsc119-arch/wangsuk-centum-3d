@@ -4,7 +4,7 @@ import facts from '../src/data/facts.json' with { type: 'json' };
 import { UNITS, K, planOf } from '../src/data/units.js';
 import * as S from '../src/data/site.js';
 import { LOTS, USE, area, demo, storeys } from '../src/data/around.js';
-import { TYPES, CATS, OPTIONS, BASE, price, fitOpt, bill, total } from '../src/data/options.js';
+import { TYPES, CATS, OPTIONS, BASE, price, fitOpt, bill, total, pack, unpack, tidy } from '../src/data/options.js';
 import * as C from '../src/data/club.js';
 import { RECTS, overlap, coreRects } from '../src/data/parking.js';
 import { LIVES, gap, slack, fresh, flow, press, cue, spot, pulse } from '../src/beat.js';
@@ -116,11 +116,11 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 
 // 11) 캐릭터: 어떤 동작을 이어서 해도 머리·팔·다리·꼬리의 관절이 몸통 제자리에 있다(골프에서 숙인 머리와 팔이 걸을 때 남아 목과 떨어져 보이던 오류). 수치는 키에 대한 비율
 {
-  globalThis.location ??= { search: '?high' }; const { CAST, makeActor } = await import('../src/world/actor.js'), DO = [];
-  for (const v of [0, 0.3, 0.6, 1]) { DO.push([0.055, '스윙', (a) => a.swing(v, 0)], [0.055, '스윙 끝', (a) => a.swing(1 - v, v)], [0.055, '퍼팅', (a) => a.swing(0, v, true)], [0.046, '걷기', (a) => a.move(v * 6, 1, false, v)], [0.046, '뛰어오름', (a) => a.move(v * 6, 1, true, v)], [0.01, '앉기', (a) => a.sit(v, v > 0.5)], [0.046, '걸으며 마시기', (a) => { a.move(v * 6, 1, false, v); a.cup(v); }], [0.046, '앉아서 마시기', (a) => { a.sit(0); a.cup(v); }]); for (const k of ['lift', 'jack', 'squat', 'step', 'kick', 'curl']) for (const f of [-1, 1]) DO.push([0.01, k, (a) => a.act(k, v, f, v, 0.5)]); }
+  globalThis.location ??= { search: '?high' }; const { CAST, makeActor } = await import('../src/world/actor.js'), { POSES } = await import('../src/data/meet.js'), DO = [];
+  for (const v of [0, 0.3, 0.6, 1]) { DO.push([0.055, '스윙', (a) => a.swing(v, 0)], [0.055, '스윙 끝', (a) => a.swing(1 - v, v)], [0.055, '퍼팅', (a) => a.swing(0, v, true)], [0.046, '걷기', (a) => a.move(v * 6, 1, false, v)], [0.046, '뛰어오름', (a) => a.move(v * 6, 1, true, v)], [0.01, '앉기', (a) => a.sit(v, v > 0.5)], [0.046, '걸으며 마시기', (a) => { a.move(v * 6, 1, false, v); a.cup(v); }], [0.046, '앉아서 마시기', (a) => { a.sit(0); a.cup(v); }]); for (const k of ['lift', 'jack', 'squat', 'step', 'kick', 'curl']) for (const f of [-1, 1]) DO.push([0.01, k, (a) => a.act(k, v, f, v, 0.5)]); DO.push([0.046, '걸으며 눈 던지기', (a) => { a.move(v * 6, 1, false, v); a.toss(v); }]); for (const [k, n] of POSES) DO.push([0.046, `사진 ${n}`, (a) => a.photo(k, v * 6, v)]); }
   for (const { id } of CAST) {
     const a = makeActor(id), K = a.root.children, body = K[a.c.pet ? 4 : 2], at = () => { a.root.updateMatrixWorld(true); return K.map((o) => body.worldToLocal(o.getWorldPosition(o.position.clone()))); }; a.move(0, 0, false, 0); const R = at();
-    for (const [far, n, f] of [...DO, ...DO]) { f(a); at().forEach((q, i) => { assert.ok(q.distanceTo(R[i]) < far * a.c.h, `${id} ${n}: ${i}번 부위가 몸에서 ${(q.distanceTo(R[i]) * 100).toFixed(1)}cm 떨어짐`); assert.ok(n !== '걷기' || a.c.pet || i > 1 || q.y > R[i].y - 1e-6, `${id} 걷기: 다리가 몸 아래로 빠짐`); }); }
+    for (const [far, n, f] of [...DO, ...DO]) { f(a); at().forEach((q, i) => { assert.ok(q.distanceTo(R[i]) < far * a.c.h, `${id} ${n}: ${i}번 부위가 몸에서 ${(q.distanceTo(R[i]) * 100).toFixed(1)}cm 떨어짐`); assert.ok(n !== '걷기' || a.c.pet || i > 1 || q.y > R[i].y - 1e-6, `${id} 걷기: 다리가 몸 아래로 빠짐`); }); assert.equal(a.root.userData.love.visible, n === '사진 하트', `${id} ${n}: 하트`); }
   }
 }
 
@@ -229,6 +229,36 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   assert.equal(TURN, ASK + LOCK + SHOW); assert.deepEqual(seq, ['wait-1', 'intro-1', ...QUIZ.flatMap((_, k) => [`ask${k}`, `lock${k}`, `show${k}`]), `end${QUIZ.length}`]); assert.deepEqual([p(-LEAD - 1), p(L + END + 1)], [null, null]);
   assert.deepEqual([side(COURT.x - 4, COURT.z), side(COURT.x + 4, COURT.z), side(COURT.x, COURT.z + 9), side(0, 0)], ['O', 'X', null, null]); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = COURT.x + i * COURT.w, z = COURT.z + j * COURT.d; assert.ok(side(x, z) && near(x, z) && inside([x, z], S.BOUNDARY), 'OX 칸이 단지 밖'); }
 }
+// 18) 새해 카운트다운: 알리기, 큰 숫자, 불꽃놀이가 이어지고 끝나면 사라진다. 휴대폰에서도 숫자와 하트 불꽃은 빠지지 않고, 단체 사진에 불꽃이 담긴다
+{
+  const { HI, LAST, LEAD, SHELLS, SHOW, ZERO, seats, shapes, when } = await import('../src/data/newyear.js'), p = (s) => when(ZERO + s * 1000)?.ph ?? null; assert.deepEqual([-LEAD - 1, -LEAD, -LAST - 1, -LAST + 1, -0.1, 0, SHOW - 1, SHOW].map(p), [null, 'wait', 'wait', 'last', 'last', 'show', 'show', null]); assert.equal(new Date(ZERO).toISOString().slice(5), '12-31T15:00:00.000Z', '한국 시각 새해 0시가 아님');
+  for (const [m, most] of [[28, 0], [16, 20]]) { const q = seats(m); assert.ok(SHELLS.length - q.length <= most, `불꽃 칸 ${m}개에서 ${SHELLS.length - q.length}발이 빠짐`); assert.equal(q.filter((s) => s.k > 2 && s.k < 8).length, SHELLS.filter((s) => s.k > 2 && s.k < 8).length, '숫자나 하트 불꽃이 빠짐'); }
+  for (const [m, wide, most] of [[16, 24, 25], [28, 45, 14]]) for (const g of [125, 175, 215]) { let end = 0; for (const s of [...seats(m), { t: SHOW - 5, p: [Math.sin((g * Math.PI) / 180) * 200, 0, -Math.cos((g * Math.PI) / 180) * 200], life: 0 }]) if (s.k !== 7 && Math.hypot(s.p[0], s.p[2]) > 120 && Math.abs(((Math.atan2(s.p[0], -s.p[2]) * 180) / Math.PI - g + 540) % 360 - 180) < wide) { assert.ok(s.t - end < most, `${g}도로 난 창에서 ${end.toFixed(0)}초부터 ${(s.t - end).toFixed(0)}초 동안 불꽃이 안 보임(칸 ${m}개)`); end = Math.max(end, s.t + s.life * 0.7); } }
+  assert.ok(HI < SHOW && SHELLS.every((s) => s.t >= 0 && s.t + s.life <= SHOW) && shapes(40).every((q) => q.length === 40 && q.flat().every(Number.isFinite)), '불꽃이 끝난 뒤에도 남음');
+}
+// 19) 눈싸움: 겨냥한 자리에 닿고, 서버가 받는 빠르기를 넘지 않는다. 남에게 안 보이는 곳이나 손이 안 닿는 데서 던진 눈은 버린다
+{
+  const { FAR, FAST, HEAR, LIFE, fly, lob, near, seen, snow } = await import('../src/data/snowball.js'), me = [0, 0, 5, 0, 5, 0, 0, 0, 0];
+  for (let r = 0.6; r <= FAR; r += 0.7) for (const y of [0.3, 1.4, 3]) { const a = [5, 1.4, 5], b = [5 + r, y, 5], v = lob(a, b), T = r / v[0]; assert.ok(Math.hypot(...v) <= FAST && T < LIFE, `${r.toFixed(1)}m: 빠르기 ${Math.hypot(...v).toFixed(1)}`); fly([...a, ...v], T).forEach((q, i) => assert.ok(Math.abs(q - b[i]) < 1e-6, '겨냥한 자리에 안 닿음')); }
+  assert.deepEqual([snow('[1,2,3,4,5,6]'), snow('[3]'), snow('[1.234,2,3,4,5,6]')?.[0]], [[1, 2, 3, 4, 5, 6], [3], 1.23]); for (const bad of ['[]', '[-1]', '[1.5]', '[1,2,3]', '["a"]', `[0,0,0,${FAST + 1},0,0]`, '{"0":1}', '[1,2,3,4,5,null]', `[${'1,'.repeat(60)}1]`]) assert.equal(snow(bad), null, `받으면 안 되는 눈: ${bad}`);
+  assert.deepEqual([near(me, [5.5, 1.3, 5]), near(me, [12, 1.3, 5]), near(me, [5, 9, 5]), near([], [5, 1, 5]), near(me.with(1, 2), [5, 1.3, 5])], [true, false, false, false, false]); assert.deepEqual([seen(me, me), seen(me, me.with(2, 5 + HEAR)), seen(me, []), seen(me, me.with(1, 1))], [true, false, false, false]);
+}
+// 20) 단체 사진: 서는 자리가 서로·소품·썰매 길과 겹치지 않고, 몇 명이 어디에 서든 머리끝부터 발끝까지 네모 안에 담긴다. 트리까지 담을 때는 별 끝도 보인다
+{
+  const { CAST } = await import('../src/world/actor.js'), { CARD, RATIO, SPOTS, VIEW, frame, seat, which, wish } = await import('../src/data/photo.js'), { ANGELS, HELLO, RING, SACKS, TREE, at } = await import('../src/data/tree.js'), place = SPOTS.map((q) => at(...q)), tall = CAST.map((c) => c.h * (c.pet ? 1.7 : 1)), gapOf = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
+  assert.ok(Math.abs(RATIO - VIEW[0] / VIEW[1]) < 1e-9 && VIEW[0] < CARD[0] && VIEW[1] < CARD[1] - 100); place.forEach((p, i) => { assert.equal(which(...p), i); assert.ok(inside(p, S.BOUNDARY) && gapOf(p, TREE.c) > RING + 1, `${i}번 자리`); for (const q of place.slice(i + 1)) assert.ok(gapOf(p, q) > 0.95, '사진 자리끼리 겹침'); for (const [x, z, r] of [...SACKS.map(([x, z, k]) => [x, z, 0.75 * k]), ...ANGELS.map(([x, z]) => [x, z, 1.1]), ...HELLO.map(([x, z]) => [x, z, 0.6])]) assert.ok(gapOf(p, [x, z]) > r + 0.4, `${i}번 자리가 소품과 겹침`); });
+  for (const small of [false, true]) { const busy = new Set(); for (let i; (i = seat(busy, small)) !== undefined; ) busy.add(i); assert.equal(busy.size, SPOTS.length, '빈자리를 다 못 채움'); }
+  let n = 5; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, look = (T, r, s, y) => { const f = T.r - r, c = Math.cos(T.pitch), q = Math.sin(T.pitch), d = f * c + (y - T.y) * q, h = Math.tan(T.fov / 2); return [(s - T.s) / d / h / RATIO, ((y - T.y) * c - f * q) / d / h]; };
+  for (let t = 0; t < 400; t++) { const busy = new Set(), men = []; for (let i = 0; i < (t < 60 ? 1 : 1 + rnd() * SPOTS.length); i++) { const h = tall[Math.floor(rnd() * tall.length)], k = t % 3 ? seat(busy, h < 1.3) : Math.floor(rnd() * SPOTS.length); busy.add(k); men.push([...SPOTS[k], h]); }
+    for (const [far, up] of [[true], [true, 0.62], [true, 1.35], [false]]) { const T = frame(men, far, up); assert.ok(T.fov < 1.75, `시야각 ${T.fov}`); for (const [r, s, h] of men) for (const e of [-0.3, 0.3]) for (const y of [0, h]) assert.ok(look(T, r, s + e, y).every((v) => Math.abs(v) < 1), `사진 밖으로 잘림: ${men.length}명, ${far ? '멀리' : '가까이'}`); if (far && !up) assert.ok(look(T, 0, 0, TREE.star + TREE.ray)[1] < 1, '별 끝이 잘림'); } }
+  assert.deepEqual([[2026, 11, 14], [2026, 11, 25], [2026, 11, 26], [2027, 0, 1], [2027, 5, 1]].map((d) => wish(new Date(...d))), ['이웃과 함께 찰칵!', '메리 크리스마스!', '2027 새해 복 많이 받으세요!', '2027 새해 복 많이 받으세요!', '이웃과 함께 찰칵!']);
+}
+// 21) 옵션 보내기: 어느 타입에서 무엇을 골라 보내도 받는 쪽에서 같은 옵션과 합계가 되고, 링크에는 타입과 옵션 말고 아무것도 없다. 이상한 링크는 버리거나 기본으로 읽는다
+{
+  const all = OPTIONS.flatMap((o) => (o.list ? o.list.map((q) => q[0]) : [true, false]).map((v) => ({ ...BASE, [o.id]: v }))); let n = 3; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 200; i++) all.push(Object.fromEntries(OPTIONS.map((o) => { const l = o.list ? o.list.map((q) => q[0]) : [true, false]; return [o.id, l[Math.floor(rnd() * l.length)]]; })));
+  for (const t of TYPES) for (const opt of all) { const s = pack(opt, t), q = unpack(s), f = fitOpt(opt, t); assert.equal(q.type, t); for (const o of OPTIONS) assert.equal(q.opt[o.id], o.cat === 'show' ? undefined : f[o.id], `${o.name}이 링크에서 달라짐`); assert.equal(total(bill(q.opt, t)), total(bill(f, t)), '합계가 달라짐'); assert.ok([...new URLSearchParams(s).keys()].every((k) => k === 't' || OPTIONS.some((o) => o.id === k && o.cat !== 'show')) && /^[\w=&-]+$/.test(s), `링크에 다른 것이 들어감: ${s}`); assert.deepEqual(tidy(JSON.parse(JSON.stringify(opt))), opt, '저장했다 읽으면 달라짐'); }
+  for (const bad of ['', 't=D', 'floor=stone', 'zzz', '%%%']) assert.equal(unpack(bad), null); assert.equal(pack(unpack('t=C&floor=x&bar=true&fridge=f1&__proto__=1').opt, 'C'), 't=C'); for (const bad of [null, 5, 'a', [], { floor: 'x', bic: 'x' }]) assert.deepEqual(tidy(bad), BASE);
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 자료 근거 모두 이상 없음');

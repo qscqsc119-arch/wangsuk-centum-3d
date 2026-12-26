@@ -38,8 +38,8 @@ export function buildSnow(space, pines, ready) { // pines: 광장 둘레 소나�
   for (const [x, z, s] of SACKS) hit.push(space.box(x, z, 0.42 * s, 0.42 * s, 0, 0, 1.2, { see: true, rad: 0.42 * s }));
   let on = false, tree = null, santa = null; const show = (v) => { on = v; if (v && !tree) { tree = buildTree(u.uPx, pines, ready); santa = buildSanta(space, tree.u); hit.push(...santa.hit); deco.add(tree.root, santa.root); } santa?.reset(); deco.visible = v; for (const b of hit) b.off = !v; }; show(false);
   return {
-    root, show, get items() { return [{ p: [cx, 0, cz], r: TREE.fence + 5, aim: () => [cx, 0, cz], text: '트리 불빛 바꾸기', act: () => { tree.next(); sound.bells(); } }, ...santa.items]; }, get santa() { return santa; },
-    tick(dt, cam, px, drone, p, near) { // px: 1m 앞의 1m가 화면에서 몇 화소인지, p·near: 플레이어 자리와 단지를 걷는 중인지
+    root, show, u, get items() { return [{ p: [cx, 0, cz], r: TREE.fence + 5, aim: () => [cx, 0, cz], text: '트리 불빛 바꾸기', act: () => { tree.next(); sound.bells(); } }, ...santa.items]; }, get santa() { return santa; },
+    tick(dt, cam, px, drone, p, near) { // px: 1m 앞의 1m가 화면에서 몇 화소인지, p·near: 플레이어 자리와 산타가 말을 걸어도 되는지
       U.snow.value = Math.abs(on - U.snow.value) < 0.01 ? +on : U.snow.value + (on - U.snow.value) * (1 - Math.exp(-2.6 * dt)); root.visible = U.snow.value > 0; if (!root.visible) return;
       const k = drone ? 4 : 1, n = U.night.value; u.uEye.value.copy(cam.position); u.uBox.value.set(30 * k, 20 * k, 30 * k); u.uPx.value = px; u.uC.value.setRGB(1 - 0.5 * n, 1 - 0.44 * n, 1 - 0.32 * n); tree?.tick(n); if (on) santa.tick(dt, p, near, cam);
     },

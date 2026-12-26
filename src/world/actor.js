@@ -20,8 +20,10 @@ const outMat = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, rough
 const ghost = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, transparent: true }), true, actorLight), first = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
 const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }), t = new THREE.Mesh(o.children[0].geometry, first); t.renderOrder = 4; t.visible = false; o.add(t); o.position.set(x, y, z); return o; };
 // 모든 동작은 처음 만든 자세에서 시작한다. 자리·회전·크기를 다 되돌려야 골프에서 숙인 머리와 팔이 걸을 때 남지 않는다
-const rest = (root) => { for (const o of root.children) { o.userData.p ??= o.position.clone(); o.position.copy(o.userData.p); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); } };
+const rest = (root) => { if (root.userData.love) root.userData.love.visible = false; for (const o of root.children) { o.userData.p ??= o.position.clone(); o.position.copy(o.userData.p); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); } };
 const gold = (g, r, y, z) => { g.add('a', new THREE.CylinderGeometry(r * 1.12, r, r * 0.5, 20, 1, true), 0, y + r * 0.25, z, '#e3ae32'); g.add('a', new THREE.CylinderGeometry(r * 0.96, r * 0.9, r * 0.3, 20), 0, y + r * 0.14, z, '#b8433a'); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, x = Math.sin(a) * r * 1.13, q = z + Math.cos(a) * r * 1.13; g.add('a', new THREE.ConeGeometry(r * 0.3, r * 0.62, 4), x, y + r * 0.74, q, '#e3ae32', { ry: a + Math.PI / 4 }); g.ball('a', x, y + r * 1.08, q, r * 0.1, r * 0.1, r * 0.1, '#f7e3a0', { d: 1 }); } }; // 도장을 다 모으면 쓰는 왕관
+const SNOW = '#eef4fa', white = (fn) => { const o = part(fn); o.visible = false; return o; }; // 눈덩이에 맞으면 머리에 잠시 쌓이는 눈
+const love = (r, x, y, z) => { const o = part((g) => { for (const s of [-1, 1]) g.ball('a', s * r * 0.4, 0, 0, r * 0.5, r * 0.88, r * 0.42, '#e5405c', { d: 3, rz: -s * 0.72 }); }, x, y, z); o.visible = false; return o; }; // 단체 사진에서 드는 하트
 const caps = (g, x, y0, z, r, len, col, o) => g.add('a', new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 5, 12), x, y0 + len / 2, z, col, o);
 
 // 골프 스윙. 발 자리가 원점이고 왼쪽(+x)이 홀, 앞(+z)이 공. C 두 어깨의 가운데, k 키, b 뒤로 든 정도 0~1, f 치고 난 뒤 0~1
@@ -64,9 +66,11 @@ function human(c) {
   const skirt = c.skirt && part((g) => g.cyl('a', 0, -H * 0.13, 0, H * 0.135, sh * 0.86, H * 0.19, c.legs, 18, { sz: 0.85 })); if (skirt) body.add(skirt); // 앉을 때 허벅지를 덮게 따로 만든다
   const band = part((g) => g.add('a', new THREE.TorusGeometry(R * 1.05, R * 0.1, 8, 26), 0, R * 1.3, -R * 0.03, c.band || '#ff7a59', { rx: PI2 - 0.16 })); band.visible = !!c.band; head.add(band); // 에어로빅 머리띠
   const crown = part((g) => gold(g, R * 0.62, R * (c.cut === 'cap' ? 2.02 : 1.9), -R * 0.08)); crown.visible = false; head.add(crown);
+  const cap = white((g) => g.ball('a', 0, R * (c.cut === 'cap' ? 2.08 : 1.96), -R * 0.06, R * 0.8, R * 0.36, R * 0.76, SNOW)); head.add(cap);
+  const hug = (root.userData.love = love(H * 0.095, 0, H * 0.215, H * 0.235)); body.add(hug);
   root.add(...L, body, head, ...A);
   const base = (d = 0, y = 0) => { rest(root); if (skirt) rest(body); for (const o of root.children) o.position.y += y - leg * d; L.forEach((l, i) => { l.scale.y = 1 - d; l.rotation.z = side(i) * d; }); }; // 처음 자세로. d: 무릎을 굽힌 정도, y: 몸을 띄운 높이
-  return { root, band, crown, skirt, k: H, hand: (i, v) => A[i].localToWorld(v.set(0, -H * 0.269, 0)),
+  return { root, band, crown, cap, skirt, k: H, hand: (i, v) => A[i].localToWorld(v.set(0, -H * 0.269, 0)),
     swing(b, f, putt) {
       const d = 0.1 - 0.06 * f, a = putt ? 0.52 : 0.44 - 0.36 * f, hy = leg * (1 - d), at = (l) => new V3(0, hy + l * Math.cos(a), l * Math.sin(a)), C = at(chest * 0.92), P = at(H * 0.25), s = golf(C, H, b, f, putt), turn = putt ? 0.16 * (f - b) : 1.25 * f - 0.85 * b; base(d);
       body.rotation.set(a, turn * 0.8, 0); head.position.copy(at(chest + H * 0.035)); head.rotation.set(0.62 * (1 - f) + 0.02, putt ? 0.5 * S(f, 0.5, 1) : 1.35 * S(f, 0.25, 1), 0); L.forEach((l, i) => { l.rotation.z = side(i) * (putt ? 0.24 : 0.4) + 0.08 * f; });
@@ -83,9 +87,16 @@ function human(c) {
     },
     // 앉은 자세. root는 앉는 면의 가운데에 놓고 부르면 엉덩이가 그 면에 닿게 내려앉는다. v: 다리를 앞으로 뻗은 정도, hold: 양옆 줄이나 손잡이를 잡는다(손 자리 [옆, 위, 앞]을 주면 그곳을 잡는다), lean: 상체를 기울인 정도(-면 뒤로)
     sit(v = 0, hold = false, lean = 0) { const m0 = hold.length && seatOf(root); base(); root.position.y -= leg - H * 0.045; L.forEach((l, i) => { l.rotation.set(-0.95 - 0.55 * v, 0, side(i) * 0.12); }); A.forEach((a, i) => { a.rotation.set(hold ? -1.75 : -0.7, 0, side(i) * (hold ? 0.5 : -0.12)); a.scale.y = hold ? 0.72 : 0.9; }); if (skirt) { skirt.rotation.x = -1.42 - lean; skirt.scale.set(1, 1.1, 0.5); } if (lean) { body.rotation.x = lean; head.rotation.x = lean * 0.8; for (const o of [head, ...A]) o.position.sub(body.position).applyAxisAngle(XX, lean).add(body.position); } if (m0) grip(root, m0, A, H * 0.264, hold); },
+    // 단체 사진의 자세. up: 폴짝 뛰어오른 정도 0~1
+    photo(k, t, up) {
+      if (k === 'hi') { this.move(0, 0, false, t); return this.wave(1, t); } const s = Math.sin(t * 2.4), q = k === 'hop' ? 0.16 * (1 - up) : 0.02 + 0.02 * s; base(q, k === 'hop' ? up * H * 0.2 : 0); head.rotation.z = 0.07 * s;
+      if (k === 'heart') { A.forEach((a, i) => aim(a, new V3(side(i) * H * 0.1, leg * (1 - q) + H * 0.18, H * 0.2), H * 0.264)); hug.visible = true; hug.scale.setScalar(1 + 0.07 * Math.sin(t * 6)); return; }
+      A.forEach((a, i) => { a.rotation.z = side(i) * (5.3 + 0.2 * Math.sin(t * 7)); }); if (k === 'hop') L.forEach((l, i) => { l.rotation.x = (i ? 0.95 : 0.5) * up; l.scale.y -= 0.2 * up; });
+    },
     // 오른손(x가 0보다 작은 쪽)으로 잔 들기. move나 sit 뒤에 부르면 그 팔만 바꾼다
     cup(v = 0, o) { const y = head.position.y, s = mug(v, new V3(-sh * 1.42, y - H * 0.145, H * 0.165), new V3(0, y + R * 0.52, R * 0.97), o); aim(A[0], s.side(-1), H * 0.264); head.rotation.x -= 0.14 * v; s.put(root); },
     wave(v, t) { const a = A[0].rotation; a.set(a.x * (1 - v), a.y * (1 - v), a.z + (-2.62 + 0.3 * Math.sin(t * 11) - a.z) * v); A[0].scale.y += (1 - A[0].scale.y) * v; head.rotation.z += (-0.09 - head.rotation.z) * v; }, // 다른 자세 뒤에 부르면 오른손만 들어 흔든다
+    toss(v) { const a = A[0].rotation, w = S(v, 0, 0.22) * (1 - S(v, 0.72, 1)), q = S(v, 0.3, 0.55); a.set(a.x + (-3.75 + 3.1 * q - a.x) * w, a.y * (1 - w), a.z + (-0.12 - a.z) * w); root.rotation.x += (0.26 * q - 0.12) * w; }, // 다른 자세 뒤에 부르면 오른팔을 뒤로 젖혔다가 앞으로 던진다. v: 0~1
     move(ph, k, air) { base(); const s = Math.sin(ph) * k; L[0].rotation.x = s * 0.75; L[1].rotation.x = -s * 0.75; A[0].rotation.set(-s * 0.7, 0, -0.17); A[1].rotation.set(s * 0.7, 0, 0.17); if (air) { L[0].rotation.x = 0.5; L[1].rotation.x = -0.35; A[0].rotation.z = -0.7; A[1].rotation.z = 0.7; } const b = (Math.abs(Math.cos(ph)) - 1) * k * 0.028 * H; for (const o of [body, head, ...A]) o.position.y += b; head.rotation.z = Math.sin(ph) * k * 0.035; } };
 }
 function pet(c) {
@@ -100,9 +111,11 @@ function pet(c) {
   const tail = part((g) => (dog ? g.ball('a', 0, 0.07, -0.03, 0.03, 0.09, 0.035, c.fur, { rx: -0.5 }) : caps(g, 0, 0, 0, 0.018, 0.27, c.fur, { rx: -0.35 })), 0, lh + br * (dog ? 1.2 : 0.95), -L * 0.5);
   const band = part((g) => g.add('a', new THREE.TorusGeometry(R * 0.93, R * 0.1, 8, 26), 0, R * 0.42, 0, '#ff7a59', { rx: PI2 - 0.1 })); band.visible = false; head.add(band);
   const crown = part((g) => gold(g, R * 0.52, R * 0.78, -R * 0.06)); crown.visible = false; head.add(crown);
+  const cap = white((g) => g.ball('a', 0, R * 0.96, -R * 0.04, R * 0.68, R * 0.32, R * 0.64, SNOW)); head.add(cap);
+  const hug = (root.userData.love = love(R * 0.8, 0, R * 2.1, 0)); head.add(hug);
   root.add(...legs, body, head, tail);
   const q0 = 1.15, foot = new V3(0, lh * (1 - 0.06 - Math.cos(q0)) + 0.32 * L * Math.sin(q0), 0.68 * L), AX = new V3(1, 0, 0), from = new V3(0, lh, L * 0.32).applyAxisAngle(AX, -q0).add(foot), K = from.y / 0.59;
-  return { root, band, crown, k: K, hand: (i, v) => legs[i].localToWorld(v.set(0, -lh + 0.02, 0.012)),
+  return { root, band, crown, cap, k: K, hand: (i, v) => legs[i].localToWorld(v.set(0, -lh + 0.02, 0.012)),
     swing(b, f, putt) { // 네발 친구는 뒷발로 서서 앞발로 채를 잡는다
       rest(root); const s = golf(from, K, b, f, putt), ry = root.rotation.y; root.rotation.x = -q0; root.position.add(foot.clone().applyAxisAngle(new V3(0, 1, 0), ry)); legs.forEach((l, i) => { if (i > 1) { l.rotation.set(q0, 0, (i % 2 ? 1 : -1) * 0.2); l.scale.y = 0.94; } else aim(l, s.G.clone().addScaledVector(s.D, i ? -0.03 * K : 0.03 * K).sub(foot).applyAxisAngle(AX, q0), lh); });
       head.rotation.set(q0 * 0.92 + 0.45 * (1 - f), 0, putt ? 0 : -0.9 * S(f, 0.25, 1)); tail.rotation.z = Math.sin(b * 9 + f * 14) * 0.4; return s;
@@ -118,6 +131,10 @@ function pet(c) {
       const m0 = hold.length && seatOf(root); rest(root); const q = 1.0 - lean, s = root.rotation.y, y = lh - 0.02 + br * 0.1, z = -L * 0.42, y1 = y * Math.cos(q) + z * Math.sin(q), z1 = -y * Math.sin(q) + z * Math.cos(q); root.rotation.x = -q; root.position.x -= Math.sin(s) * z1; root.position.z -= Math.cos(s) * z1; root.position.y -= y1;
       legs.forEach((l, i) => { l.rotation.x = i < 2 ? q - (hold ? 1.5 : 0.35) : q - 1.45 - 0.2 * v; }); head.rotation.x = q * 0.92; if (m0) grip(root, m0, legs.slice(0, 2), lh - 0.02, hold);
     },
+    photo(k, t, up) { // 단체 사진의 자세
+      if (k === 'hi') { this.move(0, 0, false, t); return this.wave(1, t); } if (k === 'cheer') return this.act('lift', 0.8 + 0.2 * Math.sin(t * 7), 1, t);
+      if (k === 'heart') { this.sit(0.1); hug.visible = true; hug.scale.setScalar(1 + 0.08 * Math.sin(t * 6)); return; } rest(root); for (const o of root.children) o.position.y += up * H * 0.42; legs.forEach((l, i) => { l.rotation.x = (i < 2 ? -0.8 : 0.8) * up; }); tail.rotation.z = Math.sin(t * 12) * 0.5;
+    },
     // 걸을 때는 잔을 머리에 이고, 마실 때는 뒷발로 서서 앞발로 든다. 앉아 있으면 처음부터 앞발로 든다
     cup(v = 0, o) {
       const sat = root.rotation.x < -0.5, q = sat ? 0 : 1.15 * S(v, 0, 0.55), s = root.rotation.y, f = lh * Math.sin(q) - 0.32 * L * (1 - Math.cos(q)), e = sat ? v : S(v, 0.2, 1), k = sat ? 1 : S(v, 0.15, 0.5);
@@ -126,6 +143,7 @@ function pet(c) {
       if (k) [-1, 1].forEach((d, i) => { const l = legs[i], w = root.worldToLocal(l.localToWorld(new V3(0, -lh, 0))); aim(l, w.lerp(root.worldToLocal(head.localToWorld(g.side(d))), k), lh); });
     },
     wave(v, t) { const l = legs[0].rotation; l.x += (-1.75 + 0.42 * Math.sin(t * 11) - l.x) * v; head.rotation.x += (-0.22 - head.rotation.x) * v; tail.rotation.z += (Math.sin(t * 17) * 0.65 - tail.rotation.z) * v; },
+    toss(v) { const k = S(v, 0, 0.3) * (1 - S(v, 0.55, 1)), q = 0.62 * k; root.rotation.x -= q; root.position.y += 0.32 * L * Math.sin(q); legs[0].rotation.x += (-2.3 + 1.5 * S(v, 0.3, 0.55) - legs[0].rotation.x) * k; legs[1].rotation.x += (-0.9 - legs[1].rotation.x) * k; for (const l of [legs[2], legs[3]]) l.rotation.x += q; }, // 앞발을 들고 톡 던진다
     move(ph, k, air, t) { rest(root); legs.forEach((l, i) => { l.rotation.x = air ? (i < 2 ? -0.7 : 0.7) : Math.sin(ph * 1.5 + (i === 0 || i === 3 ? 0 : Math.PI)) * k * 0.75; }); body.position.y += Math.abs(Math.sin(ph * 1.5)) * k * 0.018; tail.rotation.z = Math.sin(t * (dog ? 9 : 2)) * (dog ? 0.45 : 0.25); head.rotation.x = Math.sin(ph * 1.5) * k * 0.06; } };
 }
 export function makeActor(id, look) { // look: 옷 색을 바꿀 때

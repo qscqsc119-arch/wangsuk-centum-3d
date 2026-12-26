@@ -78,3 +78,10 @@ export const fitOpt = (opt, type) => Object.fromEntries(OPTIONS.map((o) => [o.id
 // 고른 유상옵션 [이름, 금액]
 export const bill = (opt, type) => OPTIONS.map((o) => { const v = opt[o.id], n = o.list?.find((q) => q[0] === v)[1]; return [n ? (o.pre ? `${o.name} ${n}` : n) : o.name, price(o, v, type)]; }).filter((q) => q[1]);
 export const total = (rows) => rows.reduce((a, q) => a + q[1], 0);
+
+// 저장해 둔 것이나 링크에서 읽은 것 가운데 목록에 있는 값만 쓴다. 나머지는 기본
+export const tidy = (q) => Object.fromEntries(OPTIONS.map((o) => { const v = q?.[o.id]; return [o.id, o.list ? (o.list.find((l) => `${l[0]}` === `${v}`) || o.list[0])[0] : v === undefined ? base(o) : `${v}` === 'true']; }));
+// 링크로 보내는 글: 타입과 기본에서 바꾼 옵션만 담는다. 동·호수는 넣지 않고, 연출 묶음은 받는 사람 것을 그대로 둔다
+const SENT = OPTIONS.filter((o) => o.cat !== 'show');
+export const pack = (opt, type) => { const q = fitOpt(opt, type); return `${new URLSearchParams([['t', type], ...SENT.filter((o) => q[o.id] !== BASE[o.id]).map((o) => [o.id, q[o.id]])])}`; };
+export const unpack = (text) => { const q = Object.fromEntries(new URLSearchParams(text)); if (!TYPES.includes(q.t)) return null; const opt = fitOpt(tidy(q), q.t); return { type: q.t, opt: Object.fromEntries(SENT.map((o) => [o.id, opt[o.id]])) }; };

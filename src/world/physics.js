@@ -46,4 +46,4 @@ export function push(spaces, p, r, h) {
   return hit;
 }
 export function headroom(spaces, x, z, y, h) { let c = Infinity; near(spaces, x, z, 0.4, (b) => { if (b.y0 >= y + h - 0.05 && b.y0 < c && inRect(b, x, z, 0.1) !== null) c = b.y0; }); return c; }
-export function blocked(spaces, x, y, z, pad = 0.12) { let hit = false; near(spaces, x, z, pad, (b) => { if (!hit && !b.see && y > b.y0 - pad && y < b.y1 + pad && (b.rad ? Math.hypot(x - b.x, z - b.z) < b.rad + pad : inRect(b, x, z, pad) !== null)) hit = true; }); return hit; }
+export function blocked(spaces, x, y, z, pad = 0.12, all) { let hit = false; near(spaces, x, z, pad, (b) => { if (!hit && (all || !b.see) && y > b.y0 - pad && y < b.y1 + pad && (b.rad ? Math.hypot(x - b.x, z - b.z) < b.rad + pad : inRect(b, x, z, pad) !== null)) hit = true; }); return hit; }

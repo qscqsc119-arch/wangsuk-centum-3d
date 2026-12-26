@@ -116,9 +116,16 @@ details .list { padding: 0 12px 14px; }
 .list.one button:focus-visible { outline-offset: -4px; }
 .list.one button:active:not(:disabled) { background: var(--mint); }
 .into { padding: 12px 16px; }
+.panel .gift { background: var(--mint); }
+.panel .gift :is(small, b) { display: block; }
+.panel .gift small { color: var(--sub); }
+.panel .gift .acts { margin-top: 8px; }
 .picked li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13.5px; }
 .bill { display: grid; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
 .bill p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.bill i { font-style: normal; }
+.bill div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.bill div button { padding: 6px 12px; line-height: 1.25; }
 .bill b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .list i[data-f="basic"] { background: repeating-linear-gradient(90deg, #a89f8b 0 1px, #e2ddce 1px 6px); }
 .list i[data-f="vinyl"] { background: repeating-linear-gradient(90deg, #cfc8b6 0 1px, #e6e1d3 1px 11px); }
@@ -147,6 +154,9 @@ details .list { padding: 0 12px 14px; }
 .act.sub { border-color: transparent; background: var(--paper); color: var(--ink); }
 .act.sub:active:not(:disabled) { background: var(--mint); }
 .row { display: flex; gap: 8px; }
+.low .row { flex-wrap: wrap; justify-content: center; }
+/* 눈에 맞았을 때 화면 가장자리에 묻었다가 녹는 눈 */
+.splat { --s: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cg fill='%23c9d8e6' transform='translate(5 9)'%3E%3Ccircle cx='200' cy='200' r='96'/%3E%3Ccircle cx='308' cy='204' r='39'/%3E%3Ccircle cx='298' cy='253' r='38'/%3E%3Ccircle cx='292' cy='264' r='31'/%3E%3Ccircle cx='236' cy='281' r='43'/%3E%3Ccircle cx='210' cy='301' r='24'/%3E%3Ccircle cx='173' cy='288' r='17'/%3E%3Ccircle cx='141' cy='290' r='44'/%3E%3Ccircle cx='128' cy='254' r='40'/%3E%3Ccircle cx='115' cy='213' r='21'/%3E%3Ccircle cx='112' cy='174' r='23'/%3E%3Ccircle cx='127' cy='140' r='42'/%3E%3Ccircle cx='148' cy='109' r='33'/%3E%3Ccircle cx='163' cy='101' r='44'/%3E%3Ccircle cx='221' cy='108' r='43'/%3E%3Ccircle cx='237' cy='118' r='22'/%3E%3Ccircle cx='267' cy='122' r='26'/%3E%3Ccircle cx='283' cy='153' r='37'/%3E%3Ccircle cx='133' cy='368' r='6'/%3E%3Ccircle cx='134' cy='350' r='8'/%3E%3Ccircle cx='377' cy='266' r='3'/%3E%3Ccircle cx='200' cy='18' r='3'/%3E%3Ccircle cx='237' cy='46' r='7'/%3E%3Ccircle cx='342' cy='208' r='4'/%3E%3Ccircle cx='344' cy='158' r='8'/%3E%3Ccircle cx='369' cy='120' r='5'/%3E%3Ccircle cx='98' cy='331' r='8'/%3E%3Ccircle cx='338' cy='311' r='9'/%3E%3Ccircle cx='290' cy='91' r='10'/%3E%3Ccircle cx='332' cy='285' r='7'/%3E%3C/g%3E%3Cg fill='%23fbfdff'%3E%3Ccircle cx='200' cy='200' r='96'/%3E%3Ccircle cx='308' cy='204' r='39'/%3E%3Ccircle cx='298' cy='253' r='38'/%3E%3Ccircle cx='292' cy='264' r='31'/%3E%3Ccircle cx='236' cy='281' r='43'/%3E%3Ccircle cx='210' cy='301' r='24'/%3E%3Ccircle cx='173' cy='288' r='17'/%3E%3Ccircle cx='141' cy='290' r='44'/%3E%3Ccircle cx='128' cy='254' r='40'/%3E%3Ccircle cx='115' cy='213' r='21'/%3E%3Ccircle cx='112' cy='174' r='23'/%3E%3Ccircle cx='127' cy='140' r='42'/%3E%3Ccircle cx='148' cy='109' r='33'/%3E%3Ccircle cx='163' cy='101' r='44'/%3E%3Ccircle cx='221' cy='108' r='43'/%3E%3Ccircle cx='237' cy='118' r='22'/%3E%3Ccircle cx='267' cy='122' r='26'/%3E%3Ccircle cx='283' cy='153' r='37'/%3E%3Ccircle cx='133' cy='368' r='6'/%3E%3Ccircle cx='134' cy='350' r='8'/%3E%3Ccircle cx='377' cy='266' r='3'/%3E%3Ccircle cx='200' cy='18' r='3'/%3E%3Ccircle cx='237' cy='46' r='7'/%3E%3Ccircle cx='342' cy='208' r='4'/%3E%3Ccircle cx='344' cy='158' r='8'/%3E%3Ccircle cx='369' cy='120' r='5'/%3E%3Ccircle cx='98' cy='331' r='8'/%3E%3Ccircle cx='338' cy='311' r='9'/%3E%3Ccircle cx='290' cy='91' r='10'/%3E%3Ccircle cx='332' cy='285' r='7'/%3E%3C/g%3E%3C/svg%3E"); position: absolute; inset: 0; opacity: 0; pointer-events: none; background: var(--s) -10vmax 16% / 30vmax no-repeat, var(--s) calc(100% + 12vmax) 80% / 36vmax no-repeat, var(--s) calc(100% + 3vmax) -7vmax / 22vmax no-repeat, var(--s) 7% calc(100% + 9vmax) / 23vmax no-repeat, var(--s) 24% -7vmax / 15vmax no-repeat, var(--s) 96% 40% / 9vmax no-repeat, var(--s) 5% 62% / 7vmax no-repeat; animation: splat 2.6s ease-in; }
 /* 헬스장 박자 놀이 */
 .score { position: absolute; left: var(--mid); top: calc(70px + var(--t)); translate: -50% 0; width: max-content; display: flex; align-items: center; gap: 18px; padding: 7px 8px 7px 16px; }
 .score p, .result p { line-height: 1.25; }
@@ -226,7 +236,7 @@ kbd { display: inline-block; min-width: 22px; margin-right: 10px; padding: 0 6px
 .low .tip { padding: 6px 12px; border-radius: 8px; text-align: center; pointer-events: none; }
 .note { position: absolute; left: calc(16px + var(--l)); bottom: calc(14px + var(--b)); }
 .note .link { margin-left: 10px; }
-.toast { position: absolute; left: var(--mid); top: calc(68px + var(--t)); translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 9px 16px; border-radius: 8px; background: #2c3336; color: #fff; }
+.toast { position: absolute; left: var(--mid); top: calc(68px + var(--t)); translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 9px 16px; border-radius: 8px; background: #2c3336; color: #fff; pointer-events: none; }
 .help { position: absolute; left: calc(16px + var(--l)); bottom: calc(56px + var(--b)); width: 250px; padding: 12px 14px 14px; }
 .help header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .help header button { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
@@ -313,8 +323,9 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
   .sheet .cats { padding: 8px 12px; }
   .sheet .bill { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 12px; }
   .sheet .bill p { display: block; padding: 0; }
+  .sheet .bill i { display: none; }
   .sheet .bill b { line-height: 1.3; }
-  .sheet .bill .main { width: auto; padding: 0 16px; }
+  .sheet .bill .main { width: auto; }
   .low { bottom: calc(196px + var(--b)); }
   .low.top { bottom: calc(44px + var(--b)); }
   .low.win { bottom: calc(38px + var(--b)); }
@@ -378,6 +389,7 @@ dialog::backdrop { background: rgba(35, 40, 43, .4); }
   .low.top { left: auto; right: calc(12px + var(--r)); bottom: calc(50px + var(--b)); translate: none; max-width: 190px; align-items: flex-end; } /* 평면을 크게 보이게 옆으로 비킨다 */
 }
 @keyframes say { from { opacity: 0; transform: scale(.7); } 22% { opacity: 1; transform: scale(1.14); } 60% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+@keyframes splat { from { opacity: .97; } 45% { opacity: .9; } to { opacity: 0; transform: translateY(3vh); } }
 @keyframes pop { from { opacity: 0; transform: scale(.8); } }
 @keyframes grow { from { transform: translateY(44px); } }
 @keyframes sheet { from { transform: translateY(100%); } }
