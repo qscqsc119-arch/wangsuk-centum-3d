@@ -17,4 +17,4 @@ export function frame(men, far, sky) {
   return { r, s, y, pitch: half - down, fov: 2 * half };
 }
 export const finder = (w, h, { l = 0, r = 0, t = 0, b = 0 }) => min(h - t - b - 16, (w - l - r - 16) / RATIO); // 화면에서 사진에 담기는 네모의 높이(photo.css의 .finder와 같게)
-export function wish(d = new Date()) { const m = d.getMonth(), t = d.getDate(), y = d.getFullYear(); return m === 11 && t > 14 && t < 26 ? '메리 크리스마스!' : m === 11 && t > 25 ? `${y + 1} 새해 복 많이 받으세요!` : m === 0 ? `${y} 새해 복 많이 받으세요!` : '이웃과 함께 찰칵!'; }
+export function wish(d = new Date()) { const m = d.getMonth(), t = d.getDate(), y = d.getFullYear(); return m === 11 && t > 14 && t < 26 ? '메리 크리스마스!' : m === 11 && t > 25 ? `${y + 1} 새해 복 많이 받으세요!` : m === 0 || (m === 1 && t < 22) ? `${y} 새해 복 많이 받으세요!` : '이웃과 함께 찰칵!'; }

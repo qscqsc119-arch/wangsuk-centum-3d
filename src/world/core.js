@@ -1,11 +1,11 @@
 // 엘리베이터 홀(1층 로비·지하·각 층 복도)과 움직이는 엘리베이터. 한 번에 한 층만 만든다.
 // 홀·승강로 위치는 세대안내의 작은 동 배치 그림에서 비례로 읽은 값 [추정]
 import * as THREE from 'three';
-import facts from '../data/facts.json';
+import facts from '../data/facts.json' with { type: 'json' };
 import * as D from '../data/site.js';
 import { UNITS, K } from '../data/units.js';
 import { Geo, materials, label, canvas, dispose, FONT } from './kit.js';
-import { face, wingRect, shaftRects, shaftHit, C } from './towers.js';
+import { face, wingRect, shaftRects, shaftHit, C } from './towers.js'; import { roomBox } from './room.js';
 import { get, set, toast } from '../store.js';
 import { sound } from '../sound.js';
 
@@ -204,6 +204,7 @@ export class CoreView {
     if (from !== l.st || l.st === 'coming' || l.st === 'moving') this.show2(); const s = ease(l.d) * 0.47; this.cd[0].position.x = -s; this.cd[1].position.x = s; this.ld[0].position.x = -s; this.ld[1].position.x = s; this.gate.off = this.lgate.off = l.d > 0.62; this.car.visible = l.d > 0 || inn;
     const lit = l.st === 'coming' ? '#ffc46b' : '#f1eee6'; if (this.lit !== lit) { this.lit = lit; } this.btn[0].material.color.set(lit); this.btn[1].material.color.set(lit); return rode;
   }
+  box() { const x = this.P.map((p) => p[0]), z = this.P.map((p) => p[1]), u = this.c.u; return roomBox(this.w, [u + Math.min(...x), Math.min(...z), u + Math.max(...x), Math.max(...z)], this.y, this.H, this.key); }
   // 빛 지도 재료 (막대 안 좌표)
   light() {
     const u = this.c.u, o = { walls: [], soft: [], day: [], lamp: [], cove: [], open: [] }; for (const e of this.E) { const s = e.side === 's' || e.side === 'e' ? -1 : 1, q = e.at + s * 0.12, lo = Math.min(e.at + s * 0.02, q), hi = Math.max(e.at + s * 0.02, q); o.walls.push(e.hz ? [u + e.a - 0.1, lo, u + e.b + 0.1, hi] : [u + lo, e.a - 0.1, u + hi, e.b + 0.1]); }

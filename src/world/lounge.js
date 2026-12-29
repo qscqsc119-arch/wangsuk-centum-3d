@@ -5,14 +5,14 @@ import * as D from '../data/site.js';
 import * as L from '../data/lounge.js';
 import { Geo, materials, indoor, std, label, dispose, FLOORS, rng, LOW } from './kit.js';
 import { face, slabOn } from './towers.js';
-import { heading } from './core.js';
+import { heading } from './core.js'; import { roomBox } from './room.js';
 import { makeActor } from './actor.js';
 import { buildCafe } from './cafe.js';
 
 const { H, T, G, DH, EDGES, INNER, POLY, BANDS, TRAYS, DOORS, GEAR, CAFE } = L, PI = Math.PI, H90 = PI / 2, rad = PI / 180, S = THREE.MathUtils.smoothstep, V3 = THREE.Vector3;
 const WALL = '#f5f2eb', WHITE = '#fbfaf6', FRAME = '#e6e0d4', OAK = '#dfc39c', TEAK = '#c39c6e', LINEN = '#eadfcd', SAND = '#dccab0', CREAM = '#f5eee2', SAGE = '#b6c0ac', BRASS = '#cfb98d', CLAY = '#c98f6d', POT = '#f1ece2', GREEN = ['#6b8a57', '#7e9d68', '#587849', '#8fab78'];
 const SEG = LOW ? 20 : 32, once = (f) => { let v; return () => (v ||= f()); };
-let floor; const mats = () => { const { I } = materials(); return Object.assign(Object.create(I), { oak: (floor ||= indoor(std({ map: FLOORS.wide(), roughness: 0.5, envMapIntensity: 0.4 }))) }); }; // 세대 바닥 무늬는 옵션을 따라 바뀌니 따로 둔다
+let floor; const mats = () => { const { I } = materials(); return Object.assign(Object.create(I), { oak: (floor ||= indoor(std({ map: FLOORS.wide(), roughness: 0.3, envMapIntensity: 0.4 }))) }); }; // 세대 바닥 무늬는 옵션을 따라 바뀌니 따로 둔다
 
 // ── 모양 만들기 ──
 const turned = (pts, seg = SEG) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg); // 아래 가운데에서 위 가운데로 이은 옆모습을 돌린다
@@ -150,6 +150,7 @@ export class LoungeView {
   // ── 엔진이 묻는 것 ──
   contains(p) { return p.y > this.y - 0.5 && p.y < this.y + H && L.inside(...D.toWing(this.w, p.x, p.z)); }
   room() { return '스카이라운지'; }
+  box() { const x = POLY.map((p) => p[0]), z = POLY.map((p) => p[1]); return roomBox(this.w, [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)], this.y, H, 'lounge'); }
   bounds() { return { x: this.mid[0], z: this.mid[1], w: this.size[0], d: this.size[1] }; }
   up() { const [a, b] = this.world(0, 0), [c, d] = this.world(0, -1); return [c - a, d - b]; }
   spawn() { const [x, z, a] = L.START, [X, Z] = this.world(x, z); return { x: X, y: this.y, z: Z, yaw: heading(this.w, Math.sin(a * rad), Math.cos(a * rad)), pitch: -0.08 }; }

@@ -1,6 +1,7 @@
 // 나무, 가로등, 벤치, 차, 자전거처럼 여러 번 쓰는 소품과 단지 밖 배경
 import * as THREE from 'three';
 import { Geo, tex, rng, LOW, canvas, snowy } from './kit.js';
+import { CELL, foliage, grow } from './leaf.js';
 import { AREA, lots } from './ground.js';
 import { RIVER } from '../data/around.js';
 
@@ -10,23 +11,24 @@ function blob(g, x, y, z, r, c, dark, seed, sy = 0.86, q = LOW ? 1 : 2) { // 살
   g.add('leaf', b, x, y, z, c, { sx: r, sy: r * sy, sz: r, grad: dark });
 }
 const blobs = (g, list, c, d, seed, sy, q) => list.forEach(([x, y, z, r], i) => blob(g, x, y, z, r, c, d, i * 2.7 + seed, sy, q));
-const TREES = {
-  broad: (g) => { g.cyl('leaf', 0, 0, 0, 0.17, 0.1, 2.9, '#7c6650', 7); blobs(g, [[0, 4.5, 0, 1.75], [1.15, 3.9, 0.35, 1.25], [-1.05, 3.8, 0.5, 1.3], [0.1, 3.7, -1.15, 1.25], [0.35, 5.6, 0.1, 1.15]], '#98b765', '#6d9050', 0); },
-  pine: (g) => { g.cyl('leaf', 0, 0, 0, 0.2, 0.13, 2.8, '#8a5f45', 7, { rz: 0.09 }); g.cyl('leaf', -0.2, 2.6, 0, 0.13, 0.08, 2.4, '#96684a', 7, { rz: -0.12 }); blobs(g, [[0.7, 3.9, 0.2, 1.15], [-0.9, 4.4, -0.2, 1.25], [0.2, 5.3, 0.3, 1.2], [-0.1, 5.0, -0.8, 0.95]], '#6b9660', '#4f7753', 1, 0.5); },
-  pink: (g) => { g.cyl('leaf', 0, 0, 0, 0.11, 0.06, 1.8, '#6f5a4e', 6); blobs(g, [[0, 2.9, 0, 1.15], [0.8, 2.5, 0.3, 0.85], [-0.75, 2.45, 0.2, 0.85], [0.1, 2.4, -0.8, 0.85]], '#f8e1e5', '#dcb1bb', 2); },
-  white: (g) => { g.cyl('leaf', 0, 0, 0, 0.1, 0.06, 1.9, '#7d6a58', 6); blobs(g, [[0, 3.1, 0, 1.1], [0.7, 2.6, 0.2, 0.8], [-0.65, 2.6, -0.3, 0.85]], '#f6f6ee', '#b9c89c', 4); },
-  cone: (g) => { g.cyl('leaf', 0, 0, 0, 0.09, 0.07, 0.5, '#6f5a4e', 6); blobs(g, [[0, 0.95, 0, 0.74], [0.04, 1.75, 0.02, 0.6], [-0.02, 2.5, 0, 0.4]], '#7fa365', '#587d4c', 3, 1.12); },
-  bush: (g) => blobs(g, [[0, 0.38, 0, 0.55], [0.5, 0.3, 0.15, 0.42], [-0.45, 0.3, -0.1, 0.44]], '#9bb968', '#738f50', 5, 0.75, 1),
-  flower: (g) => blobs(g, [[0, 0.32, 0, 0.45], [0.4, 0.26, 0.1, 0.34]], '#efc2c8', '#93a96a', 8, 0.72, 1),
-  far: (g) => blobs(g, [[0, 3.1, 0, 2.3]], '#94b064', '#66874c', 6, 1.2, 1), // 단지 밖 먼 나무
+const TREES = { // 기둥, 잎 덩어리 [x, y, z, 반지름], 잎(leaf.js의 grow)
+  broad: [(g) => { g.cyl('leaf', 0, 0, 0, 0.17, 0.1, 2.9, '#7c6650', 7); for (const [a, e, y] of [[0.5, 0.62, 2.5], [2.7, 0.66, 2.35], [4.6, 0.6, 2.45]]) g.at(0, y, 0, a, () => g.cyl('leaf', Math.sin(e) * 0.75, Math.cos(e) * 0.75 - 0.75, 0, 0.075, 0.04, 1.5, '#7c6650', 5, { rz: -e })); }, [[0, 4.5, 0, 1.75], [1.15, 3.9, 0.35, 1.25], [-1.05, 3.8, 0.5, 1.3], [0.1, 3.7, -1.15, 1.25], [0.35, 5.6, 0.1, 1.15]], { c: '#a4c26c', d: '#6d9050', cell: CELL.broad, n: 34 }],
+  pine: [(g) => { g.cyl('leaf', 0, 0, 0, 0.2, 0.13, 2.8, '#8a5f45', 7, { rz: 0.09 }); g.cyl('leaf', -0.2, 2.6, 0, 0.13, 0.08, 2.4, '#96684a', 7, { rz: -0.12 }); }, [[0.7, 3.9, 0.2, 1.15], [-0.9, 4.4, -0.2, 1.25], [0.2, 5.3, 0.3, 1.2], [-0.1, 5.0, -0.8, 0.95]], { c: '#86b070', d: '#54805a', sy: 0.5, cell: CELL.pine, n: 32, size: 0.5, roll: 0.8 }],
+  pink: [(g) => g.cyl('leaf', 0, 0, 0, 0.11, 0.06, 1.8, '#6f5a4e', 6), [[0, 2.9, 0, 1.15], [0.8, 2.5, 0.3, 0.85], [-0.75, 2.45, 0.2, 0.85], [0.1, 2.4, -0.8, 0.85]], { c: '#fbe6ea', d: '#dcaab6', cell: CELL.bloom, n: 28 }],
+  white: [(g) => g.cyl('leaf', 0, 0, 0, 0.1, 0.06, 1.9, '#7d6a58', 6), [[0, 3.1, 0, 1.1], [0.7, 2.6, 0.2, 0.8], [-0.65, 2.6, -0.3, 0.85]], { c: '#fbfbf4', d: '#b9c89c', cell: CELL.bloom, n: 28, mix: 0.2 }],
+  cone: [(g) => g.cyl('leaf', 0, 0, 0, 0.09, 0.07, 0.5, '#6f5a4e', 6), [[0, 0.95, 0, 0.74], [0.04, 1.75, 0.02, 0.6], [-0.02, 2.5, 0, 0.4]], { c: '#8bb06e', d: '#587d4c', sy: 1.12, cell: CELL.bush, n: 26 }],
+  bush: [null, [[0, 0.38, 0, 0.55], [0.5, 0.3, 0.15, 0.42], [-0.45, 0.3, -0.1, 0.44]], { c: '#a8c670', d: '#738f50', sy: 0.75, cell: CELL.bush, n: 16, size: 0.62 }],
+  flower: [null, [[0, 0.32, 0, 0.45], [0.4, 0.26, 0.1, 0.34]], { c: '#f4c9d0', d: '#93a96a', sy: 0.72, cell: CELL.bloom, n: 16, size: 0.62, mix: 0.3 }],
+  far: [null, [[0, 3.1, 0, 2.3]], { c: '#9cb869', d: '#66874c', sy: 1.2, cell: CELL.broad, n: 18, size: 0.62 }], // 단지 밖 먼 나무
 };
 const pose = (x, y, z, s, r) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), new THREE.Vector3(s, s * (0.92 + r() * 0.2), s));
-// 심은 소나무 겉면의 점들과 놓인 자리: 눈 오는 날 전구를 두를 때 쓴다. list는 심은 목록의 앞부분이어야 돌아간 각도가 맞는다
-export function PINE(list) { const g = new Geo(), r = rng(4 * 13); TREES.pine(g); const p = g.parts.get('leaf'), pts = []; for (let i = 0; i < p.v.length; i += 3) if (p.v[i + 1] > 3.2) pts.push([p.v[i] + p.n[i] * 0.05, p.v[i + 1] + p.n[i + 1] * 0.05, p.v[i + 2] + p.n[i + 2] * 0.05]); return { pts, poses: list.map(([x, z, s]) => { const m = pose(x, 0, z, s, r); r(); r(); return m; }) }; }
-export function plant(root, kind, list, mats) { // 구역마다 따로 묶어서 화면 밖에 있는 나무는 그리지 않는다
-  const g = new Geo(); TREES[kind](g); const leaf = g.geo('leaf'), c = new THREE.Color(), r = rng(kind.length * 13), cells = {};
+// 소나무 겉면의 점들과 놓인 자리: 눈 오는 날 전구를 두를 때 쓴다. list는 심은 목록의 앞부분이어야 돌아간 각도가 맞는다
+export function PINE(list) { const g = new Geo(), r = rng(4 * 13), [trunk, crown] = TREES.pine; trunk(g); blobs(g, crown, '#6b9660', '#4f7753', 1, 0.5); const p = g.parts.get('leaf'), pts = []; for (let i = 0; i < p.v.length; i += 3) if (p.v[i + 1] > 3.2) pts.push([p.v[i] + p.n[i] * 0.05, p.v[i + 1] + p.n[i + 1] * 0.05, p.v[i + 2] + p.n[i + 2] * 0.05]); return { pts, poses: list.map(([x, z, s]) => { const m = pose(x, 0, z, s, r); r(); r(); return m; }) }; }
+const SHAPE = {};
+export function plant(root, kind, list) { // 구역마다 따로 묶어서 화면 밖에 있는 나무는 그리지 않는다
+  const [trunk, crown, o] = TREES[kind], g = trunk && new Geo(); trunk?.(g); const leaf = (SHAPE[kind] ||= grow(g, crown, { ...o, seed: kind.length + kind.charCodeAt(0) })), { mt, shade } = foliage(), c = new THREE.Color(), r = rng(kind.length * 13), cells = {};
   for (const [x, z, s, y = 0] of list) { const m = pose(x, y, z, s, r); (cells[`${Math.round(x / 45)},${Math.round(z / 45)}`] ||= []).push([m, c.setHSL(0.13 + r() * 0.05, 0.12, 0.86 + r() * 0.14).clone()]); }
-  for (const a of Object.values(cells)) { const o = new THREE.InstancedMesh(leaf, mats.leaf, a.length); a.forEach(([m, k], i) => { o.setMatrixAt(i, m); o.setColorAt(i, k); }); o.castShadow = o.receiveShadow = kind !== 'far'; o.name = 'tree-' + kind; root.add(o); }
+  for (const a of Object.values(cells)) { const o = new THREE.InstancedMesh(leaf, mt, a.length); o.customDepthMaterial = shade; a.forEach(([m, k], i) => { o.setMatrixAt(i, m); o.setColorAt(i, k); }); o.castShadow = o.receiveShadow = kind !== 'far'; o.name = 'tree-' + kind; root.add(o); }
 }
 export function repeat(root, g, mats, list, cast = true) { // [x, z, 각도, y]
   for (const k of g.parts.keys()) { const o = new THREE.InstancedMesh(g.geo(k), mats[k], list.length), m = new THREE.Matrix4(); list.forEach(([x, z, r = 0, y = 0], i) => o.setMatrixAt(i, m.makeRotationY(-r).setPosition(x, y, z))); o.castShadow = cast && !mats[k].noCast; o.receiveShadow = true; o.frustumCulled = false; root.add(o); }

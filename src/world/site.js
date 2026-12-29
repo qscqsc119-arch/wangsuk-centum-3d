@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import * as D from '../data/site.js';
 import * as CLUB from '../data/club.js';
-import { Geo, materials, label, tex, rng, LOW, canvas, snowy } from './kit.js';
-import { AREA, groundCanvas, grassMask, siteMap } from './ground.js';
+import { Geo, materials, label, tex, rng, LOW, canvas, snowy, U, glowDots } from './kit.js';
+import { AREA, beam, groundCanvas, grassMask, lampCanvas, siteMap } from './ground.js';
 import { shopfront, C } from './towers.js';
 import { plant, repeat, lampGeo, benchGeo, cars, bike, farLand } from './nature.js';
 import { UNITS, K as PX } from '../data/units.js';
 import { playground, ride } from './playground.js';
+import { WAY } from '../data/tree.js';
 
 const rot = (x, z, r) => [x * Math.cos(r) - z * Math.sin(r), x * Math.sin(r) + z * Math.cos(r)];
 const quadAt = ([x, z], w, d, r) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => { const [u, v] = rot(a, b, r); return [x + u, z + v]; });
@@ -118,11 +119,12 @@ export function buildSite(space) {
   for (let x = -84; x < 108; x += 9) { if (x < -2 || x > 34) bag.broad.push([x, D.southZ(x) - 7.35, 0.85 + r() * 0.15]); bag.broad.push([x + 4, D.southZ(x + 4) + 8.85, 0.9 + r() * 0.2]); }
   for (let i = 0; i < 14; i++) { const z = -78 + i * 11; bag.broad.push([(z < 0 ? -108 - z * -0.17 : -94 + z * 0.167 - 14) + (z < 0 ? -7 : 7), z, 0.9 + r() * 0.2]); }
   for (let i = 0; i < 60; i++) { const x = -110 + r() * 220, z = -82 + r() * 9; if (Math.abs(z + 74) > 3 || x > 40) bag.broad.push([x, z - 1, 0.8 + r() * 0.4]); } for (let i = 0; i < 12; i++) { const z = -78 + i * 11; bag.broad.push([(z < -20 ? 103 : 103 - (z + 20) * 0.08) + (z < -30 ? 5.5 : 4), z, 0.75 + r() * 0.2]); }
-  for (const k in bag) plant(root, k, bag[k], O); plant(root, 'bush', bush, O); plant(root, 'flower', flower, O);
+  for (const k in bag) plant(root, k, bag[k]); plant(root, 'bush', bush); plant(root, 'flower', flower);
 
   // ── 가로등·벤치 ──
-  const lamps = [], benches = [];
-  for (const [w, p] of D.PATHS) { let acc = 6, side = 1; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len; for (let t = 0; t < len; t++) { if (++acc < 11) continue; for (const s of [side, -side]) { const o = w / 2 + 0.75, x = a[0] + ux * t - uz * o * s, z = a[1] + uz * t + ux * o * s; if (!free(x, z, 0.35) || lamps.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < 64)) continue; lamps.push([x, z]); const bx = x + ux * 2.6, bz = z + uz * 2.6; if (benches.length < 46 && free(bx, bz, 0.6)) benches.push([bx, bz, Math.atan2(uz, ux) + (s > 0 ? Math.PI : 0)]); acc = 0; side = -s; break; } } } }
+  const lamps = [], benches = [], view = (x, z) => { const u = (x - lx) * Math.cos(WAY) + (z - lz) * Math.sin(WAY), v = (z - lz) * Math.cos(WAY) - (x - lx) * Math.sin(WAY); return u > 10 && u < 34 && Math.abs(v) < 2.4; }; // view: 광장을 바라보는 자리와 그 뒤 카메라 사이. 기둥이 앞을 가리지 않게 비운다
+  for (const [w, p] of D.PATHS) { let acc = 6, side = 1; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len; for (let t = 0; t < len; t++) { if (++acc < 11) continue; for (const s of [side, -side]) { const o = w / 2 + 0.75, x = a[0] + ux * t - uz * o * s, z = a[1] + uz * t + ux * o * s; if (!free(x, z, 0.35) || view(x, z) || lamps.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < 64)) continue; lamps.push([x, z]); const bx = x + ux * 2.6, bz = z + uz * 2.6; if (benches.length < 46 && free(bx, bz, 0.6)) benches.push([bx, bz, Math.atan2(uz, ux) + (s > 0 ? Math.PI : 0)]); acc = 0; side = -s; break; } } } }
+  for (let i = 0; i < 9000 && lamps.length < 130; i++) { const x = -92 + r() * 184, z = -58 + r() * 116; if (free(x, z, 0.35) && !free(x, z, 1.2) && inPoly(x, z, D.BOUNDARY) && !view(x, z) && !lamps.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < 100)) lamps.push([x, z]); } // 놀이터와 찻길 가장자리의 어두운 데를 채운다
   for (let i = 0; i < 7; i++) { const a = 0.5 + i * 0.9; benches.push([lx + Math.cos(a) * (D.LAWN.rx - 1.6), lz + Math.sin(a) * (D.LAWN.rz - 1.6), a + Math.PI / 2]); }
   // 필로티 아래 유아놀이·휴게시설: 있다는 사실은 공고문에서 확인, 생김새와 자리는 추정
   for (const [d, l, px, py] of [['1703', 1, 700, 500], ['1704', 2, 330, 400]]) {
@@ -132,13 +134,13 @@ export function buildSite(space) {
   }
   repeat(root, lampGeo(), O, lamps); repeat(root, benchGeo(), O, benches);
   for (const [x, z] of lamps) space.box(x, z, 0.12, 0.12, 0, 0, 3.8, { see: true }); for (const [x, z, a] of benches) space.box(x, z, 0.8, 0.24, a, 0, 0.46);
-  // 밤에 바닥에 떨어지는 가로등 빛
-  const spot = tex(canvas(128, 128, (x) => { const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,214,150,.55)'); q.addColorStop(0.35, 'rgba(255,205,140,.24)'); q.addColorStop(1, 'rgba(255,200,130,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128); }), 1, 1, false);
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: spot, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), lamps.length), pm = new THREE.Matrix4(); lamps.forEach(([x, z], i) => pool.setMatrixAt(i, pm.makeTranslation(x, 0.03 + (i % 7) * 0.002, z))); pool.frustumCulled = pool.visible = false; root.add(pool);
+  // 밤의 가로등: 바닥·나무·벤치에 퍼지는 빛은 그림 한 장으로 셈하고(kit.js의 snowy), 등 둘레에는 빛무리를 단다
+  const gate = [4.8, 11.6, 18.4, 25.2].map((x) => [x, (D.GATE.z0 + D.GATE.z1) / 2]), lights = [...lamps, ...gate]; for (const [x, z] of gate) { const o = new THREE.Mesh(new THREE.CircleGeometry(0.2, 18).rotateX(Math.PI / 2), O.lampGlow); o.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 3).fill(1), 3)); o.position.set(x, 4.61, z); root.add(o); } // 문주 천장등
+  { const m = new THREE.CanvasTexture(lampCanvas(lights)); m.flipY = false; m.anisotropy = 4; U.lampT.value = m; } const halo = glowDots(lights.map(([x, z], i) => [x, i < lamps.length ? 3.76 : 4.5, z, 3, 0.3, '#ffc27a'])); halo.frustumCulled = halo.visible = false; root.add(halo);
 
   const parked = [[-60, -4.45], [-52, -4.45], [-34, -4.45], [58, -4.45], [68, -4.45], [-40, 4.65], [50, 4.65]].map(([x, o]) => [x, D.southZ(x) + o, Math.atan(D.southZ(x + 1) - D.southZ(x)) + (o > 0 ? Math.PI : 0)]); cars(root, O.car, parked); for (const [x, z, a] of parked) space.box(x, z, 2.1, 0.88, a, 0, 1.3);
   g.build(O, { group: root });
-  return { root, play, map: siteMap(canv), pines: bag.pine.slice(0, rim), night(on) { pool.visible = on; } };
+  return { root, play, map: siteMap(canv), pines: bag.pine.slice(0, rim), night(on) { halo.visible = on; }, shine: (x, z) => lights.reduce((v, [a, b]) => Math.max(v, beam((x - a) ** 2 + (z - b) ** 2)), 0) }; // shine: 이 자리에 닿는 가로등 빛 0~1
 }
 function gym(g, space) { // 주민운동시설
   const c = D.V(556, 622); for (const [dx, dz, t] of [[-5.6, 1.4, 0], [-2.4, 3.4, 1], [4.6, -2.8, 0], [1.4, -4.4, 1]]) { const x = c[0] + dx, z = c[1] + dz; if (t) { for (const s of [-0.7, 0.7]) g.cyl('metal', x + s, 0, z, 0.045, 0.045, 2.2, '#7d8c85', 8); g.add('metal', new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8), x, 2.18, z, '#d8d4cb', { rz: Math.PI / 2 }); } else { g.cyl('metal', x, 0, z, 0.06, 0.05, 1.5, '#7d8c85', 8); g.add('metal', new THREE.TorusGeometry(0.4, 0.03, 6, 20), x, 1.35, z + 0.08, '#c9a95f'); g.cyl('rubber', x, 0, z + 0.7, 0.32, 0.32, 0.12, '#7f9f86', 16); } space.box(x, z, t ? 0.75 : 0.2, 0.2, 0, 0, 2); }

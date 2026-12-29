@@ -105,6 +105,15 @@ export function snowCanvas() {
     for (const [x, z, a] of D.RECYCLE) tent(2.4, [x, z], 5.6, 3.8, a); for (const [x, z, a] of D.PAVILION) tent(2.4, [x, z], 4.2, 4.2, a); for (const c of D.PARASOL) { oval(g, c, 1.5, 1.5); g.fillStyle = 'rgb(0,76,0)'; g.fill(); }
   });
 }
+export const beam = (d2) => 97.3 / (21.16 + d2) ** 1.5; // 등에서 옆으로 떨어진 거리(제곱)마다 바닥에 닿는 빛 0~1
+// 밤 불빛 그림. 빨강: 가로등이 바닥을 비추는 밝기(멀어질수록 어두워진다), 초록: 설날 광장의 등(seol.js). 제곱근으로 적는다
+export function lampCanvas(lamps) {
+  const s = LOW ? 3 : 5, R = 17, f = (d) => beam(d * d), e = f(R); return canvas(W * s, H * s, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W * s, H * s); g.setTransform(s, 0, 0, s, -AREA.x0 * s, -AREA.z0 * s); g.globalCompositeOperation = 'lighten';
+    for (const [x, z] of lamps) { const q = g.createRadialGradient(x, z, 0, x, z, R); for (let i = 0; i <= R; i++) q.addColorStop(i / R, `rgb(${Math.round(255 * Math.sqrt((f(i) - e) / (1 - e)))},0,0)`); g.fillStyle = q; oval(g, [x, z], R, R); g.fill(); }
+    g.globalCompositeOperation = 'lighter'; const [x, z] = D.LAWN.c, q = g.createRadialGradient(x, z, 0, x, z, 21); for (const [t, v] of [[0, 200], [0.42, 188], [0.6, 150], [0.8, 78], [1, 0]]) q.addColorStop(t, `rgb(0,${v},0)`); g.fillStyle = q; oval(g, [x, z], 21, 21); g.fill();
+  });
+}
 export const MAP_SCALE = 5;
 export function siteMap(ground) { // 미니맵용
   const s = MAP_SCALE; return canvas(W * s, H * s, (g) => {

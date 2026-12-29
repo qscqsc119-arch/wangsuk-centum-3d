@@ -128,7 +128,7 @@ export default class Online {
     }
     // 이름표는 가까운 사람 것부터 놓고, 화면에서 말풍선이나 앞사람 이름표와 겹치는 것은 감춘다
     const rect = (o, who, h = o.scale.y, w = o.scale.x / h) => { const H = h / px / o.position.distanceTo(sim.cam.position) / 2, e = this.at.copy(o.position).project(sim.cam), Y = sim.h / 2; return { who, z: e.z, x: e.x * Y * sim.cam.aspect, y: e.y * Y + H, w: w * H + 3, h: H + 2 }; };
-    near.sort((m, n) => m.d - n.d); const says = [this.mine.o, ...(sim.snow.santa?.root.children || [])].filter((o) => o.isSprite).map((o) => [o]).concat(near.map((q) => [q.b.talk.o, q])), box = []; for (const [o, q] of says) { // 말풍선끼리 겹치면 뒤쪽 것을 위로 올려 쌓는다. 마주 서서 이야기하면 늘 겹치는 자리다
+    near.sort((m, n) => m.d - n.d); const says = [this.mine.o, ...(sim.snow.santa?.root.children || []), ...sim.seol.root.children].filter((o) => o.isSprite).map((o) => [o]).concat(near.map((q) => [q.b.talk.o, q])), box = []; for (const [o, q] of says) { // 말풍선끼리 겹치면 뒤쪽 것을 위로 올려 쌓는다. 마주 서서 이야기하면 늘 겹치는 자리다
       if (!o.visible) { if (q) q.lift = 0; continue; } const m = rect(o, q); if (q) { const u = px * o.position.distanceTo(sim.cam.position), y0 = m.y - q.lift / u; let y = y0; for (const n of box) if (n.z < 1 && abs(n.x - m.x) < n.w + m.w && abs(n.y - y) < n.h + m.h) y = n.y + n.h + m.h; q.lift += ((y - y0) * u - q.lift) * min(1, dt * 12); } box.push(m);
     } near.forEach((q, i) => {
       const t = q.b.tag; if (i < NEAR) t.write(q.name, ACTS[q.s[6]]); const m = rect(t, q, q.h, t.w);

@@ -1,0 +1,16 @@
+{
+  "name": "왕숙 한신더휴 센텀 미리 걷기",
+  "short_name": "왕숙 센텀",
+  "description": "남양주 왕숙 A-17BL 왕숙 한신더휴 센텀을 3D로 걸어 보는 비공식 미리보기",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9f0f2",
+  "theme_color": "#eef3f3",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

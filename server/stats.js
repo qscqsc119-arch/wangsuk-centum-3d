@@ -1,0 +1,22 @@
+// 방문 기록 화면(/stats). 주소를 아는 사람은 누구나 볼 수 있다. 숫자뿐이고, 누구인지 알 수 있는 값은 애초에 남기지 않는다
+import { kst } from '../src/data/tally.js';
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), won = (n) => n.toLocaleString('ko-KR'), WEEK = '일월화수목금토', OS = { ios: '아이폰·아이패드', and: '안드로이드', pc: 'PC' }, N = 14;
+export function page({ rows, all, since }, now = Date.now()) {
+  const days = Array.from({ length: N }, (_, i) => kst(now - i * 864e5)).filter((d, i) => !i || d >= since), at = {}; // 세기 시작한 날부터만 보여 준다
+  for (const { day, name, n } of rows) (at[day] ||= {})[name] = n;
+  const of = (d, k) => at[d]?.[k] || 0, sum = (k) => days.reduce((a, d) => a + of(d, k), 0), top = Math.max(1, ...days.map((d) => of(d, 'day'))), day = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${WEEK[new Date(d).getUTCDay()]})`;
+  const list = (pre) => { const m = new Map(); for (const d of [...days].reverse()) for (const [k, n] of Object.entries(at[d] || {})) if (k.startsWith(pre)) { const q = m.get(k) || { n: 0 }; q.n += n; q.d = d; m.set(k, q); } return [...m].sort((a, b) => b[1].n - a[1].n); }; // 같은 이름끼리 더하고 마지막 날을 남긴다
+  const bugs = list('e:'), chips = (pre) => list(pre).map(([k, q]) => `${esc(k.slice(5))} ${won(q.n)}번`).join(', ') || '없음', row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`, moved = sum('kakao') && Math.round((sum('out') / sum('kakao')) * 100);
+  return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>미리 걷기 방문 기록</title><style>
+*{box-sizing:border-box;margin:0}body{font:15px/1.6 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#22302b;background:#f6f7f5;padding:24px 16px 48px;word-break:keep-all}main{max-width:640px;margin:0 auto;display:grid;gap:28px}h1{font-size:20px}h2{font-size:16px;margin-bottom:8px}p,small{color:#5c6a64;font-size:13px}
+.now{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.now p{background:#fff;border:1px solid #e1e5e1;border-radius:12px;padding:12px}.now b{display:block;font-size:26px;line-height:1.3;color:#1f6a55}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #e1e5e1;font-size:14px;white-space:nowrap}th{color:#5c6a64;font-weight:500;font-size:13px}th:first-child,td:first-child{text-align:left}td.bar{width:34%;text-align:left}td.bar i{display:inline-block;height:12px;border-radius:3px;background:#2f6f5e;vertical-align:-1px;margin-right:6px}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid #e1e5e1}dt{color:#5c6a64}dd{text-align:right;overflow-wrap:anywhere}</style><main>
+<header><h1>왕숙 센텀 미리 걷기 방문 기록</h1><p>${since ? `${day(since)}부터 셌어요. ` : ''}아래는 최근 ${N}일이에요.</p></header>
+<section class="now"><p>오늘<b>${won(of(days[0], 'day'))}대</b></p><p>어제<b>${days[1] ? `${won(of(days[1], 'day'))}대` : '-'}</b></p><p>지금까지<b>${won(all)}대</b></p></section>
+<section><h2>날마다</h2><table><tr><th>날짜<th style="text-align:left">방문한 기기<th>처음 온<th>연 횟수<th>동시에</tr>${days.map((d) => `<tr><td>${day(d)}<td class="bar"><i style="width:${Math.round((of(d, 'day') / top) * 72)}%"></i>${won(of(d, 'day'))}<td>${won(of(d, 'new'))}<td>${won(of(d, 'open'))}<td>${won(of(d, 'peak'))}</tr>`).join('')}</table></section>
+<section><h2>어떻게 들어왔나</h2><dl>${Object.entries(OS).map(([k, t]) => row(t, `${won(sum(k))}대`)).join('')}${row('홈 화면에서 연 횟수', `${won(sum('home'))}번`)}${row('카톡 안에서 열린 횟수', `${won(sum('kakao'))}번`)}${row('그중 브라우저로 넘어온 횟수', `${won(sum('out'))}번${moved ? ` (${moved}%)` : ''}`)}${row('카톡 안에서 그냥 본 횟수', `${won(sum('stay'))}번`)}</dl></section>
+<section><h2>잘 떴나</h2><dl>${row('3D 화면까지 다 뜬 횟수', `${won(sum('ready'))} / ${won(sum('open'))}번`)}${row('느려서 화질을 낮춘 그래픽칩', chips('slow:'))}${row('메모리가 모자라 멈춘 그래픽칩', chips('lost:'))}${row('3D를 못 띄운 그래픽칩', chips('fail:'))}</dl></section>
+<section><h2>오류</h2>${bugs.length ? `<dl>${bugs.map(([k, q]) => { const [, o, w] = k.split(':'), [t, f] = w.split('@'); return row(`${OS[o] || ''} ${esc(t)}<br><small>${esc(f ? `${f} ${k.split(':').slice(3).join(':')}` : '')}</small>`, `${won(q.n)}번<br><small>마지막 ${day(q.d)}</small>`); }).join('')}</dl>` : `<p>최근 ${N}일 동안 난 오류가 없어요.</p>`}</section>
+<p>이름, 동·호수, 채팅, 인터넷 주소(IP)는 남기지 않아요. 한 사람이 휴대폰과 PC로 들어오면 두 대로 세요. 기기의 기록을 지우고 다시 들어오면 새로 온 기기로 세요.</p></main></html>`;
+}

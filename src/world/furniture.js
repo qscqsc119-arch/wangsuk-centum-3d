@@ -1,14 +1,13 @@
 // 붙박이(주방·욕실·수납·가전)와 가구. 모두 기본 도형으로 만든다.
 // 붙박이 자리는 공식 평면도 비례 [추정], 모양과 색은 마감재리스트 사진과 59A 모델하우스를 보고 단순하게 옮긴 것 [추정], 가구·소품은 배치 예시 [연출]
-import { SphereGeometry, TorusGeometry } from 'three';
-import { K, CEIL } from '../data/units.js';
+import { Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { K, CEIL, metre } from '../data/units.js';
 import { rng } from './kit.js';
 import { face, slabOn } from './towers.js';
 
 const TURN = { d: 0, u: Math.PI, r: Math.PI / 2, l: -Math.PI / 2 }, WAY = { d: 's', u: 'n', r: 'e', l: 'w' }, OPP = { n: 's', s: 'n', e: 'w', w: 'e' }, H90 = Math.PI / 2;
 const TOP = '#f3efe8', GREIGE = '#d3cabd', OAK = '#dcc7a8', LINEN = '#ece4d6', WHITE = '#fbfaf7', STEEL = [0.95, 0.95, 0.94], BRIGHT = [1.12, 1.13, 1.11], NICKEL = '#a99d8d', INK = '#17191b';
 export const IVORY = '#f7f2e7'; // PET 가구문
-export const metre = (t, [a, b, c, d]) => [(a - t.o[0]) * K, (b - t.o[1]) * K, (c - t.o[0]) * K, (d - t.o[1]) * K];
 const inr = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
 // r 자리에 f 쪽을 앞(+z)으로 두고 그린다. fn(폭, 깊이)
 const stand = (g, t, r, f, fn) => { const [a, b, c, d] = metre(t, r), sw = f === 'l' || f === 'r'; g.at((a + c) / 2, 0, (b + d) / 2, TURN[f], () => fn(sw ? d - b : c - a, sw ? c - a : d - b)); };
@@ -94,7 +93,7 @@ export function fixtures({ t, g, lid, opt, solid, room, hit }) {
     const wl = wallAt[F.hood], cy = (F.cook[1] + F.cook[3]) / 2, far = wl + (s * 0.48) / K, hw = (box ? 0.23 : 0.45) / K; hit([Math.min(wl, far), cy - hw, Math.max(wl, far), cy + hw], 1.6, CEIL); // 카메라가 후드 속으로 들어가지 않게
   }
   // 냉장고장: 거실 쪽 끝부터 키큰장(또는 홈바형 수납장), 냉장고 자리 순서
-  hit(F.fridge.r, 0, CEIL); stand(g, t, F.fridge.r, F.fridge.f, (w, d) => {
+  hit(F.fridge.r, 0, CEIL, { bay: opt.fridge === 'none' }); stand(g, t, F.fridge.r, F.fridge.f, (w, d) => {
     const h = CEIL - 0.02, z = d / 2, v = opt.fridge, W = w - 0.04, C = 0.6; for (const x of [-w / 2, w / 2 - 0.02]) g.box('soft', x, 0, -z, x + 0.02, h, z, IVORY); g.box('soft', -w / 2, 0, -z, w / 2, h, -z + 0.02, '#ddd6ca');
     const draw = {
       tall: (p) => { g.box('soft', -p / 2, 0, -z, p / 2, h, z - 0.02, '#cfc8bc'); fronts(g, p, z, 0.06, h, IVORY, 0.5); },
@@ -194,11 +193,11 @@ export function furnish({ t, g, hit }) {
   t.furn.forEach(([k, a, b, c, d, f = 'd'], i) => { const r = [a, b, c, d]; if (k === 'dining') { const [x0, z0, x1, z1] = metre(t, r); return dining(x0, z0, x1, z1, f, r); } stand(g, t, r, f, (w, dd) => one[k](w, dd, r, f, i)); });
   function bed(w, L, r, f, i, single) {
     hit(r, 0, 0.5); const h = -L / 2, tint = single ? ['#d5dcd3', '#a9b8a9', '#e9efe8'] : ['#dccfba', '#bba98d', '#f3eee4']; g.rbox('fabric', -w / 2, 0.08, h + 0.05, w / 2, 0.3, L / 2, 0.035, tint[0]); g.rbox('fabric', -w / 2, 0, h, w / 2, single ? 0.82 : 1.0, h + 0.09, 0.035, tint[0]); for (const s of [-1, 1]) leg(g, s * (w / 2 - 0.08), L / 2 - 0.1, 0.1, OAK, 0.022);
-    g.rbox('soft', -w / 2 + 0.02, 0.28, h + 0.09, w / 2 - 0.02, 0.49, L / 2 - 0.02, 0.06, WHITE, 3); g.rbox('soft', -w / 2 - 0.012, 0.34, h + 0.62, w / 2 + 0.012, 0.545, L / 2 + 0.008, 0.055, tint[2], 3); g.rbox('soft', -w / 2 - 0.016, 0.4, h + 0.6, w / 2 + 0.016, 0.56, h + 0.86, 0.05, WHITE, 3); g.rbox('fabric', -w / 2 - 0.022, 0.38, L / 2 - 0.72, w / 2 + 0.022, 0.562, L / 2 - 0.3, 0.045, tint[1], 3);
+    g.rbox('soft', -w / 2 + 0.02, 0.28, h + 0.09, w / 2 - 0.02, 0.49, L / 2 - 0.02, 0.06, WHITE, 3); g.rbox('fabric', -w / 2 - 0.012, 0.34, h + 0.62, w / 2 + 0.012, 0.545, L / 2 + 0.008, 0.055, tint[2], 3); g.rbox('fabric', -w / 2 - 0.016, 0.4, h + 0.6, w / 2 + 0.016, 0.56, h + 0.86, 0.05, WHITE, 3); g.rbox('fabric', -w / 2 - 0.022, 0.38, L / 2 - 0.72, w / 2 + 0.022, 0.562, L / 2 - 0.3, 0.045, tint[1], 3);
     for (const x of single ? [0] : [-w / 4, w / 4]) { pillow(g, x, 0.6, h + 0.24, single ? 0.62 : 0.66, 0.2, 0.42, WHITE, 0.5); pillow(g, x, 0.63, h + 0.4, 0.42, 0.17, 0.36, tint[1], 0.85); }
   }
   function side(w, d, r) { hit(r, 0, 0.46); g.rbox('wood', -w / 2 + 0.01, 0.1, -d / 2, w / 2 - 0.01, 0.46, d / 2, 0.012, '#e8dac3'); g.box('wood', -w / 2 + 0.03, 0.27, d / 2, w / 2 - 0.03, 0.274, d / 2 + 0.002, '#a78f6e'); for (const s of [-1, 1]) for (const q of [-1, 1]) leg(g, s * (w / 2 - 0.04), q * (d / 2 - 0.04), 0.1); lampStand(g, 0, 0.46, 0); }
-  function tv(w, d, r) { hit(r, 0, 0.42); g.rbox('wood', -w / 2, 0.14, -d / 2, w / 2, 0.4, d / 2 - 0.02, 0.01, '#ead9bf'); const n = 3; for (let i = 0; i < n; i++) g.box('gloss', -w / 2 + 0.02 + (i * (w - 0.04)) / n + 0.002, 0.16, d / 2 - 0.02, -w / 2 + 0.02 + ((i + 1) * (w - 0.04)) / n - 0.002, 0.38, d / 2 - 0.008, IVORY, 'n'); for (const s of [-1, 1]) leg(g, s * (w / 2 - 0.12), 0, 0.14, OAK, 0.02); g.rbox('gloss', -0.725, 0.62, -d / 2 + 0.015, 0.725, 1.45, -d / 2 + 0.05, 0.008, '#17191c'); g.box('gloss', -0.712, 0.634, -d / 2 + 0.05, 0.712, 1.437, -d / 2 + 0.0515, '#0f1113', 'n'); g.cyl('gloss', w / 2 - 0.25, 0.4, -0.02, 0.05, 0.065, 0.17, '#e4ddd0', 18); for (let i = 0; i < 6; i++) g.ball('soft', w / 2 - 0.25 + Math.cos(i * 1.7) * 0.06, 0.66 + (i % 3) * 0.05, -0.02 + Math.sin(i * 1.7) * 0.06, 0.035, 0.075, 0.03, i % 2 ? '#8fa37f' : '#a5b592', { rz: Math.cos(i * 1.7) * 0.5 }); g.rbox('soft', -w / 2 + 0.16, 0.4, -0.08, -w / 2 + 0.4, 0.43, 0.09, 0.004, '#cfc3b0', 1); g.rbox('soft', -w / 2 + 0.18, 0.43, -0.07, -w / 2 + 0.39, 0.452, 0.08, 0.004, '#a9b2a8', 1); }
+  function tv(w, d, r) { hit(r, 0, 0.42); g.rbox('wood', -w / 2, 0.14, -d / 2, w / 2, 0.4, d / 2 - 0.02, 0.01, '#ead9bf'); const n = 3; for (let i = 0; i < n; i++) g.box('gloss', -w / 2 + 0.02 + (i * (w - 0.04)) / n + 0.002, 0.16, d / 2 - 0.02, -w / 2 + 0.02 + ((i + 1) * (w - 0.04)) / n - 0.002, 0.38, d / 2 - 0.008, IVORY, 'n'); for (const s of [-1, 1]) leg(g, s * (w / 2 - 0.12), 0, 0.14, OAK, 0.02); g.rbox('gloss', -0.725, 0.62, -d / 2 + 0.015, 0.725, 1.45, -d / 2 + 0.05, 0.008, '#17191c'); g.box('glassy', -0.712, 0.634, -d / 2 + 0.05, 0.712, 1.437, -d / 2 + 0.0515, '#0c0d0f', 'n'); g.cyl('gloss', w / 2 - 0.25, 0.4, -0.02, 0.05, 0.065, 0.17, '#e4ddd0', 18); for (let i = 0; i < 6; i++) g.ball('soft', w / 2 - 0.25 + Math.cos(i * 1.7) * 0.06, 0.66 + (i % 3) * 0.05, -0.02 + Math.sin(i * 1.7) * 0.06, 0.035, 0.075, 0.03, i % 2 ? '#8fa37f' : '#a5b592', { rz: Math.cos(i * 1.7) * 0.5 }); g.rbox('soft', -w / 2 + 0.16, 0.4, -0.08, -w / 2 + 0.4, 0.43, 0.09, 0.004, '#cfc3b0', 1); g.rbox('soft', -w / 2 + 0.18, 0.43, -0.07, -w / 2 + 0.39, 0.452, 0.08, 0.004, '#a9b2a8', 1); }
   function sofa(w, d, r, f) {
     const c = '#efe7da', c2 = '#f4eee3', n = Math.max(2, Math.round((w - 0.36) / 0.78)), cw = (w - 0.34) / n, z = d / 2; hit(r, 0, 0.45); hit(backOf(r, f, 0.24), 0, 0.78); g.rbox('fabric', -w / 2, 0.07, -z, w / 2, 0.31, z - 0.02, 0.05, c, 3); g.rbox('fabric', -w / 2, 0.2, -z, w / 2, 0.76, -z + 0.2, 0.075, c, 3); for (const s of [-1, 1]) g.rbox('fabric', s > 0 ? w / 2 - 0.17 : -w / 2, 0.12, -z, s > 0 ? w / 2 : -w / 2 + 0.17, 0.58, z - 0.01, 0.07, c, 3);
     for (let i = 0; i < n; i++) { const x = -w / 2 + 0.17 + i * cw; g.rbox('fabric', x + 0.004, 0.28, -z + 0.17, x + cw - 0.004, 0.46, z, 0.055, c2, 3); g.rbox('fabric', x + 0.01, 0.44, -z + 0.15, x + cw - 0.01, 0.8, -z + 0.33, 0.075, c2, 3); } for (const s of [-1, 1]) for (const q of [-1, 1]) leg(g, s * (w / 2 - 0.1), q * (z - 0.1), 0.08, '#8a7357', 0.022);
@@ -216,8 +215,25 @@ export function furnish({ t, g, hit }) {
     { g.box('wood', -w / 2 + 0.04, 1.5, -z, w / 2 - 0.04, 1.525, -z + 0.2, '#ecdcc1'); let x = -w / 2 + 0.08; for (let i = 0; i < 9; i++) { const bw = 0.022 + ((i * 7) % 5) * 0.006, bh = 0.17 + ((i * 5) % 4) * 0.022; g.box('soft', x, 1.525, -z + 0.02, x + bw, 1.525 + bh, -z + 0.16, ['#c8b89e', '#9fae9f', '#e9e2d4', '#8d979c', '#d8c4a8'][i % 5]); x += bw + 0.003; } }
   }
   function plant(w, d, r, f, i) { const s = i % 2 ? 0.86 : 1, R = rng(i * 13 + 5); hit([r[0] + 3, r[1] + 3, r[2] - 3, r[3] - 3], 0, 0.9); g.cyl('gloss', 0, 0, 0, 0.1 * s, 0.135 * s, 0.26 * s, '#ece6da', 24); g.cyl('soft', 0, 0.255 * s, 0, 0.125 * s, 0.125 * s, 0.01, '#6b5a47', 20); g.cyl('wood', 0, 0.2, 0, 0.014, 0.01, 0.75 * s, '#8a6f50', 8); for (let k = 0; k < 15; k++) { const a = k * 2.4 + R(), e = 0.35 + R() * 0.75, y = (0.62 + (k / 15) * 0.62) * s, q = (0.1 + R() * 0.12) * s; g.at(Math.cos(a) * q, y, Math.sin(a) * q, -a, () => g.ball('soft', 0.05, 0, 0, 0.13 * s, 0.012, 0.052 * s, ['#7f9a6b', '#94ad7d', '#6d8a5f'][k % 3], { rz: e - 0.5 })); } }
-  { // 소파 뒤 그림
+  if (t.fix) { // 소파 뒤 그림. 내 가구 한 점(piece)을 그릴 때는 걸지 않는다
     const S = t.furn.find((q) => q[0] === 'sofa'), side = WAY[S[5]], hz = side === 'n' || side === 's', o = hz ? 0 : 1, at = (x) => (x - t.o[1 - o]) * K, back = { l: S[3] + 2, r: S[1] - 2, u: S[4] + 2, d: S[2] - 2 }[S[5]]; picture(g, side, at(back), ((S[1 + o] + S[3 + o]) / 2 - t.o[o]) * K, 1.42, 1.1, 0.62, 1);
   }
 }
 const backOf = ([a, b, c, d], f, m) => { const q = m / K; return f === 'l' ? [c - q, b, c, d] : f === 'r' ? [a, b, a + q, d] : f === 'u' ? [a, d - q, c, d] : [a, b, c, b + q]; };
+
+// ── 내 가구 한 점 ── 가운데 바닥이 원점이고 앞이 +z. 크기는 m. 소파·침대·식탁·테이블은 위의 예시 가구를 넣은 크기에 맞춰 늘인다
+const TALL = { sofa: 0.8, bed: 1, sbed: 0.82, table: 0.38 };
+export function piece(g, kind, w, d, h) {
+  const k = kind === 'bed' && w < 1.35 ? 'sbed' : kind, s = w / 2, z = d / 2, F = 0.02;
+  if (TALL[k]) { const m = g.m; g.m = (m ? m.clone() : new Matrix4()).scale(new Vector3(1, h / TALL[k], 1)); furnish({ t: { o: [0, 0], furn: [[k, -s / K, -z / K, s / K, z / K]] }, g, hit() {} }); g.m = m; return; }
+  const body = (col, mt = 'soft', y = F) => g.box(mt, -s, y, -z, s, h, z - 0.02, col), rows = (list, n, col, mt = 'gloss') => { for (let i = 0; i < n; i++) for (const [a, b] of list) g.box(mt, -s + (i * w) / n + 0.003, a * h + 0.003, z - 0.02, -s + ((i + 1) * w) / n - 0.003, b * h - 0.003, z, col, 'n'); }; // 앞면을 칸마다 나눈 문짝
+  if (k === 'fridge') { body('#cbc9c2'); rows([[0.03, 0.42], [0.42, 1]], w > 0.75 ? 2 : 1, '#cfccc4'); } else if (k === 'kimchi') { body('#cbc9c2'); rows([[0.03, 0.27], [0.27, 0.5], [0.5, 1]], 1, '#c4c0b7'); }
+  else if (k === 'dining') { const n = Math.max(1, Math.round(w / 0.62)); g.rbox('wood', -s, h - 0.04, -z, s, h, z, 0.015, '#e7d3b3'); for (const x of [-1, 1]) for (const q of [-1, 1]) leg(g, x * (s - 0.06), q * (z - 0.06), h - 0.04, '#cfb48c', 0.026); if (h > 0.6 && d > 0.5) for (const q of [-1, 1]) for (let i = 0; i < n; i++) chair(g, ((i + 0.5) / n - 0.5) * w, q * (z - 0.12), q > 0 ? Math.PI : 0, i % 2 ? LINEN : '#d3d8cf'); }
+  else if (k === 'washer' || k === 'tower') { const n = h > 1.4 ? 2 : 1, e = h / n, q = Math.min(s, e / 2) * 0.72; for (let i = 0; i < n; i++) { g.rbox('gloss', -s, i * e + 0.01, -z, s, (i + 1) * e, z - 0.02, 0.02, '#f6f5f1'); g.cyl('gloss', 0, i * e + e * 0.44, z - 0.02, q, q, 0.02, '#c5c8c8', 32, { rx: H90 }); g.cyl('gloss', 0, i * e + e * 0.44, z - 0.008, q * 0.84, q * 0.84, 0.016, '#2b3034', 32, { rx: H90 }); g.box('gloss', -s + 0.03, (i + 0.87) * e, z - 0.02, s - 0.03, (i + 0.96) * e, z - 0.016, '#33383b'); } }
+  else if (k === 'closet') { body('#cfc8bc'); fronts(g, w, z, 0.05, h, IVORY, 0.45); }
+  else if (k === 'drawer' || k === 'tv') { const n = k === 'tv' ? 1 : Math.max(2, Math.round(h / 0.26)); body('#e3d0b0', 'wood', 0.08); rows(Array.from({ length: n }, (_, i) => [0.1 + (i * 0.88) / n, 0.1 + ((i + 1) * 0.88) / n]), Math.max(1, Math.round(w / 0.6)), IVORY); for (const x of [-1, 1]) for (const q of [-1, 1]) leg(g, x * (s - 0.05), q * (z - 0.06), 0.08); }
+  else if (k === 'desk') { g.rbox('wood', -s, h - 0.03, -z, s, h, z, 0.01, '#ecdcc1'); g.box('gloss', s - 0.36, 0.06, -z + 0.02, s - 0.02, h - 0.04, z - 0.03, IVORY); for (const q of [-1, 1]) leg(g, -s + 0.05, q * (z - 0.05), h - 0.03, OAK, 0.02); if (w > 0.8 && h > 0.6) chair(g, -w * 0.14, z - 0.06, Math.PI, '#b9c4b8'); }
+  else if (k === 'shelf') { const n = Math.max(1, Math.round(h / 0.36)), t = 0.02; for (const x of [-s, s - t]) g.box('wood', x, 0, -z, x + t, h, z, '#e3d0b0'); g.box('wood', -s, 0, -z, s, h, -z + 0.01, '#dcc7a8'); for (let i = 0; i <= n; i++) { const y = (i * (h - t)) / n; g.box('wood', -s, y, -z, s, y + t, z, '#e8d7ba'); if (i < n) for (let x = -s + 0.05, j = i * 3; x < s - 0.12 - (i % 2) * w * 0.3; j++) { const b = 0.022 + ((j * 7) % 5) * 0.006; g.box('soft', x, y + t, -z + 0.02, x + b, y + t + Math.min((h / n) * 0.8, 0.17 + ((j * 5) % 4) * 0.022), Math.min(z - 0.02, -z + 0.2), ['#c8b89e', '#9fae9f', '#e9e2d4', '#8d979c', '#d8c4a8'][j % 5]); x += b + 0.003; } } }
+  else if (k === 'crib') { const y = h * 0.42; g.rbox('soft', -s + 0.03, y - 0.1, -z + 0.03, s - 0.03, y, z - 0.03, 0.03, WHITE); g.rbox('fabric', -s + 0.04, y - 0.04, -z + 0.035, s * 0.3, y + 0.03, z - 0.035, 0.025, '#d5dcd3'); for (const q of [-1, 1]) { for (const u of [0.08, h - 0.04]) { g.box('wood', -s, u, q * (z - 0.0125) - 0.0125, s, u + 0.04, q * (z - 0.0125) + 0.0125, OAK); g.box('wood', q * (s - 0.0125) - 0.0125, u, -z, q * (s - 0.0125) + 0.0125, u + 0.04, z, OAK); } for (let x = -s + 0.07; x < s - 0.04; x += 0.085) g.box('wood', x, 0.1, q * (z - 0.0125) - 0.006, x + 0.014, h - 0.03, q * (z - 0.0125) + 0.006, OAK, 'ud'); for (const x of [-1, 1]) leg(g, x * (s - 0.02), q * (z - 0.02), h, OAK, 0.02); } }
+  else g.rbox('soft', -s, 0, -z, s, h, z, Math.min(0.03, s / 2, z / 2, h / 2), '#d9d2c4');
+}

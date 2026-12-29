@@ -2,18 +2,19 @@
 import { useSyncExternalStore } from 'react';
 import { tidy, TYPES, unpack } from './data/options.js';
 
-const now = new Date(), xmas = now.getMonth() === 11 ? now.getDate() > 14 : now.getMonth() === 0 && now.getDate() < 7; // 연말에는 눈 오는 단지로 시작한다
+const now = new Date(), xmas = now.getMonth() === 11 && now.getDate() > 14 && now.getDate() < 29; // 12월 15~28일에는 트리가 선 눈 오는 단지로, 29일부터는 새해 광장으로 시작한다
 const KEY = 'wangsuk-opt', kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } })(), type = TYPES.includes(kept?.t) ? kept.t : 'A'; // 이 기기에 저장해 둔 인테리어 옵션 { t: 타입, 옵션들 }
 // 같이 걷기: 서버 주소 없이 지으면 통째로 숨는다. st는 wait 연결 중, on 이어짐, full 자리 없음, alone 연결 안 됨
 const net = { st: 'wait', n: 0, name: '', say: 0, hid: false, chat: false, ear: 0, shut: 0, log: [], fresh: 0, last: null };
 let s = {
-  ready: false, load: 0, loadText: '단지를 짓는 중', fail: '', screen: 'start', fade: false, notice: false, help: false, tab: 'go', panel: matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches, map: true,
+  ready: false, load: 0, loadText: '단지를 짓는 중', fail: '', lost: false, screen: 'start', fade: false, notice: false, how: false, help: false, tab: 'go', panel: matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches, map: true,
   char: 'man', time: 'day', snow: xmas, view: 'walk', fp: false, sound: true, thumbs: {},
   sel: { dong: '1703', floor: 12, type, line: { A: 3, B: 1, C: 2 }[type] }, // 누구의 집도 아닌 예시값
   opt: tidy(kept), cat: 'floor', // 고른 인테리어 옵션(options.js), 인테리어 탭에서 펼친 묶음
   got: unpack(location.hash.slice(1)), mine: null, // got: 링크로 받은 옵션 { type, opt }, mine: 받은 옵션을 보는 동안 따로 둔 내 옵션
   net: import.meta.env.VITE_ONLINE_URL ? net : null, talk: false, // n 접속 인원, name 내 이름, say 지금 하는 인사말, hid 남에게 안 보이는 곳에 있는지, chat 채팅이 되는 서버인지, ear 내 말이 들리는 이웃 수, shut 말을 숨긴 이웃 수, log 주고받은 말(이 화면에만 있다), fresh 안 읽은 글 수, last 방금 들은 말. talk: 채팅 창 (play/online.js, Meet.jsx)
   fun: null, // 놀이터·라운지 같은 놀이 화면 (play/index.js)
+  fit: null, // 내 가구 놓아 보기의 지금 상태 { type, room, at: 고른 가구, list } (play/mine.js, Mine.jsx)
   ox: null, // 광장 OX 퀴즈의 지금 상태. 열리는 때가 아니면 null (play/ox.js)
   ny: null, // 새해 카운트다운과 불꽃놀이의 지금 상태 (play/newyear.js)
   toss: false, splat: 0, // 눈을 던질 수 있는지, 눈에 맞은 횟수(화면에 눈이 묻는다) (play/snowball.js)

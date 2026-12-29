@@ -4,6 +4,7 @@
 import * as D from '../data/site.js';
 import * as P from '../data/parking.js';
 import * as C from '../data/club.js'; import * as L from '../data/lounge.js';
+import { K } from '../data/units.js'; import { foot } from '../data/mine.js';
 import { AREA, MAP_SCALE, footprints } from './ground.js';
 import { canvas, FONT } from './kit.js';
 
@@ -49,7 +50,7 @@ export function unitPlan(u) { // 세대 안 좌표로 그리고, 좌우가 바�
   return { fit: true, name: `59${u.info.type} 평면도`, names: Object.entries(t.label).map(([n, [x, y]]) => [n, (X(x) - x0) * s, (y - y0) * s, /욕실|드레스|다용도|실외기|현관/.test(n)]), at: (x, z, a) => { const [px, py] = u.px(x, z), [d, e] = u.dir(Math.sin(a), -Math.cos(a)), k = mir ? -1 : 1; return [(X(px) - x0) * s, (py - y0) * s, Math.atan2(d * k, -e)]; }, cv: canvas(W, (y1 - y0) * s, (g) => {
     g.setTransform(mir ? -s : s, 0, 0, s, mir ? x1 * s : -x0 * s, -y0 * s); const R = ([a, b, c, d], col) => { g.fillStyle = col; g.fillRect(a, b, c - a, d - b); }; poly(g, t.outline); g.fillStyle = '#f1ebdd'; g.fill();
     for (const r of t.rooms) R(r.slice(2), TONE[r[1]]); const F = t.fix, soft = '#fbfaf6', edge = (r) => { g.strokeStyle = 'rgba(90,86,78,.45)'; g.lineWidth = 1.6; g.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); }; for (const r of [...F.counter, F.island, F.fridge.r, F.shoe.r, F.tub, ...F.closet, ...F.shelf, ...F.basin, ...F.toilet, ...(F.vanity ? [F.vanity.r] : []), ...(u.opt.bic ? [t.at.bic] : []), ...(u.opt.bar ? [t.at.bar] : [])]) { R(r, soft); edge(r); }
-    if (u.opt.furn) for (const [k, a, b, c, d] of t.furn) { R([a, b, c, d], { plant: '#a9c08a', sofa: '#ddd3c2', bed: '#dcd4c5', sbed: '#dcd4c5' }[k] || '#d9c7a8'); edge([a, b, c, d]); }
+    if (u.opt.furn) for (const [k, a, b, c, d] of t.furn) { R([a, b, c, d], { plant: '#a9c08a', sofa: '#ddd3c2', bed: '#dcd4c5', sbed: '#dcd4c5' }[k] || '#d9c7a8'); edge([a, b, c, d]); } for (const q of u.own) { const r = foot(q).map((v, i) => v / K + t.o[i % 2]); R(r, '#d9c7a8'); edge(r); }
     for (const w of t.walls) R(w, '#3f4649'); for (const w of t.shafts) R(w, '#6b7376'); if (u.opt.wall) R(t.variable, '#3f4649'); for (const r of [...(t.slide ? [t.slide.door] : []), ...(u.opt.entry !== 'none' ? [F.midDoor] : [])]) R(r, '#9fb4bd'); for (const w of t.win) { R(w, '#cfe2ea'); g.strokeStyle = '#7f9aa6'; g.lineWidth = 2; g.strokeRect(w[0], w[1], w[2] - w[0], w[3] - w[1]); } R(t.front.r, '#d7a869');
   }) };
 }

@@ -29,14 +29,14 @@ const col = (c) => new THREE.Color(c);
 export class Sky {
   constructor(scene, renderer, solo) { // solo: 스크린골프 화면 속 하늘처럼 앱 전체의 빛과 밝기는 건드리지 않는 하늘
     this.scene = scene; this.r = renderer; this.solo = solo;
-    const u = (this.u = { uTop: { value: col('#fff') }, uHor: { value: col('#fff') }, uLow: { value: col('#fff') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: col('#fff') }, uCl: { value: col('#fff') }, uCs: { value: col('#fff') }, uCover: { value: 0.5 }, uT: U.time, uNight: { value: 0 }, uN: { value: noise } });
-    const mt = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: `varying vec3 vD; uniform vec3 uTop,uHor,uLow,uSun,uSunC,uCl,uCs; uniform float uCover,uT,uNight; uniform sampler2D uN;
+    const u = (this.u = { uTop: { value: col('#fff') }, uHor: { value: col('#fff') }, uLow: { value: col('#fff') }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: col('#fff') }, uCl: { value: col('#fff') }, uCs: { value: col('#fff') }, uCover: { value: 0.5 }, uT: U.time, uNight: { value: 0 }, uN: { value: noise }, uK: { value: 1 } });
+    const mt = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: `varying vec3 vD; uniform vec3 uTop,uHor,uLow,uSun,uSunC,uCl,uCs; uniform float uCover,uT,uNight,uK; uniform sampler2D uN;
       float cl(vec2 p){ return texture2D(uN,p).r*.6+texture2D(uN,p*2.7+.3).r*.27+texture2D(uN,p*7.1+.7).r*.13; }
       void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); vec3 c=mix(uHor,uTop,pow(smoothstep(0.,.8,h),.6)); float s=max(dot(d,uSun),0.);
         c+=uSunC*(pow(s,1400.)*7.+pow(s,90.)*.22+pow(s,7.)*.13);
         if(uNight>.5&&d.y>.05){ vec2 g=vec2(atan(d.x,d.z)*70.,d.y*90.); vec2 f=fract(g)-.5,i=floor(g); float r=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5); c+=vec3(.75,.82,1.)*step(.985,r)*smoothstep(.12,.0,length(f))*.8; }
         if(d.y>0.){ vec2 p=d.xz/(d.y+.14)*.105+vec2(uT*.0007,uT*.00025); float n=cl(p),m=smoothstep(uCover,uCover+.2,n)*smoothstep(.015,.2,d.y); float n2=cl(p+uSun.xz*.022); vec3 k=mix(uCl,uCs,clamp((n2-uCover)*2.4,0.,1.)); c=mix(c,k,m*.9); }
-        c=mix(uLow,c,smoothstep(-.05,.015,d.y)); gl_FragColor=vec4(c,1.);
+        c=mix(uLow,c,smoothstep(-.05,.015,d.y)); gl_FragColor=vec4(c*uK,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });

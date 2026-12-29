@@ -2,28 +2,34 @@
 // 세대 안 좌표: x는 평면도 오른쪽, z는 평면도 아래쪽(미터). 좌우가 바뀐 세대는 x를 뒤집는다.
 import * as THREE from 'three';
 import * as D from '../data/site.js';
-import { planOf, K, CEIL, paneAt } from '../data/units.js';
+import { planOf, K, CEIL, metre, paneAt } from '../data/units.js';
+import { envOf, bayOf, solids as split, foot, kept, spin } from '../data/mine.js';
 import { fitOpt } from '../data/options.js';
 import { Geo, materials, dispose, label, FLOORS } from './kit.js';
 import { face, slabOn, wingRect, unitMatrix, MASS } from './towers.js';
-import { fixtures, furnish, segs, line, metre, IVORY } from './furniture.js';
+import { fixtures, furnish, piece, segs, line, IVORY } from './furniture.js';
+import { roomBox } from './room.js';
 import { sound } from '../sound.js';
 
 const DH = 2.1, OPP = { n: 's', s: 'n', e: 'w', w: 'e' }, WAY = { d: 's', u: 'n', r: 'e', l: 'w' }, TRIM = '#efe7da', WHITE = '#fbfaf6', ease = (t) => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+let built = 0; // 세대를 지은 횟수. 같은 집을 다시 지어도 방 비침(room.js)이 새로 담기게 한다
 const FLOOR = { live: 'live', bed: 'bed', wet: 'wet', entry: 'entry' };
 const FIN = { 거실: '#f3f0e9', 주방: '#f3f0e9', 복도: '#f3f0e9', 안방: '#f2ede3', 침실1: '#f4f2ec', 침실2: '#f4f2ec', 드레스룸: '#eeeae1', 현관: '#f1eee7', 현관팬트리: '#ece8df', 주방팬트리: '#ece8df', 욕실1: '#f3f2ee', 욕실2: '#e6e5e1', 다용도실: '#eeede9', 실외기실: '#e6e5e1' };
 const inr = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
 const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 // 바닥재: [거실·주방·복도, 침실]
 const LAY = { basic: ['basic', 'basic'], vinyl: ['vinyl', 'vinyl'], wide: ['wide', 'wide'], stone: ['stone', 'basic'], mix: ['stone', 'wide'] }, maps = {};
-function lay(key) { const { I } = materials(), [a, b] = LAY[key] || LAY.basic; for (const [m, n] of [[I.live, a], [I.bed, b]]) { const first = !m.map; m.map = maps[n] ||= FLOORS[n](); m.roughness = n === 'stone' ? 0.36 : 0.55; if (first) m.needsUpdate = true; } }
+function lay(key) { const { I } = materials(), [a, b] = LAY[key] || LAY.basic; for (const [m, n] of [[I.live, a], [I.bed, b]]) { const first = !m.map; m.map = maps[n] ||= FLOORS[n](); m.fin.value = m.map.fin; m.roughness = n === 'stone' ? 0.2 : 0.27; if (first) m.needsUpdate = true; } }
 
 export class UnitView {
   constructor(scene, space, dong, ln, floor, opt) {
     const info = (this.info = D.unitInfo(dong, ln)); Object.assign(this, { scene, S: space, floor, y: D.floorY(dong, floor, true), mir: info.place.m.endsWith('m'), leafs: {}, items: [] });
     this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.root.matrix.copy(unitMatrix(info, floor, false)); scene.add(this.root); this.pick(opt); this.build();
   }
-  pick(opt) { this.opt = fitOpt(opt, this.info.type); this.t = planOf(this.info.type, this.opt); lay(this.opt.floor); } // 이 타입에 없는 옵션은 기본으로 돌리고, 고른 옵션에 맞는 평면을 쓴다
+  pick(opt) { // 이 타입에 없는 옵션은 기본으로 돌리고, 고른 옵션에 맞는 평면을 쓴다
+    const q = (this.opt = fitOpt(opt, this.info.type)), mine = kept[this.info.type]; this.own = q.furn && !this.edit ? mine : []; q.furn &&= !this.edit && !mine.length; // 놓아 둔 내 가구가 있으면 예시 가구 대신 그것을 세운다. 옮기는 동안(edit)에는 play/mine.js가 따로 세운다
+    this.t = planOf(this.info.type, q); lay(q.floor);
+  }
   // ── 좌표 바꾸기 ──
   world(ux, uz) { return D.toWorld(this.info.wing, ...D.unitToWing(this.info.place, ux, uz)); }
   local(x, z) { return D.wingToUnit(this.info.place, ...D.toWing(this.info.wing, x, z)); }
@@ -31,11 +37,19 @@ export class UnitView {
   dir(dx, dz) { const [a, b] = this.local(0, 0), [c, d] = this.local(dx, dz); return [c - a, d - b]; }
   out(ux, uz) { const [a, b] = this.world(0, 0), [c, d] = this.world(ux, uz); return [c - a, d - b]; }
   rect(r) { return wingRect(this.info.place, metre(this.t, r)); }
-  hit(r, y0, y1, o) { return this.S.local(this.info.wing, ...this.rect(r), this.y + y0, this.y + y1, o); }
+  solid(rect, y0, y1, o) { return this.S.local(this.info.wing, ...rect, this.y + y0, this.y + y1, o); }
+  hit(r, y0, y1, o) { this.blocks.push(...split(metre(this.t, r), y0, y1, o?.bay && bayOf(this.t))); return this.solid(this.rect(r), y0, y1); } // 내 가구가 부딪히는 자리(blocks)로도 적어 둔다
+  env() { return envOf(this.t, this.opt, this.rooms, this.blocks); }
+  // 반사에 쓰는 지금 방의 네모. 거실과 주방은 트여 있어서 하나로 보고, 두 칸으로 나뉜 방은 큰 칸을 쓴다
+  box() {
+    const n = this.last || '거실', ldk = /^(거실|주방)$/.test(n), L = this.rooms.filter((q) => (ldk ? /^(거실|주방)$/.test(q.n) : q.n === n)).map((q) => this.rect(q.r)); if (!L.length) return null;
+    const [a, b, c, d] = ldk ? [0, 1, 2, 3].map((i) => Math[i < 2 ? 'min' : 'max'](...L.map((r) => r[i]))) : L.sort((p, q) => (q[2] - q[0]) * (q[3] - q[1]) - (p[2] - p[0]) * (p[3] - p[1]))[0];
+    return roomBox(this.info.wing, [a, b, c, d], this.y, CEIL, `${this.info.dong}|${this.info.line}|${this.floor}|${ldk ? '거실' : n}|${this.n}|${this.opt.floor}`);
+  }
   // ── 짓기 ──
-  clear() { for (const c of [...this.root.children]) dispose(c); this.items = []; this.slides = []; this.blade = null; this.S.h.clear(); this.S.boxes.length = this.S.surf.length = 0; }
+  clear() { for (const c of [...this.root.children]) dispose(c); this.items = []; this.blocks = []; this.slides = []; this.blade = null; this.S.h.clear(); this.S.boxes.length = this.S.surf.length = 0; }
   build() {
-    this.clear(); const { t, opt } = this, { I } = materials(), M = (r) => metre(t, r), lineOf = (r, s, q) => line(t, r, s, q.a, q.b);
+    this.clear(); this.n = ++built; const { t, opt } = this, { I } = materials(), M = (r) => metre(t, r), lineOf = (r, s, q) => line(t, r, s, q.a, q.b);
     const g = new Geo(), lid = new Geo(), cap = new Geo(), sh = new Geo(), th = new Geo(), solids = [...t.walls, ...t.shafts, ...(opt.wall ? [t.variable] : [])];
     const rooms = [...t.rooms, ...(opt.wall ? [] : [['침실1', 'bed', ...t.variable]])].map((r) => ({ n: r[0], z: r[1], r: r.slice(2) })); this.rooms = rooms;
     const holes = [...t.doors.map((d) => ({ d, r: d.r })), ...t.openings.map((r) => ({ r })), { r: t.front.r, front: true }];
@@ -85,6 +99,7 @@ export class UnitView {
       }
       { const F2 = t.fix.midDoor, [a, b, c, d] = M(F2); g.box('gloss', a, 0, b, c, 0.004, d, '#cfc8bc', 'nsewd'); } // 현관 디딤판
       fixtures({ t, g: th, lid, opt, solid, room: roomAt, hit: (...a) => this.hit(...a) }); if (opt.furn) furnish({ t, g: th, hit: (...a) => this.hit(...a) });
+      for (const q of this.own) { th.at(q.x, 0, q.z, spin(q.r), () => piece(th, q.k, q.w / 100, q.d / 100, q.h / 100)); this.solid(wingRect(this.info.place, foot(q)), 0, q.h / 100); }
       if (opt.mat) { const [a, b, c, d] = M(t.mat), n = 4, p = (d - b) / n; for (let i = 0; i < n; i++) th.rbox('soft', a, 0.002, b + i * p + 0.002, c, 0.034, b + (i + 1) * p - 0.002, 0.012, i % 2 ? '#e9e1d2' : '#f1ebdf'); }
       this.lampsOn(lid);
     });
@@ -112,7 +127,7 @@ export class UnitView {
   // 빛 지도 재료 (막대 안 좌표)
   light() {
     const t = this.t, opt = this.opt, o = { walls: [], soft: [], day: [], lamp: [], cove: [], open: [] }, R = (r) => this.rect(r); for (const r of [...t.walls, ...t.shafts, ...(opt.wall ? [t.variable] : [])]) o.walls.push(R(r)); for (const h of [...t.doors.map((d) => d.r), ...t.openings]) o.open.push(R(h));
-    const F = t.fix; for (const r of [...F.counter, F.island, F.fridge.r, F.shoe.r, F.tub, ...F.closet, ...F.shelf, ...(F.vanity ? [F.vanity.r] : []), ...(opt.bic ? [t.at.bic] : []), ...(opt.bar ? [t.at.bar] : [])]) o.soft.push(R(r)); if (opt.furn) for (const q of t.furn) if (q[0] !== 'plant') o.soft.push(R(q.slice(1, 5)));
+    const F = t.fix; for (const r of [...F.counter, F.island, F.fridge.r, F.shoe.r, F.tub, ...F.closet, ...F.shelf, ...(F.vanity ? [F.vanity.r] : []), ...(opt.bic ? [t.at.bic] : []), ...(opt.bar ? [t.at.bar] : [])]) o.soft.push(R(r)); if (opt.furn) for (const q of t.furn) if (q[0] !== 'plant') o.soft.push(R(q.slice(1, 5))); for (const q of this.own) o.soft.push(wingRect(this.info.place, foot(q)));
     for (const [a, b, c, d, s, , , kind] of t.win) if (kind !== 'louver') { const m = 9, r = s === 'n' ? [a, d - m, c, d + m] : s === 's' ? [a, b - m, c, b + m] : s === 'w' ? [c - m, b, c + m, d] : [a - m, b, a + m, d]; o.day.push([...R(r), { big: 1, mid: 0.96, small: 0.8 }[kind]]); }
     for (const [x, z, , r, v, dv] of this.spots()) { const q = r / K, k = R([x - q, z - q, x + q, z + q]); o.lamp.push([...k, v]); if (dv) o.day.push([...k, dv]); }
     if (opt.dress) for (const r of F.closet) { const k = R(r); o.lamp.push([...k, 0.8]); o.day.push([...k, 0.78]); } // 조명형 벽판넬의 선반 조명
@@ -132,7 +147,7 @@ export class UnitView {
         else { for (const z of [lo - 0.0008, hi]) g.box('gloss', W * 0.14, 0.2, z, W * 0.86, DH - 0.22, z + 0.0008, '#efe6d7'); for (const q of [-1, 1]) { const z = q > 0 ? hi : lo; g.box('metal', W - 0.085, 0.93, Math.min(z, z + q * 0.012), W - 0.035, 1.07, Math.max(z, z + q * 0.012), '#b7b0a4'); g.box('metal', W - 0.17, 0.99, Math.min(z + q * 0.03, z + q * 0.045), W - 0.05, 1.008, Math.max(z + q * 0.03, z + q * 0.045), '#b7b0a4'); g.box('metal', W - 0.066, 0.99, Math.min(z, z + q * 0.045), W - 0.052, 1.008, Math.max(z, z + q * 0.045), '#b7b0a4'); } }
         const G = g.build(I); G.position.set(px * m, 0, pz); this.root.add(G); return { G, be, sg };
       });
-      const open = this.leafs[n] ?? !/실외기실|현관팬트리/.test(n), [cx, cz] = this.world((x0 + x1) / 2, (z0 + z1) / 2), D1 = { n, L, t: open ? 1 : 0, open, c: [cx, cz], b: this.hit(r, 0, 2.1) }; this.swing(D1);
+      const open = this.leafs[n] ?? !/실외기실|현관팬트리/.test(n), [cx, cz] = this.world((x0 + x1) / 2, (z0 + z1) / 2), D1 = { n, L, t: open ? 1 : 0, open, c: [cx, cz], b: this.solid(this.rect(r), 0, 2.1) }; this.swing(D1);
       this.items.push({ p: [cx, this.y, cz], r: 1.25, text: () => `${n} 문 ${D1.open ? '닫기' : '열기'}`, act: () => { D1.open = !D1.open; this.leafs[n] = D1.open; sound.latch(); } }); return D1;
     });
   }

@@ -41,7 +41,7 @@ export function buildAround() {
   for (let i = 0; i < (LOW ? 190 : 380); i++) { const x = -560 + r() * 1070, q = river(x), up = r() < 0.5, z = up ? q[1] + 5 + r() * Math.max(1, q[2] - q[1] - 12) : q[3] + 6 + r() * Math.max(1, q[4] - q[3] - 11); if (!road(x, z, 17) && Math.hypot(x - 116, 0) > 5) put(x, z, 0.8 + r() * 0.6); }
   for (const l of LOTS) if (l.use === 'green') { const xs = l.p.map((q) => q[0]), zs = l.p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), n = ((x1 - x0) * (z1 - z0)) / (LOW ? 900 : 420); for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(x, z, l.p) && Math.abs(z - 335) > 22) put(x, z, 0.7 + r() * 0.5); } }
   for (const [w, p] of ROADS) along(p, LOW ? 26 : 15, (x, z, ux, uz) => { const q = river(x); if (z > q[1] && z < q[4]) return; for (const s of [-1, 1]) put(x - uz * s * (w / 2 - 1.2), z + ux * s * (w / 2 - 1.2), 0.72 + r() * 0.2); });
-  plant(root, 'far', far, O);
+  plant(root, 'far', far);
 
   const v = new THREE.Vector3();
   const cross = (a, b, p, hit) => p.some(([X, Z], i) => { const [x, z] = p[i ? i - 1 : p.length - 1], ex = X - x, ez = Z - z, dx = b.x - a.x, dz = b.z - a.z, q = dx * ez - dz * ex; if (Math.abs(q) < 1e-6) return false; const u = ((x - a.x) * ez - (z - a.z) * ex) / q, w = ((x - a.x) * dz - (z - a.z) * dx) / q; return u < 1 && w >= 0 && w <= 1 && hit(u); }); // 선분 ab가 외곽선 p를 지나는 곳마다 hit(ab 위의 비율)을 묻는다

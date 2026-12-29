@@ -51,9 +51,9 @@ const DEER = {
 };
 const DJ = [['torso', 'torso', 0, [0, 0.42, 0]], ['legL', 'leg', 0, [-0.082, 0.36, 0.15]], ['legR', 'leg', 0, [0.082, 0.36, 0.15]], ['backL', 'leg', 0, [-0.082, 0.36, -0.15]], ['backR', 'leg', 0, [0.082, 0.36, -0.15]], ['head', 'head', 'torso', [0, 0.27, 0.285]], ['eyes', 'eyes', 'head', [0, 0.075, 0]], ['nose', 'nose', 'head', [0, 0.04, 0.212]], ['tail', 'tail', 'torso', [0, 0.06, -0.245]]];
 
-function troupe(shapes, joints, n, mats, root, area) { // 같은 인형 n개. 부위마다 그리기 한 번
-  const mesh = {}, next = {}; for (const k in shapes) { const g = new Geo(); shapes[k](g); const [key] = g.parts.keys(), o = (mesh[k] = new THREE.InstancedMesh(g.geo(key), mats[key], n * joints.filter((j) => j[1] === k).length)); o.boundingSphere = area; o.receiveShadow = key === 'a'; o.name = 'crew'; next[k] = 0; root.add(o); }
-  const dolls = Array.from({ length: n }, (_, i) => {
+export function troupe(shapes, kinds, mats, root, area) { // 인형 여럿(kinds: 인형마다의 관절 목록). 부위마다 그리기 한 번. 설날의 양들(seol.js)도 쓴다
+  const mesh = {}, next = {}; for (const k in shapes) { const g = new Geo(); shapes[k](g); const [key] = g.parts.keys(), o = (mesh[k] = new THREE.InstancedMesh(g.geo(key), mats[key], kinds.flat().filter((j) => j[1] === k).length)); o.boundingSphere = area; o.receiveShadow = key === 'a'; o.name = 'crew'; next[k] = 0; root.add(o); }
+  const dolls = kinds.map((joints, i) => {
     const d = { root: new THREE.Object3D(), all: [], k: (i * 0.37 + 0.13) % 1 }; d.root.scale.setScalar(SIZE); for (const [name, k, up, p] of joints) { const o = (d[name] = new THREE.Object3D()); o.position.set(...p); (up ? d[up] : d.root).add(o); d.all.push([o, o.position.clone(), mesh[k], next[k]++]); }
     d.rest = () => { for (const [o, p] of d.all) { o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); } }; return d;
   });
@@ -86,17 +86,31 @@ export function bubble(root) { // 같이 걷기의 인사말과 채팅도 쓴다
   say.o = o; return say;
 }
 
-export function buildSanta(space, u) { // u: 트리와 함께 쓰는 빛 값
-  const root = new THREE.Group(), [cx, cz] = T.c, area = new THREE.Sphere(new V3(cx, 1, cz), 20), F = u.uNight;
-  const world = std({ roughness: 0.62, envMapIntensity: 0.6 }); world.onBeforeCompile = (s) => { // 트리 불빛을 셈할 때 쓰는 자리
+// ── 인형이 함께 쓰는 재질, 발밑 그림자, 움직임 ──
+export const skin = (u, fill = 0.42) => { // 광장 가운데의 불빛을 받는다
+  const world = std({ roughness: 0.62, envMapIntensity: 0.6 }); world.onBeforeCompile = (s) => { // 불빛을 셈할 때 쓰는 자리
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSw;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 q = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         q = instanceMatrix * q;
       #endif
       vSw = (modelMatrix * q).xyz; }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSw;');
-  };
-  const mats = { a: lit(world, u, 0.42), nose: basic({ toneMapped: false }) }, santas = troupe(SANTA, SJ, 7, mats, root, area), deers = troupe(DEER, DJ, 2, mats, root, area), [host, driver, jack, ...ring] = santas.dolls, [pal, rudolph] = deers.dolls;
+  }; return lit(world, u, fill);
+};
+export function feet(n, root, area) { // 그림자 지도는 움직이는 것을 담지 않는다
+  const dark = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-P / 2), new THREE.MeshBasicMaterial({ map: glowMap([[0, 'rgba(24,34,48,.62)'], [0.45, 'rgba(24,34,48,.4)'], [1, 'rgba(24,34,48,0)']]), transparent: true, depthWrite: false, toneMapped: false }), n), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new V3(0, 1, 0), at = new V3(), sz = new V3(); dark.boundingSphere = area; dark.renderOrder = 2; root.add(dark);
+  return { dark, shade: (i, x, z, w, l, yaw, y = 0.058) => dark.setMatrixAt(i, m4.compose(at.set(x, y + i * 0.0006, z), q4.setFromAxisAngle(UP, yaw), sz.set(w, 1, l))) };
+}
+export const turn = (d, to, dt, k = 7) => { d.yaw ??= to; d.yaw += atan2(sin(to - d.yaw), cos(to - d.yaw)) * (1 - exp(-k * dt)); return d.yaw; }, put = (d, x, y, z, yaw) => { d.root.position.set(x, y, z); d.root.rotation.y = yaw; };
+export const bounce = (d, t, high = 0.09, beat = 1.9) => { // 통통 뛰기: 내려앉을 때 살짝 눌리고, 눈을 깜박이고, 모자 끝이 흔들린다
+  d.rest(); const b = (t * beat + d.k) % 1, h = 4 * b * (1 - b), q = max(0, 1 - min(b, 1 - b) / 0.16); d.torso.scale.set(1 + 0.06 * q, 1 - 0.1 * q, 1 + 0.06 * q); d.eyes.scale.y = (t * 0.31 + d.k * 0.7) % 1 < 0.035 ? 0.1 : 1; d.head.rotation.z = 0.09 * sin(t * beat * P + d.k * 6); if (d.tip) d.tip.rotation.z = 0.28 * sin(t * beat * P + d.k * 6 - 0.7); if (d.armR) { d.legL.rotation.x = -0.45 * h; d.legR.rotation.x = 0.35 * h; } return high * h;
+}, waveBoth = (d, t) => { const w = 0.42 * sin(t * 9.5); d.armR.rotation.z = 2.45 + w; d.armL.rotation.z = -2.45 + w; };
+export const look = (d, x, z, lim) => { const a = atan2(x - d.root.position.x, z - d.root.position.z) - d.root.rotation.y, q = atan2(sin(a), cos(a)); return max(-lim, min(lim, q)); };
+export const spot = ([x, z], text, act) => ({ p: [x, 0, z], r: 2.3, aim: () => [x, 0, z], text, act });
+
+export function buildSanta(space, u) { // u: 트리와 함께 쓰는 빛 값
+  const root = new THREE.Group(), [cx, cz] = T.c, area = new THREE.Sphere(new V3(cx, 1, cz), 20), F = u.uNight;
+  const mats = { a: skin(u), nose: basic({ toneMapped: false }) }, santas = troupe(SANTA, Array(7).fill(SJ), mats, root, area), deers = troupe(DEER, Array(2).fill(DJ), mats, root, area), [host, driver, jack, ...ring] = santas.dolls, [pal, rudolph] = deers.dolls;
 
   // 썰매와 고삐, 옆면 글씨. 루돌프는 같은 원 위에서 조금 앞에 선다
   const LEAD = 1.98 / RING, sg = new Geo(), lead = [-RING * (1 - cos(LEAD)), RING * sin(LEAD)]; sleigh(sg); for (const s of [-1, 1]) { const q = [lead[0] + s * 0.17, 0.52, lead[1] - 0.02]; rod(sg, [s * 0.16, 0.86, 0.32], [s * 0.2, 0.92, 0.92], 0.009, '#6b3f26'); rod(sg, [s * 0.2, 0.92, 0.92], q, 0.009, '#6b3f26'); rod(sg, [s * 0.3, 0.36, 0.95], [q[0], 0.44, q[2]], 0.014, GOLD); }
@@ -104,9 +118,8 @@ export function buildSanta(space, u) { // u: 트리와 함께 쓰는 빛 값
   // 산타가 튀어나오는 상자의 뚜껑. 상자는 tree.js에서 다른 선물과 함께 그린다
   const lg = new Geo(); lg.rbox('a', -0.52, 0, 0, 0.52, 0.13, 1.04, 0.03, '#1f6a4c'); lg.box('a', -0.075, -0.004, -0.006, 0.075, 0.136, 1.046, '#f1cf62'); lg.box('a', -0.526, -0.004, 0.445, 0.526, 0.136, 0.595, '#f1cf62'); for (const s of [-1, 1]) lg.ball('a', s * 0.12, 0.2, 0.52, 0.14, 0.07, 0.075, '#f1cf62', { ...LO, rz: s * 0.5 }); const lid = lg.build(mats, { cast: false }), popYaw = atan2(PLAZA[1] - POP[0], PLAZA[2] - POP[1]); lid.position.set(POP[0] - sin(popYaw) * 0.52, 0.8, POP[1] - cos(popYaw) * 0.52); lid.rotation.order = 'YXZ'; root.add(lid);
 
-  // 발밑 그림자(그림자 지도는 움직이는 것을 담지 않는다)와 썰매 자국, 빛나는 코
-  const all = [...santas.dolls, ...deers.dolls], dark = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-P / 2), new THREE.MeshBasicMaterial({ map: glowMap([[0, 'rgba(24,34,48,.62)'], [0.45, 'rgba(24,34,48,.4)'], [1, 'rgba(24,34,48,0)']]), transparent: true, depthWrite: false, toneMapped: false }), all.length + 1), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new V3(0, 1, 0), at = new V3(), sz = new V3(); dark.boundingSphere = area; dark.renderOrder = 2; root.add(dark);
-  const shade = (i, x, z, w, l, yaw, y = 0.058) => dark.setMatrixAt(i, m4.compose(at.set(x, y + i * 0.0006, z), q4.setFromAxisAngle(UP, yaw), sz.set(w, 1, l)));
+  // 발밑 그림자와 썰매 자국, 빛나는 코
+  const all = [...santas.dolls, ...deers.dolls], { dark, shade } = feet(all.length + 1, root, area), at = new V3();
   const trail = new THREE.MeshBasicMaterial({ color: '#7f93ad', transparent: true, opacity: 0.3, depthWrite: false }); for (const s of [-0.31, 0.31]) { const o = new THREE.Mesh(new THREE.RingGeometry(RING + s - 0.03, RING + s + 0.03, 96).rotateX(-P / 2), trail); o.position.set(cx, 0.056, cz); o.renderOrder = 1; root.add(o); }
   const glow = glowMap([[0, 'rgba(255,120,90,.95)'], [0.22, 'rgba(255,60,36,.5)'], [0.55, 'rgba(255,40,24,.12)'], [1, 'rgba(255,30,20,0)']]), noses = deers.dolls.map(() => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); o.renderOrder = 6; root.add(o); return o; });
 
@@ -114,14 +127,10 @@ export function buildSanta(space, u) { // u: 트리와 함께 쓰는 빛 값
   const body = (x, z, r, l = r) => { const b = space.box(cx, cz, 18, 18, 0, 0, 3, { see: true }); Object.assign(b, { x, z, hx: r, hz: l }); return b; }, hit = { host: body(...HELLO[0], 0.24), pal: body(...HELLO[1], 0.2, 0.34), cart: body(cx, cz, 0.44, 1), rudolph: body(cx, cz, 0.18, 0.42), pop: body(...POP, 0.55), ring: body(...SNOWMAN, 1) }, follow = (b, x, z, yaw) => { b.x = x; b.z = z; b.c = cos(yaw); b.s = -sin(yaw); }; follow(hit.pop, ...POP, popYaw); hit.ring.rad = DANCE + 0.28; hit.ring.hx = hit.ring.hz = 0.9;
 
   // ── 움직임 ──
-  const turn = (d, to, dt, k = 7) => { d.yaw ??= to; d.yaw += atan2(sin(to - d.yaw), cos(to - d.yaw)) * (1 - exp(-k * dt)); return d.yaw; }, put = (d, x, y, z, yaw) => { d.root.position.set(x, y, z); d.root.rotation.y = yaw; };
-  const bounce = (d, t, high = 0.09, beat = 1.9) => { // 통통 뛰기: 내려앉을 때 살짝 눌리고, 눈을 깜박이고, 모자 끝이 흔들린다
-    d.rest(); const b = (t * beat + d.k) % 1, h = 4 * b * (1 - b), q = max(0, 1 - min(b, 1 - b) / 0.16); d.torso.scale.set(1 + 0.06 * q, 1 - 0.1 * q, 1 + 0.06 * q); d.eyes.scale.y = (t * 0.31 + d.k * 0.7) % 1 < 0.035 ? 0.1 : 1; d.head.rotation.z = 0.09 * sin(t * beat * P + d.k * 6); if (d.tip) { d.tip.rotation.z = 0.28 * sin(t * beat * P + d.k * 6 - 0.7); d.legL.rotation.x = -0.45 * h; d.legR.rotation.x = 0.35 * h; } return high * h;
-  }, waveBoth = (d, t) => { const w = 0.42 * sin(t * 9.5); d.armR.rotation.z = 2.45 + w; d.armL.rotation.z = -2.45 + w; }, gallop = (d, ph, k) => { [['legL', 0], ['legR', 0.5], ['backL', 3.3], ['backR', 3.8]].forEach(([n, o]) => { d[n].rotation.x = 0.85 * k * sin(ph + o); }); d.torso.rotation.x = 0.07 * k * sin(ph + 1); return 0.07 * k * abs(sin(ph / 2 + 0.6)); };
-  const look = (d, x, z, lim) => { const a = atan2(x - d.root.position.x, z - d.root.position.z) - d.root.rotation.y, q = atan2(sin(a), cos(a)); return max(-lim, min(lim, q)); };
+  const gallop = (d, ph, k) => { [['legL', 0], ['legR', 0.5], ['backL', 3.3], ['backR', 3.8]].forEach(([n, o]) => { d[n].rotation.x = 0.85 * k * sin(ph + o); }); d.torso.rotation.x = 0.07 * k * sin(ph + 1); return 0.07 * k * abs(sin(ph / 2 + 0.6)); };
   const says = { host: bubble(root), pal: bubble(root), driver: bubble(root), jack: bubble(root) }; const tint = new THREE.Color(); let t = 0, joy = 0, pat = 0, talk = 0, trot = 0, first = true;
   const ouch = bubble(root), snow = { d: null, t: 0 }; // 눈싸움에서 맞은 산타와 맞은 뒤 지난 시간 (play/snowball.js)
-  const cheer = () => { joy = 1; sound.bells(); }, stroke = () => { pat = 1; sound.jingle(0.8); }, spot = ([x, z], text, act) => ({ p: [x, 0, z], r: 2.3, aim: () => [x, 0, z], text, act });
+  const cheer = () => { joy = 1; sound.bells(); }, stroke = () => { pat = 1; sound.jingle(0.8); };
 
   function tick(dt, p, near, cam) { // p: 플레이어 자리, near: 걸어 다니는 중인지
     if (!first && hypot(cam.position.x - cx, cam.position.z - cz) > 130) return; first = false; dt = min(dt, 0.1); t += dt; joy = max(0, joy - dt / 1.5); pat = max(0, pat - dt / 1.8); const N = F.value, far = (x, z) => (near ? hypot(p.x - x, p.z - z) : 99), leap = 4 * joy * (1 - joy), spin = PI2 * S(1 - joy, 0, 0.75) * (joy > 0), ux = cos(WAY), uz = sin(WAY); mats.nose.color.setScalar(1.05 + 0.35 * N + 0.6 * pat); trail.color.set('#7f93ad').multiplyScalar(1 - 0.62 * N); if (N) U.glow.value.add(tint.copy(u.uCast.value).multiplyScalar(0.62 * N * exp(-max(0, hypot(p.x - cx, p.z - cz) - 7) * 0.1))); // 플레이어도 트리 불빛을 받는다

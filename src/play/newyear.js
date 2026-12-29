@@ -13,7 +13,8 @@ export default class NewYear {
   constructor(sim) { const try_ = new URLSearchParams(location.search).has('ny'); Object.assign(this, { sim, at: try_ ? Date.now() + 40000 : ZERO, timed: try_, last: '', off: false, dark: 0, gaze: 0, hop: 0, was: null }); sim.ny = this; }
   now() { return this.sim.ox.now(); } // 시계 맞추기는 OX 퀴즈의 것을 함께 쓴다
   get loud() { return this.t > -LAST && this.t < SHOW; } // 이때는 캐럴을 멈춘다
-  go = { ny: () => { const S = this.sim, [x, z] = at(17.6 + random() * 5, (random() - 0.5) * 7); S.closeUnit(); S.area = 'site'; S.place(x, 0, z, atan2(LAWN.c[0] - x, z - LAWN.c[1]), 0.33); } };
+  go = { ny: () => { const S = this.sim, [x, z] = at(17.6 + random() * 5, random() * 5.5 - 0.7); S.closeUnit(); S.area = 'site'; S.place(x, 0, z, atan2(LAWN.c[0] - x, z - LAWN.c[1]), 0.33); } };
+  // 왼쪽(옆 -0.7 아래)에는 가로등이 있어 뒤 카메라와 불꽃 글자를 가린다
   close() { this.off = true; }
   look() { this.gaze = 3; } // 불꽃이 터지는 하늘을 올려다본다
   hello() { this.sim.meet?.say(8); }
@@ -40,7 +41,7 @@ export default class NewYear {
   }
   tilt(dt, view) { // 화면을 만지거나 걸으면 멈춘다
     const S = this.sim, e = 1 - exp(-2.4 * dt); this.gaze -= dt; if (S.pts.size || S.axes().some(Boolean)) { this.gaze = 0; return; }
-    if (view === 'walk' && S.area === 'site') { S.yaw = turn(S.yaw + turn(atan2(SKY[0] - S.p.x, S.p.z - SKY[1]) - S.yaw) * e); S.pitch += ((S.cam.aspect < 1 ? 0.94 : 1) - S.pitch) * e; }
+    if (view === 'walk' && S.area === 'site') { S.yaw = turn(S.yaw + turn(atan2(SKY[0] - S.p.x, S.p.z - SKY[1]) - S.yaw) * e); S.pitch += (1 - S.pitch) * e; }
     else if (S.area === 'unit' && (view === 'win' || view === 'walk')) S.pitch += (0.32 - S.pitch) * e;
     else if (view === 'drone') { S.orb.t.y += (88 - S.orb.t.y) * e; S.orb.el += (0.14 - S.orb.el) * e; S.orb.d += (300 - S.orb.d) * e; }
   }

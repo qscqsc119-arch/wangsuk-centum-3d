@@ -37,6 +37,9 @@ export const sound = {
     s.buffer = b; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.45; g.gain.value = 1.1 / Math.sqrt(n); s.connect(f).connect(g).connect(out); s.start(ac.currentTime + 0.3);
   },
   snow(v) { if (v > 0.03 && ready()) { air(0, 0.17, 0.42 * v, 1500, 480, 0.5); tone(150, 0, 0.08, 0.24 * v, 'sine', 58); } }, // 눈덩이가 퍽 부서진다
+  // 설날: 가야금처럼 튕기는 소리(음 번호는 솔라도레미솔라), 널이 땅을 치는 소리
+  pluck(list) { if (ready()) list.forEach((n, i) => { const f = [392, 440, 523.3, 587.3, 659.3, 784, 880][n], t = i * 0.13; tone(f * 1.02, t, 0.75, 0.13, 'triangle', f * 0.996); tone(f * 2.01, t, 0.3, 0.05, 'sawtooth'); tone(f * 3.02, t, 0.12, 0.03); }); },
+  plank(v) { if (v > 0.03 && ready()) { tone(210, 0, 0.09, 0.4 * v, 'triangle', 96); tone(88, 0, 0.16, 0.5 * v, 'sine', 48); air(0, 0.05, 0.18 * v, 900, 380, 0.8); } },
   // 새해: 마지막 10초, 0시의 큰 종, 불꽃이 솟는 소리와 터지는 소리(late초 뒤, sizzle이면 자글자글)
   count(n) { if (ready()) { const f = n > 3 ? 660 : 880; tone(f, 0, 0.22, 0.22, 'triangle'); tone(f * 2, 0, 0.12, 0.06); tone(120, 0, 0.18, 0.26, 'sine', 60); } },
   gong() { if (ready()) for (const [k, v, d] of [[1, 0.42, 6.5], [2.02, 0.2, 5], [2.41, 0.12, 4], [3.03, 0.09, 3], [4.22, 0.05, 2]]) tone(104 * k, 0, d, v); },

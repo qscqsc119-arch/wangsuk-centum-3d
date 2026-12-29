@@ -1,22 +1,35 @@
-// 같이 걷기 서버(Cloudflare Workers + Durable Object). 지금 접속한 사람은 모두 한곳에 있고, 받은 자리와 채팅을 서로에게 바로 전할 뿐 저장도 기록도 하지 않는다
+// 같이 걷기 서버(Cloudflare Workers + Durable Object). 지금 접속한 사람은 모두 한곳에 있고, 받은 자리와 채팅은 서로에게 바로 전할 뿐 저장도 기록도 하지 않는다
+// 남기는 것은 날마다 몇 기기가 들어왔고 어떤 오류가 몇 번 났는지 세는 숫자뿐이다 (src/data/tally.js). /count로 받아 /stats에서 보여 준다
 //   앱 → 서버  [캐릭터, 구역, x, y, z, 방향, 하는 일, 인사말, 왕관], 안 보일 때 [], 채팅 ["할 말"], 눈 던짐 [x, y, z, 빠르기 셋], 눈에 맞음 [던진 사람 번호]
 //   서버 → 앱  [0, 번호, 이름, 먼저 온 사람들, 채팅이 되는지] 들어옴 / [1, 움직임들] 하나하나는 [번호, 이름, …자리], 안 보이게 되면 [번호] / [3, 인원] 모두 몇 명 / [4, 번호, 이름, 할 말] 들릴 만큼 가까운 사람의 채팅 / [5, 번호, 던진 눈] / [6, 맞은 사람, 던진 사람]
 import { DurableObject } from 'cloudflare:workers';
 import { IDLE, MAX, RATE, clean, pick, word } from './rules.js';
 import { hears, pace } from '../src/data/chat.js';
 import { near, seen, snow } from '../src/data/snowball.js';
+import { kst, marks } from '../src/data/tally.js';
+import { page } from './stats.js';
 
 export default {
-  fetch(req, env) {
-    if (req.headers.get('Upgrade') !== 'websocket') return new Response('왕숙 한신더휴 센텀 미리 걷기의 같이 걷기 서버예요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  async fetch(req, env) {
+    const walk = req.headers.get('Upgrade') === 'websocket', { pathname } = new URL(req.url), room = env.ROOM.get(env.ROOM.idFromName('1'), { locationHint: 'apac' });
+    if (!walk && pathname === '/stats') return new Response(page(await room.report()), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
+    if (!walk && !(req.method === 'POST' && pathname === '/count')) return new Response('왕숙 한신더휴 센텀 미리 걷기의 같이 걷기 서버예요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     const from = req.headers.get('Origin') || ''; if (!env.ORIGINS.split(' ').includes(from) && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(from)) return new Response(null, { status: 403 }); // 다른 사이트가 끌어다 쓰지 못하게
-    return env.ROOM.get(env.ROOM.idFromName('1'), { locationHint: 'apac' }).fetch(req);
+    if (walk) return room.fetch(req); const size = +req.headers.get('content-length'), names = size > 0 && size < 500 ? marks(await req.text()) : []; if (names.length) await room.tally(names); return new Response(null, { status: 204 });
   },
 };
 
 const open = (w) => w.readyState === 1, send = (w, t) => { try { w.send(t); } catch { /* 막 끊긴 사람 */ } };
 export class Room extends DurableObject {
-  rate = new WeakMap(); threw = new Map(); chat = this.env.CHAT !== '0'; news = new Map(); timer = 0;
+  rate = new WeakMap(); threw = new Map(); chat = this.env.CHAT !== '0'; news = new Map(); timer = 0; cap = {};
+  // 세기: 날짜와 이름마다 숫자 하나. top을 주면 더하지 않고 그날 가장 큰 값을 남긴다. 세다가 문제가 생겨도 같이 걷기는 멈추지 않는다
+  put(name, top) {
+    const day = kst(), { cap } = this; if (cap.day !== day) this.cap = { day, n: 0, e: 0 }; if (this.cap.n++ > 40000) return; // 누가 마구 보내도 무료 한도(하루 10만 줄)를 다 쓰지 않게 막는다
+    try { const q = this.table(); q.exec(`INSERT INTO tally VALUES (?1, ?2, ?3) ON CONFLICT DO UPDATE SET n = ${top ? 'max(n, ?3)' : 'n + 1'}`, day, name.includes(':') && this.cap.e++ > 500 ? 'e::그 밖의 오류' : name, top || 1); } catch (e) { console.log(e.message); }
+  }
+  table() { const q = this.ctx.storage.sql; if (!this.made) { q.exec('CREATE TABLE IF NOT EXISTS tally (day TEXT, name TEXT, n INTEGER, PRIMARY KEY (day, name)) WITHOUT ROWID'); this.made = true; } return q; }
+  tally(names) { for (const k of names) this.put(k); }
+  report() { const q = this.table(); return { rows: q.exec('SELECT day, name, n FROM tally WHERE day > ?', kst(Date.now() - 14 * 864e5)).toArray(), ...q.exec("SELECT min(day) AS since, coalesce(sum(CASE name WHEN 'new' THEN n END), 0) AS [all] FROM tally").one() }; }
   fetch(req) {
     const [mine, ws] = Object.values(new WebSocketPair()), all = this.ctx.getWebSockets().filter(open).map((w) => w.deserializeAttachment()).filter(Boolean);
     if (all.length >= MAX) { ws.accept(); ws.close(4001, 'full'); return new Response(null, { status: 101, webSocket: mine }); }
@@ -43,5 +56,5 @@ export class Room extends DurableObject {
   bye(ws) { const me = ws.deserializeAttachment(); try { ws.close(); } catch { /* 이미 닫힘 */ } if (!me) return; ws.serializeAttachment(null); this.threw.delete(me.id); me.s = []; this.moved(me); this.count(ws); }
   moved(q) { this.news.set(q.id, q.s.length ? [q.id, q.n, ...q.s] : [q.id]); this.timer ||= setTimeout(() => { this.timer = 0; const m = [1, [...this.news.values()]]; this.news.clear(); this.tell(m); }, 50); } // 0.05초 동안 모인 움직임을 한 번에 보낸다. 한 명이 움직일 때마다 모두에게 보내면 60명부터 서버가 밀린다
   tell(m, not, who) { const t = JSON.stringify(m); for (const w of this.ctx.getWebSockets()) if (w !== not && open(w) && (!who || who(w.deserializeAttachment() || {}))) send(w, t); }
-  count(not) { const all = this.ctx.getWebSockets().filter((w) => w !== not && open(w)), t = JSON.stringify([3, all.length]); for (const w of all) send(w, t); }
+  count(not) { const all = this.ctx.getWebSockets().filter((w) => w !== not && open(w)), t = JSON.stringify([3, all.length]); for (const w of all) send(w, t); if (all.length > (this.cap.day === kst() ? this.cap.top || 0 : 0)) { this.put('peak', all.length); this.cap.top = all.length; } }
 }

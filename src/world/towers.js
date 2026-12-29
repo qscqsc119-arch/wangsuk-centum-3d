@@ -1,6 +1,6 @@
 // 4개 동 외관. 층마다 같은 모양을 인스턴싱으로 반복한다.
 import * as THREE from 'three';
-import facts from '../data/facts.json';
+import facts from '../data/facts.json' with { type: 'json' };
 import { UNITS, K, paneAt } from '../data/units.js';
 import { DONGS, DONG_IDS, STOREY, floorY, unitInfo, unitToWing, toWorld } from '../data/site.js';
 import { Geo, materials, label, tex, canvas, U, rng, LOW } from './kit.js';

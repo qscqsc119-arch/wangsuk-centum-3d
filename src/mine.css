@@ -1,0 +1,50 @@
+/* 인테리어 메뉴의 들어가는 줄 */
+.panel .gift.fit { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel .gift.fit button { flex: none; padding: 0 14px; }
+/* 내 가구 놓아 보기: 세대를 위에서 본 그림에 얹는 거리 선과 이름, 오른쪽(휴대폰은 아래) 창 */
+.rule { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.rule path { fill: none; stroke-linejoin: round; }
+.rule .bad, .rule .on.no { fill: rgba(194, 74, 47, .2); stroke: #c24a2f; stroke-width: 2; }
+.rule .on { fill: rgba(47, 111, 94, .1); stroke: var(--green); stroke-width: 3; }
+.rule .on.no { stroke-width: 3; }
+.rule .gap { stroke: var(--ink); stroke-width: 1.5; }
+.rule text { font-size: 12.5px; font-weight: 700; fill: var(--ink); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(255, 255, 255, .94); stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.rule .names text { font-weight: 600; stroke-width: 3.5px; }
+.panel.mine header { align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 8px 16px; }
+.mine h2 { font-size: 15px; }
+.mine header .main { width: auto; padding: 0 16px; font-size: 14px; }
+.mine .scroll { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.mine .scroll > * { flex: none; }
+.mine .seg { grid-template-columns: repeat(3, 1fr); }
+.mine .seg button { padding: 0 2px; font-size: 13px; letter-spacing: -.03em; }
+.mine .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.mine .kinds button { padding: 0 2px; text-align: center; font-size: 13px; letter-spacing: -.03em; }
+.mine .mini { padding: 0 4px; }
+.mine .why { padding: 8px 12px; border-radius: 8px; background: var(--mint); color: var(--deep); font-size: 13.5px; }
+.mine .why b { margin-right: 8px; }
+.mine .why.hm { background: #f6ecd8; color: #76500f; }
+.mine .why.no { background: #f5e2dd; color: #8c3a27; }
+.edit { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.edit > div { display: grid; gap: 6px; }
+.edit .acts button { font-size: 13px; }
+.size { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px; gap: 4px; }
+.size button { padding: 0; font-size: 17px; }
+.size label { display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 8px; border: 1px solid rgba(35, 40, 43, .28); border-radius: 8px; background: #fff; }
+.size label:focus-within { outline: 2px solid var(--green); outline-offset: -1px; border-color: transparent; }
+.size span { flex: none; font-size: 12.5px; color: var(--sub); }
+.size input { flex: 1; min-width: 0; width: 0; height: 100%; padding: 0 3px 0 4px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; } /* 16px보다 작으면 아이폰이 화면을 확대한다 */
+.size i { flex: none; font-size: 12px; font-style: normal; color: var(--sub); }
+.put { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.put .mini { flex: 1 0 100%; }
+.put button:not(.link) { padding: 0 11px; font-size: 13px; }
+.put .no { border-color: #c24a2f; color: #8c3a27; }
+.put .link { margin-left: 6px; font-size: 12.5px; }
+/* 휴대폰 세로: 방 이름과 가구를 한 줄에 더 많이 놓아 3D를 넓게 본다. 높이는 App.jsx의 FIT과 같게 */
+.sheet.mine { height: 338px; }
+.sheet.mine .scroll { padding: 10px 12px; gap: 8px; }
+.sheet.mine .seg { grid-template-columns: repeat(var(--n), 1fr); }
+.sheet.mine .seg button { font-size: 12.5px; }
+.sheet.mine .kinds { grid-template-columns: repeat(5, 1fr); }
+.sheet.mine .kinds button { font-size: 12.5px; letter-spacing: -.05em; }
+.sheet.mine .size { grid-template-columns: minmax(0, 1fr) 44px 44px; }
+@media (max-width: 899px), (pointer: coarse) { .size { grid-template-columns: minmax(0, 1fr) 44px 44px; } .edit { grid-template-columns: minmax(0, 1fr) 80px; } }
