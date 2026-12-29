@@ -5,7 +5,7 @@ import { UNITS, K, planOf } from '../src/data/units.js';
 import * as S from '../src/data/site.js';
 import { LOTS, USE, area, centre, demo, storeys } from '../src/data/around.js';
 import { schoolOf, place } from '../src/data/school.js';
-import { TYPES, CATS, OPTIONS, BASE, price, fitOpt, bill, total, pack, unpack, tidy } from '../src/data/options.js';
+import { TYPES, CATS, OPTIONS, BASE, PLAIN, price, fitOpt, bill, changed, most, total, pack, unpack, tidy } from '../src/data/options.js';
 import * as C from '../src/data/club.js';
 import { RECTS, overlap, coreRects } from '../src/data/parking.js';
 import { LIVES, gap, slack, fresh, flow, press, cue, spot, pulse } from '../src/beat.js';
@@ -327,6 +327,12 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   const own = LOTS.filter(schoolOf); assert.deepEqual(own.map((l) => schoolOf(l).id).sort(), ['ele', 'kid']);
   for (const l of own) { const s = schoolOf(l), at = ([x, z]) => inside(place(s, x, z), l.p); assert.equal(s.m2, l.m2, `${s.name} 대지 넓이`); assert.ok(Math.hypot(s.view.x - centre(l.p)[0], s.view.z - centre(l.p)[1]) < 30 && s.view.d <= 330, `${s.name} 드론 자리`); assert.equal(Math.max(...s.parts.map((q) => q[7])), s.max); for (const [n, x0, z0, x1, z1, y0, y1, f] of s.parts) assert.ok([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].every(at) && y0 < y1 && f <= s.max && y1 <= f * 5 + 6, `${s.name} ${n}`); }
 }
+// 29) 옵션 전후 비교: "전부 넣기"는 타입마다 항목별로 가장 비싼 금액의 합과 같고, 기본 집은 0원이다. 바뀐 옵션마다 보러 갈 자리가 있다
+for (const t of TYPES) {
+  const full = { ...BASE, ...most(t) }, top = OPTIONS.reduce((a, o) => a + Math.max(0, ...(o.list ? o.list.map((q) => q[0]) : [true]).map((v) => price(o, v, t) || 0)), 0), L = changed(full, t);
+  assert.deepEqual(fitOpt(full, t), full, `59${t} 고를 수 없는 옵션이 들어감`); assert.equal(total(bill(full, t)), top, `59${t} 전부 넣은 금액`); assert.equal(L.length, bill(full, t).length); assert.ok(L.length > 10 && L.every((o) => UNITS[t].see[o.id]), `59${t} 보러 갈 자리`);
+  assert.equal(total(bill({ ...full, ...PLAIN }, t)), 0); assert.equal(changed({ ...full, ...PLAIN }, t).length, 0); assert.ok(['furn', 'mat', 'around'].every((k) => !(k in PLAIN)), '연출은 건드리지 않는다');
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 자료 근거 모두 이상 없음');

@@ -83,5 +83,9 @@ export const total = (rows) => rows.reduce((a, q) => a + q[1], 0);
 export const tidy = (q) => Object.fromEntries(OPTIONS.map((o) => { const v = q?.[o.id]; return [o.id, o.list ? (o.list.find((l) => `${l[0]}` === `${v}`) || o.list[0])[0] : v === undefined ? base(o) : `${v}` === 'true']; }));
 // 링크로 보내는 글: 타입과 기본에서 바꾼 옵션만 담는다. 동·호수는 넣지 않고, 연출 묶음은 받는 사람 것을 그대로 둔다
 const SENT = OPTIONS.filter((o) => o.cat !== 'show');
+// 전후 비교(play/compare.js)에 쓴다. PLAIN 분양 옵션을 모두 기본으로, changed 기본에서 바뀐 옵션, most 그 타입에서 고를 수 있는 가장 비싼 것으로 모두(값이 같으면 앞의 것)
+export const PLAIN = Object.fromEntries(SENT.map((o) => [o.id, BASE[o.id]]));
+export const changed = (opt, type) => { const q = fitOpt(opt, type); return SENT.filter((o) => q[o.id] !== BASE[o.id]); };
+export const most = (type) => Object.fromEntries(SENT.map((o) => [o.id, (o.list ? o.list.map((q) => q[0]) : [false, true]).reduce((m, v) => ((price(o, v, type) || 0) > (price(o, m, type) || 0) ? v : m))]));
 export const pack = (opt, type) => { const q = fitOpt(opt, type); return `${new URLSearchParams([['t', type], ...SENT.filter((o) => q[o.id] !== BASE[o.id]).map((o) => [o.id, q[o.id]])])}`; };
 export const unpack = (text) => { const q = Object.fromEntries(new URLSearchParams(text)); if (!TYPES.includes(q.t)) return null; const opt = fitOpt(tidy(q), q.t); return { type: q.t, opt: Object.fromEntries(SENT.map((o) => [o.id, opt[o.id]])) }; };

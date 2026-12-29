@@ -9,6 +9,7 @@ import { Ox, Pick } from './Ox.jsx';
 import { Big, Cheer, NewYear, News } from './NewYear.jsx';
 import { Call, Finder, Photo } from './Photo.jsx';
 import Mine, { Rule } from './Mine.jsx';
+import Compare from './Compare.jsx';
 import Years from './Years.jsx';
 import How, { add, CAN } from './Install.jsx';
 import { CAST } from './world/actor.js';
@@ -17,7 +18,7 @@ import { STAMPS } from './data/stamps.js';
 import { UNTIL } from './data/seol.js';
 import { HEAR } from './data/chat.js';
 import { kept } from './data/mine.js';
-import { BASE, bill, CATS, fitOpt, OPTIONS, pack, price, tagOf, total, TYPES, won } from './data/options.js';
+import { BASE, bill, CATS, changed, fitOpt, OPTIONS, pack, PLAIN, price, tagOf, total, TYPES, won } from './data/options.js';
 import facts from './data/facts.json';
 
 let sim;
@@ -63,7 +64,7 @@ export default function App() {
     try { sim = window.__sim = new Sim(cv.current); sim.store = { get, set }; sim.init().then(() => count('ready')).catch(fail); } catch (e) { fail(e); } // __sim은 검수 스크립트가 쓴다
   }, []);
   // 카드와 패널이 가리는 만큼 3D 화면의 가운데를 옮긴다
-  const pad = !play ? (side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 }) : { ...(top && (s.fit ? (slim ? { t: 60, b: FIT } : { t: flat ? 8 : 62, b: flat ? 8 : 40, r: wide ? 324 : 330 }) : flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260, l: s.fun?.photo ? 190 : 0 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.year !== null && (flat ? { t: 50, l: 350 } : { t: 60, b: 230 })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  const pad = !play ? (side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 }) : { ...(top && (s.fit ? (slim ? { t: 60, b: FIT } : { t: flat ? 8 : 62, b: flat ? 8 : 40, r: wide ? 324 : 330 }) : flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: s.fun?.cmp ? 336 : 260, l: s.fun?.photo ? 190 : 0 } : { t: s.fun?.cmp ? 60 : slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.year !== null && (flat ? { t: 50, l: 350 } : { t: 60, b: 230 })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
   useEffect(() => { if (sim) { sim.loose = !wide; sim.pad = pad; } }); // loose: 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
@@ -75,7 +76,7 @@ export default function App() {
   useEffect(() => { const f = () => location.reload(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []); // 켜 둔 화면에서 다른 옵션 링크를 열었을 때
   if (s.fail) return <Fail text={s.fail} />;
   return (
-    <div className={`app${play && !slim && (s.panel || s.fit) ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}`}>
+    <div className={`app${play && !slim && (s.panel || s.fit) ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}${s.fun?.cmp ? ' cmp' : ''}`}>
       <canvas ref={cv} className={s.ready ? 'gl on' : 'gl'} aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}{play && s.splat > 0 && <i className="splat" key={s.splat} />}{fun && s.fun?.photo && <Finder f={s.fun} pad={pad} />}
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
@@ -197,16 +198,16 @@ function Hud({ s, wide, touch, slim }) {
     {s.fit && !s.fade && <Rule f={s.fit} sim={sim} />}
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className={`left${talk ? ' talk' : ''}`}>
-      {s.view !== 'top' && s.year === null && !s.eye && !over && !(touch && (car || gym || fun || talk || quiz?.on)) && !golf && <MiniMap s={s} />}
+      {s.view !== 'top' && s.year === null && !s.eye && !s.fun?.cmp && !over && !(touch && (car || gym || fun || talk || quiz?.on)) && !golf && <MiniMap s={s} />}
       {chat && (talk ? <Meet net={s.net} sim={sim} touch={touch} /> : <Chip net={s.net} />)}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
-    {s.fit ? <Mine f={s.fit} sim={sim} slim={slim} touch={touch} /> : <Panel s={s} wide={wide} slim={slim} />}
+    {s.fun?.cmp ? <Compare f={s.fun} night={s.time === 'night'} sim={sim} /> : s.fit ? <Mine f={s.fit} sim={sim} slim={slim} touch={touch} /> : <Panel s={s} wide={wide} slim={slim} />}
     {quiz && !(quiz.on ? car : car || keys || (touch && talk)) && <Ox q={quiz} sim={sim} />}{quiz?.on && !(touch && talk) && <Pick q={quiz} sim={sim} />}
     {ny && <Big q={ny} />}{ny && walk && !quiz && !(car || keys) && !(touch && talk) && <NewYear q={ny} sim={sim} />}
     {gym && s.gym && free && <Gym g={s.gym} touch={touch} />}
     {golf && s.golf && free && <Golf g={s.golf} sim={sim} touch={touch} />}
-    {fun && s.fun && free && (s.fun.photo ? <Photo f={s.fun} net={s.net} sim={sim} snow={s.snow} touch={touch} /> : <Fun f={s.fun} touch={touch} />)}
+    {fun && s.fun && !s.fun.cmp && free && (s.fun.photo ? <Photo f={s.fun} net={s.net} sim={sim} snow={s.snow} touch={touch} /> : <Fun f={s.fun} touch={touch} />)}
     {s.call && walk && !s.fade && !quiz && !ny && !over && !(car || keys) && !(touch && talk) && <Call q={s.call} sim={sim} />}
     {!s.fade && free && !gym && !golf && !fun && !s.fit && !quiz?.on && (
       <div className={`low ${s.view}${s.year !== null ? ' year' : ''}`}>
@@ -380,6 +381,7 @@ function Interior({ s }) {
         <p><small>{s.mine ? '링크로 받은 옵션을 보고 있어요' : '링크로 받은 옵션이 있어요'}</small><b>{sum(bill(s.got.opt, s.got.type), s.got.type)}</b></p>
         {s.mine ? <div className="acts c2"><button onClick={() => { sim.setOpt(s.mine); set({ mine: null }); }}>내 옵션으로 돌아가기</button><button onClick={() => { set({ mine: null, got: null }); keepOpt(); toast('내 옵션으로 저장했어요'); }}>내 옵션으로 저장</button></div> : <div className="acts"><button onClick={see}>받은 옵션 보기</button></div>}
       </section>}
+      <section className="gift fit"><p><b>옵션 전후 비교</b><small>{changed(opt, type).length ? '기본 집과 고른 옵션을 한 화면에서 밀어 봐요' : '기본 집과 유상옵션을 다 넣은 집을 밀어 봐요'}</small></p><button disabled={!s.inUnit && !s.sel.line} onClick={() => sim.compare.open(id)}>비교하기</button></section>
       <section className="gift fit"><p><b>내 가구 놓아 보기</b><small>{kept[type].length ? `59${type}에 가구 ${kept[type].length}개를 놓아 뒀어요` : '소파·침대·냉장고가 방에 들어가는지 봐요'}</small></p><button disabled={!s.inUnit && !s.sel.line} onClick={() => sim.own.open()}>{kept[type].length ? '이어서 하기' : '시작하기'}</button></section>
       {!s.inUnit && <p className="mini into">{s.sel.line ? `보러 가기를 누르면 ${selName(s.sel)}로 들어가요. 세대는 이동 탭에서 바꿀 수 있어요.` : '고른 층에 세대가 없어요. 이동 탭에서 다른 층을 골라 주세요.'}</p>}
       {list.map((o, i) => {
@@ -395,7 +397,7 @@ function Interior({ s }) {
         <section>
           <h2>고른 유상옵션</h2>
           <ul className="picked">{rows.map(([n, c]) => <li key={n}><span>{n}</span><b>{won(c)}</b></li>)}</ul>
-          <div className="acts"><button onClick={() => sim.setOpt(Object.fromEntries(OPTIONS.filter((o) => o.cat !== 'show').map((o) => [o.id, BASE[o.id]])))}>모두 기본으로 되돌리기</button></div>
+          <div className="acts"><button onClick={() => sim.setOpt(PLAIN)}>모두 기본으로 되돌리기</button></div>
         </section>
       )}
       <p className="mini into">금액은 입주자모집공고문의 추가선택품목 표를 옮긴 것이고, 부가가치세 포함·취득세 별도예요. 모습은 공식 사진과 도면을 보고 그린 예시라 실제와 다를 수 있어요. 고른 옵션은 이 기기에만 저장돼서 다음에 들어와도 그대로예요. 보내는 링크에는 타입과 옵션만 담기고 동·호수는 들어가지 않아요.</p>

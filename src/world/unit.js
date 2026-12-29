@@ -28,8 +28,9 @@ export class UnitView {
   }
   pick(opt) { // 이 타입에 없는 옵션은 기본으로 돌리고, 고른 옵션에 맞는 평면을 쓴다
     const q = (this.opt = fitOpt(opt, this.info.type)), mine = kept[this.info.type]; this.own = q.furn && !this.edit ? mine : []; q.furn &&= !this.edit && !mine.length; // 놓아 둔 내 가구가 있으면 예시 가구 대신 그것을 세운다. 옮기는 동안(edit)에는 play/mine.js가 따로 세운다
-    this.t = planOf(this.info.type, q); lay(q.floor);
+    this.t = planOf(this.info.type, q); this.wear();
   }
+  wear() { lay(this.opt.floor); } // 바닥재는 모든 세대가 같이 쓰는 재질이라, 두 집을 번갈아 그릴 때는 그릴 집의 것으로 갈아 끼운다 (play/compare.js)
   // ── 좌표 바꾸기 ──
   world(ux, uz) { return D.toWorld(this.info.wing, ...D.unitToWing(this.info.place, ux, uz)); }
   local(x, z) { return D.wingToUnit(this.info.place, ...D.toWing(this.info.wing, x, z)); }

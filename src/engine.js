@@ -90,11 +90,12 @@ export class Sim {
   setTime(k) { this.sky.set(k, get().snow && SNOWY[k]); if (this.area === 'car') this.sky.sun2.intensity = 0; const n = TIMES[k].lamp; U.lamp.value.setRGB(0.98, 0.87, 0.71).multiplyScalar(n * 0.96); this.site.night(n > 0.3); this.around.night(n > 0.3, n); this.station.night(n > 0.3, n); set({ time: k }); this.cove(); this.shade(); }
   cove() { U.cove.value.setRGB(1, 0.94, 0.84).multiplyScalar(0.1 + TIMES[get().time].lamp * 0.03); } // 조명특화의 상하향등·픽쳐레일. 고르지 않으면 빛 지도에 자리가 없어 켜지지 않는다
   shade() { if (!this.sky.t || !this.core?.root) return; const c = this.core, [hx, hz] = D.toWorld(c.w, c.c.u + 1, -11), u = this.unit?.bounds(); u ? this.sky.near((hx + u.x) / 2, c.y + 1, (hz + u.z) / 2, 16) : this.sky.near(hx, c.y + 1, hz, 9); }
-  relight() { // 홀과 세대의 빛 지도를 한 장으로 다시 계산
-    const c = this.core, u = this.unit, a = c.light(), b = u?.light(), m = {}; for (const k of ['walls', 'soft', 'day', 'lamp', 'cove', 'open']) m[k] = b ? [...a[k], ...b[k]] : a[k];
-    const xs = m.walls.flatMap((q) => [q[0], q[2]]), zs = m.walls.flatMap((q) => [q[1], q[3]]), mid = (v) => (Math.min(...v) + Math.max(...v)) / 2; this.lm?.t.dispose(); this.lm = lightMap(c.w, mid(xs) - 15, mid(zs) - 15, m); this.tone();
+  bake(u) { // 홀과 세대의 빛 지도를 한 장으로 계산
+    const c = this.core, a = c.light(), b = u?.light(), m = {}; for (const k of ['walls', 'soft', 'day', 'lamp', 'cove', 'open']) m[k] = b ? [...a[k], ...b[k]] : a[k];
+    const xs = m.walls.flatMap((q) => [q[0], q[2]]), zs = m.walls.flatMap((q) => [q[1], q[3]]), mid = (v) => (Math.min(...v) + Math.max(...v)) / 2; return lightMap(c.w, mid(xs) - 15, mid(zs) - 15, m);
   }
-  tone() { const c = this.core; useLight(this.lm, c.y, this.area === 'unit' ? 2.3 : this.area === 'sky' ? 2.5 : c.H); const src = this.area === 'park' ? this.park.light : this.area === 'club' ? this.club.light : U; for (const k in actorLight) actorLight[k].value = src[k].value; }
+  relight() { this.lm?.t.dispose(); this.lm = this.bake(this.unit); this.tone(); }
+  tone(l = this.lm) { const c = this.core; useLight(l, c.y, this.area === 'unit' ? 2.3 : this.area === 'sky' ? 2.5 : c.H); const src = this.area === 'park' ? this.park.light : this.area === 'club' ? this.club.light : U; for (const k in actorLight) actorLight[k].value = src[k].value; }
   // ── 홀·세대 전환 ──
   nearest(x, z) { let b = null, bd = 1e9; for (const d of this.doors) { const q = Math.hypot(d.x - x, d.z - z); if (q < bd) { bd = q; b = d; } } return { ...b, d: bd }; }
   hallChanged() {
@@ -105,8 +106,10 @@ export class Sim {
   dropUnit() { this.unit?.dispose(); this.unit = null; this.plans.unit = null; if (get().inUnit) set({ inUnit: null }); }
   closeUnit() { if (this.unit) { this.dropUnit(); this.glassOpen(); } }
   setOpt(k, v) { // k에 묶음을 주면 여러 옵션을 한 번에 바꾼다
-    const q = typeof k === 'string' ? { [k]: v } : k, u = this.unit; set({ opt: { ...get().opt, ...q } }); keepOpt(); if ('around' in q) this.around.show(q.around);
-    if (u?.set(get().opt, Object.keys(q))) { this.relight(); this.plans.unit = unitPlan(u); this.shade(); if (get().view !== 'win') this.dodge(); }
+    const q = typeof k === 'string' ? { [k]: v } : k; set({ opt: { ...get().opt, ...q } }); keepOpt(); if ('around' in q) this.around.show(q.around); this.refit(get().opt, Object.keys(q));
+  }
+  refit(opt, keys = Object.keys(opt)) { // 지금 세대를 이 옵션으로 다시 짓는다. 저장한 옵션은 건드리지 않는다
+    const u = this.unit; if (u?.set(opt, keys)) { this.relight(); this.plans.unit = unitPlan(u); this.shade(); if (get().view !== 'win') this.dodge(); }
   }
   // ── 조작 ──
   bind() {
@@ -284,7 +287,7 @@ export class Sim {
     if (this.round?.paint()) return; // 스크린골프 화면 속에 들어가 있으면 코스만 그린다
     this.fun?.snap?.();
     const showOut = this.showOut && !this.cut; this.out.visible = sh || showOut; if (sh) this.r.shadowMap.needsUpdate = true;
-    const F = this.scene.fog, far = topv ? 1e4 : drone ? Math.max(0, this.orb.d - 250) * 1.3 : 0; F.near += far; F.far += far; this.r.render(this.scene, this.cam); if (sh && !showOut) { this.out.visible = false; this.r.render(this.scene, this.cam); } F.near -= far; F.far -= far; if (s.fit) this.own.draw(); // 위에서는 멀리 떨어져 보니 안개를 걷는다
+    const F = this.scene.fog, far = topv ? 1e4 : drone ? Math.max(0, this.orb.d - 250) * 1.3 : 0; F.near += far; F.far += far; this.fun?.draw ? this.fun.draw() : this.r.render(this.scene, this.cam); if (sh && !showOut) { this.out.visible = false; this.r.render(this.scene, this.cam); } F.near -= far; F.far -= far; if (s.fit) this.own.draw(); // 위에서는 멀리 떨어져 보니 안개를 걷는다
     this.gleam(dt); if (((this.fc = (this.fc || 0) + 1) & 3) === 0) this.minimap();
   }
   // ── 화면에서 부르는 동작 ──
