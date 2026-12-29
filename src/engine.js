@@ -38,7 +38,7 @@ const inEllipse = (x, z, c, a, b) => ((x - c[0]) / a) ** 2 + ((z - c[1]) / b) **
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const R = D.RAMP, along = (x, z) => [(x - R.x) * Math.cos(R.r) + (z - R.z) * Math.sin(R.r), -(x - R.x) * Math.sin(R.r) + (z - R.z) * Math.cos(R.r)];
 const K = D.SUNKEN, inSunken = (x, z) => { const dx = x - K.c[0], dz = z - K.c[1], c = Math.cos(K.r), s = Math.sin(K.r); return Math.abs(dx * c + dz * s) < K.w / 2 + 0.4 && Math.abs(-dx * s + dz * c) < K.d / 2 + 0.4; };
-const EYES = Object.fromEntries([...SCHOOLS.map((q) => [q.id, { name: q.name, view: q.view, text: `${q.name} · ${q.open}, 지상 ${q.max}층 이하, ${q.classes}학급` }]), ['station', { name: '왕숙역(예정)', view: VIEW, text: '왕숙역(예정) · 2026년 12월에 설계 공모 당선작이 정해졌어요. 개통 시기는 아직 발표가 없어요' }]]);
+const EYES = Object.fromEntries([...SCHOOLS.map((q) => [q.id, { name: q.name, view: q.view, text: `${q.name} · ${q.open}, 지상 ${q.max}층 이하, ${q.classes}학급` }]), ['station', { name: '왕숙역(예정)', view: VIEW, text: '왕숙역(예정) · GTX-B와 9호선 연장은 2031년 개통이 목표예요' }]]);
 const MIDB = (B1 + B2) / 2, GLYPHS = '자족업화등합수변능천춘준없년월개~초중학교유치원용지예정최고이하높미확도건물예시근단독택남서참실제다를있음㎡왕숙한신더휴센텀0123456789동호층지하주차장클럽더휴민공시설경비실근린생활키즈테이션어린이집그로잉육아방관리무소니로당게트우커카페재용품보외부계단엘베터연결차전입구라운내배치미개타문·()출일반장애인기무인택배상안방거침욕드레다용도팬트복현룸스사뮤티승강센중앙광놀유정선큰북쪽동행헬GX러토프브독셜←→골크연습장퍼팅존타석앞에서면칠수있어요' + WORDS + MODS.map((M) => M.glyphs || '').join('');
 const MOVES = [['jack', '팔벌려뛰기'], ['kick', '무릎 들기'], ['squat', '앉았다 일어서기']], records = () => { try { return JSON.parse(localStorage.getItem('wangsuk-gym')) || {}; } catch { return {}; } }; // 체조 동작, 이 기기에만 남는 최고 기록
 

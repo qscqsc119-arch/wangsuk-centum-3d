@@ -28,10 +28,10 @@ export function buildAround() {
     const u = USE[l.use], boxes = demo(l), g = kinds[l.note ? 0 : 1], own = schoolOf(l); // 2029년에 여는 학교와 완공 시기를 모르는 나머지를 나눠 담는다(연도별로 보기)
     if (!own) for (const [x, z, w, d, t, y] of boxes) g.at(x, 0, z, -t, () => { g.box('mass', -w / 2, 0, -d / 2, w / 2, y, d / 2, u.mass, 'du'); g.box('massTop', -w / 2, y - 0.02, -d / 2, w / 2, y, d / 2, u.mass, 'dnsew'); });
     if (l.use !== 'house') for (const [x, z, w, d, t, y] of boxes) blocks.push({ y, l, polys: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const e = (i * w) / 2, f = (j * d) / 2; return [x + e * Math.cos(t) - f * Math.sin(t), z + e * Math.sin(t) + f * Math.cos(t)]; })] });
-    if (own) add(own.name, `${own.open} · 당선작 참고`, ...centre(l.p), l, boxes); else if (l.name) add(`${l.name}${l.use === 'green' ? '' : ' 용지'}(예정)`, l.use === 'green' ? '' : u.floors ? u.cap.replace(/\(.*/, '') : '높이 미확인', ...centre(l.p), l, l.use === 'house' ? [] : boxes);
+    if (own) add(own.name, own.open, ...centre(l.p), l, boxes); else if (l.name) add(`${l.name}${l.use === 'green' ? '' : ' 용지'}(예정)`, l.use === 'green' ? '' : u.floors ? u.cap.replace(/\(.*/, '') : '높이 미확인', ...centre(l.p), l, l.use === 'house' ? [] : boxes);
   }
   for (const x of [-250, 30, 330]) { const [, , a, b] = river(x); add('사능천·수변공원', '', x, (a + b) / 2); }
-  add('경춘선', '', 40, 320); add('왕숙역(예정)', '자리는 추정, 모양은 당선작 참고', ...AT, null, [[...AT, 60, 0, TURN, 36]]);
+  add('경춘선', '', 40, 320); add('왕숙역(예정)', '자리는 추정', ...AT, null, [[...AT, 60, 0, TURN, 36]]);
   // 예시 건물: 비쳐 보이는 상자끼리 겹쳐 지저분해지지 않게 깊이를 먼저 그린다
   const demoG = new THREE.Group(), first = veil(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }), U.cut); first.noCast = true;
   const part = kinds.map((g) => { const q = new THREE.Group(); g.build({ mass: first, massTop: first }, { cast: false, receive: false, group: q }); const n = q.children.length; g.build(O, { cast: false, receive: false, group: q }); q.children.forEach((o, i) => (o.renderOrder = i < n ? 1 : 2)); demoG.add(q); return q; }), up = (l) => (l ? demoG.visible && part[l.note ? 0 : 1].visible : risen); let risen = true; root.add(demoG); const schools = buildSchools(); part[0].add(schools.root);
@@ -66,7 +66,7 @@ export function buildAround() {
         if (![0, -1, 1].every(seen)) return null; // 이름표 바로 아래(H)에 제 건물이 보여야 한다. 틈새로 조금만 보이는 건물은 뺀다. mid: 이름표 가운데 부분의 폭, 0.28: 외벽이 외곽선보다 나온 만큼의 여유
         return [x, y, a, b];
       };
-      const all = []; for (const s of signs) { s.visible = false; if (s.name === pad.hide || (pad.year && s.l?.use === 'house')) continue; const T = up(s.l) && s.tops.length ? s.tops : [s.c], L = T.map((q) => dist(q) + (q[3] || 0)), near = Math.min(...L); T.forEach((q, i) => all.push([(q === s.last ? near : L[i] + 0.01) - (pad.year && schoolOf(s.l || {}) ? 1e4 : 0), s, q])); } // 쓰던 건물을 먼저 봐서 이름표가 이리저리 뛰지 않게. 연도별로 볼 때는 학교 이름표를 먼저 놓고 학교를 가리는 단독주택 이름표는 뺀다
+      const all = []; for (const s of signs) { s.visible = false; if (s.name === pad.hide || (pad.year && (s.l?.use === 'house' || (w < 500 && schoolOf(s.l || {}))))) continue; const T = up(s.l) && s.tops.length ? s.tops : [s.c], L = T.map((q) => dist(q) + (q[3] || 0)), near = Math.min(...L); T.forEach((q, i) => all.push([(q === s.last ? near : L[i] + 0.01) - (pad.year && schoolOf(s.l || {}) ? 1e4 : 0), s, q])); } // 쓰던 건물을 먼저 봐서 이름표가 이리저리 뛰지 않게. 연도별로 볼 때는 학교 이름표를 먼저 놓고 학교를 가리는 단독주택 이름표는 뺀다. 좁은 화면에서는 학교 이름표도 건물을 덮어서 뺀다
       for (const [, s, q] of all.sort((a, b) => a[0] - b[0])) { const r = !s.visible && fits(s, q); if (r) { s.visible = true; s.last = q; kept.push(r); s.scale.set(s.px[0] * k, s.px[1] * k, 1); } }
     },
   };

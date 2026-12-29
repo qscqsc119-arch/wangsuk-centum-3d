@@ -236,7 +236,7 @@ function Hud({ s, wide, touch, slim }) {
       </div>
     )}
     {!over && !(s.fit && !wide) && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
-      {s.year !== null ? '공고와 언론 보도에 나온 목표 시기라 바뀔 수 있어요. 공사 모습은 꾸민 거고, 학교와 역은 당선작을 보고 단순하게 그렸어요.' : s.eye ? '설계 공모 당선작을 보고 단순하게 그린 모습이에요. 실제와 다를 수 있어요.' : s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+      {s.year !== null ? '공고와 언론 보도에 나온 목표 시기라 바뀔 수 있어요. 공사 모습과 건물 모양은 실제와 다를 수 있어요.' : s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
       {!touch && walk && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
@@ -338,7 +338,6 @@ function Panel({ s, wide, slim }) {
           <section>
             <h2>학교와 왕숙역 미리 보기</h2>
             <div className="acts c3">{[['kid', '왕숙7유'], ['ele', '왕숙11초'], ['station', '왕숙역']].map(([k, n]) => <button key={k} aria-pressed={s.eye === k} onClick={() => { if (!wide) close(); sim.eye(k); }}>{n}</button>)}</div>
-            <p className="mini">설계 공모 당선작을 보고 단순하게 그렸어요. 실제와 다를 수 있어요.</p>
           </section>
           <section>
             <h2>단지 한 바퀴 도장 <b>{s.stamps.length}/{STAMPS.length}</b></h2>
