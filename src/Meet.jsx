@@ -33,7 +33,7 @@ export function Meet({ net: N, sim, touch }) {
   useEffect(() => { const v = window.visualViewport; if (!v) return; const f = () => document.documentElement.style.setProperty('--vv', `${v.height}px`); f(); v.addEventListener('resize', f); return () => v.removeEventListener('resize', f); }, []); // 자판이 올라오면 창을 그 위에 맞춘다
   const send = (e) => {
     e.preventDefault(); const i = box.current; if (!i.value.trim()) return i.blur(); const no = sim.meet.chat(i.value); setWhy(no); if (no) return i.focus();
-    i.value = draft = ''; end.current = true; if (touch) i.blur(); else i.focus();
+    i.value = draft = ''; end.current = true; if (touch) { i.blur(); if (sim.yut.me) set({ talk: false }); } else i.focus(); // 윷놀이 중에는 말판이 다시 보이게 창을 닫는다
   };
   return (
     <section className="meet card" aria-label="접속한 이웃과 채팅">

@@ -23,5 +23,6 @@ import Photo from './photo.js';
 import Online from './online.js';
 import Snowball from './snowball.js';
 import Mine from './mine.js';
+import Yut from './yut.js';
 
-export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Online, Snowball, Mine]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다
+export const MODS = [Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Online, Snowball, Yut, Mine]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다

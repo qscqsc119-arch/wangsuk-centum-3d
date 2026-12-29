@@ -38,7 +38,7 @@ export default class Online {
     addEventListener('pagehide', () => this.close()); addEventListener('online', () => this.again());
     addEventListener('keydown', (e) => { // H 인사, Enter 채팅
       const s = get(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || s.screen !== 'play' || s.notice || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.code === 'KeyH') this.say(1);
-      if (e.key === 'Enter' && s.view === 'walk' && s.net.st === 'on' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) { e.preventDefault(); set({ talk: true, help: false }); document.querySelector('.meet input')?.focus(); }
+      if (e.key === 'Enter' && (s.view === 'walk' || s.fun?.yut) && s.net.st === 'on' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) { e.preventDefault(); set({ talk: true, help: false }); document.querySelector('.meet input')?.focus(); }
     });
   }
 
@@ -49,13 +49,14 @@ export default class Online {
     ws.onmessage = (e) => { if (this.ws === ws) this.hear(JSON.parse(e.data)); }; ws.onclose = (e) => { if (this.ws !== ws) return; this.close(); this.lost(e.code); };
   }
   lost(code) { const wait = code === 4001 ? 60 : [2, 5, 12, 30][this.tries++] ?? 60; this.next = performance.now() / 1000 + wait * (0.8 + Math.random() * 0.4); net({ st: code === 4001 ? 'full' : this.tries > 1 ? 'alone' : 'wait', n: 0 }); } // 간격을 늘려 가며 이어질 때까지 계속 다시 한다
-  close() { const w = this.ws; this.ws = null; this.sent = null; w?.close(); for (const q of this.peers.values()) q.gone = true; }
+  close() { const w = this.ws; this.ws = null; this.sent = null; w?.close(); this.sim.yut?.cut(); for (const q of this.peers.values()) q.gone = true; }
   tell(m) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(m)); this.sent = m; this.last = performance.now() / 1000; if (get().net.hid !== !m.length) net({ hid: !m.length }); } }
   hear([k, id, n, ...s]) {
     if (k === 0) { this.id = id; this.name = n; this.tries = 0; net({ st: 'on', name: nameOf(n), chat: !!s[1] }); for (const q of s[0]) this.meet(q[0], q[1], q.slice(2)); }
     else if (k === 1) for (const [i, m, ...a] of id) { if (a.length) { if (i !== this.id) this.meet(i, m, a); } else { const q = this.peers.get(i); if (q) q.gone = true; } } // 움직임은 모아서 온다. 내 것도 섞여 있다
     else if (k === 3) net({ n: id });
     else if (k === 4 && !this.shut.has(n)) { const q = this.peers.get(id), t = performance.now(); if (q) this.speak(q, s[0]); this.log(n, s[0], q); if (ready() && t - this.ding > 1200) { this.ding = t; tone(1319, 0, 0.09, 0.04, 'triangle'); } }
+    else if (k === 7) this.sim.yut.hear(id);
     else if (k > 4) this.sim.snowball.hear(k, id, [n, ...s]);
   }
   // 이웃 한 사람의 새 소식
@@ -131,7 +132,7 @@ export default class Online {
     near.sort((m, n) => m.d - n.d); const says = [this.mine.o, ...(sim.snow.santa?.root.children || []), ...sim.seol.root.children].filter((o) => o.isSprite).map((o) => [o]).concat(near.map((q) => [q.b.talk.o, q])), box = []; for (const [o, q] of says) { // 말풍선끼리 겹치면 뒤쪽 것을 위로 올려 쌓는다. 마주 서서 이야기하면 늘 겹치는 자리다
       if (!o.visible) { if (q) q.lift = 0; continue; } const m = rect(o, q); if (q) { const u = px * o.position.distanceTo(sim.cam.position), y0 = m.y - q.lift / u; let y = y0; for (const n of box) if (n.z < 1 && abs(n.x - m.x) < n.w + m.w && abs(n.y - y) < n.h + m.h) y = n.y + n.h + m.h; q.lift += ((y - y0) * u - q.lift) * min(1, dt * 12); } box.push(m);
     } near.forEach((q, i) => {
-      const t = q.b.tag; if (i < NEAR) t.write(q.name, ACTS[q.s[6]]); const m = rect(t, q, q.h, t.w);
+      const t = q.b.tag; if (i < NEAR) t.write(q.name, this.sim.yut.at(q.id) || ACTS[q.s[6]]); const m = rect(t, q, q.h, t.w);
       const show = i < NEAR && sim.fun !== sim.photo && q.v > 0.6 && q.d > 0.6 && m.z < 1 && !box.some((n) => n.z < 1 && n.who !== q && abs(n.x - m.x) < n.w + m.w && abs(n.y - m.y) < n.h + m.h); if (show) box.push(m);
       q.f = clamp(q.f + (show ? dt : -dt) * 6, 0, 1); t.material.opacity = q.f; t.scale.set((q.h * TW) / TH, q.h, 1); t.visible = q.f > 0;
     });
@@ -140,7 +141,7 @@ export default class Online {
   pose(q, a, k, dt) {
     const o = a.root, t = this.sim.t + q.ph, l = o.position.set(0, 0, 0); o.rotation.set(0, q.r, 0);
     if (k === ACT.run) a.move((q.ph += dt * 10), 0.8, false, t); else if (k === ACT.lift) a.act('lift', 0.5 - 0.5 * cos(t * 2.4), 1, t); else if (k === ACT.gx) a.act('jack', 0.5 - 0.5 * cos(t * 5), 1, t); else if (k === ACT.aero) a.act('step', abs(sin(t * 2.6)), sin(t * 2.6) > 0 ? 1 : -1, t);
-    else if (k >= ACT.hi) a.photo(POSES[k - ACT.hi][0], t, this.sim.photo.hop(q.ph)); else if (k === ACT.sit) a.sit(0.12 + 0.05 * sin(t * 0.9)); else if (k > ACT.sit && hypot(q.p[0] - PX, q.p[2] - PZ) < 9) return this.ride(q, a, k, dt); else a.move(q.ph, min(1, q.gait), abs(q.up) > 1.3, t);
+    else if (k >= ACT.hi) a.photo(POSES[k - ACT.hi][0], t, this.sim.photo.hop(q.ph)); else if (k === ACT.sit) a.sit(this.sim.yut.at(q.id) ? 1 : 0.12 + 0.05 * sin(t * 0.9)); else if (k > ACT.sit && hypot(q.p[0] - PX, q.p[2] - PZ) < 9) return this.ride(q, a, k, dt); else a.move(q.ph, min(1, q.gait), abs(q.up) > 1.3, t);
     l.set(...q.p);
   }
   // 놀이터: 이웃이 탄 그네와 시소도 함께 움직인다

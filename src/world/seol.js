@@ -2,6 +2,7 @@
 // 양들은 산타와 같은 인형 틀(santa.js의 troupe)을 쓴다. 처음 보일 때 만든다
 import * as THREE from 'three';
 import { LAWN } from '../data/site.js';
+import { CAPS, MAT } from '../data/yut.js';
 import { DANCE, DANCERS, FLYERS, GATE, HALF, HOSTS, KITES, MAST, POLE, POLES, PURSES, SAY, SEESAW, TURN, UNTIL, yard } from '../data/seol.js';
 import { Geo, std, materials, tex, canvas, label, glowDots, rng, U, LOW, FONT } from './kit.js';
 import { bounce, bubble, feet, look, put, skin, spot, troupe, turn, waveBoth } from './santa.js';
@@ -87,7 +88,7 @@ export function buildSeol(space) {
   const root = new THREE.Group(), [cx, cz] = LAWN.c, hits = [], hit = (x, z, hx, hz, h, o) => { const [a, b] = yard(x, z), q = space.box(a, b, hx, hz, -TURN, 0, h, { see: true, ...o }); hits.push(q); return q; }; root.visible = false;
   let on = false, live = null;
   const stage = () => { // 처음 보일 때 한 번 짓는다
-    const area = new THREE.Sphere(new V3(cx, 2, cz), 24), u = { uNight: U.night, uCast: { value: new THREE.Color('#ffb46a') } }, r = rng(207), { O } = materials(), g = new Geo(), lamps = [], wire = [], glow = [], W = (x, y, z) => { const [a, b] = yard(x, z); return [a, y, b]; };
+    const area = new THREE.Sphere(new V3(cx, 2, cz), 24), u = { uNight: U.night, uCast: { value: new THREE.Color('#ffb46a') } }, r = rng(207), { O } = materials(), g = new Geo(), lamps = [], wire = [], glow = [], lights = new THREE.Group(), W = (x, y, z) => { const [a, b] = yard(x, z); return [a, y, b]; };
     // 기둥과 줄: 가운데 기둥에서 여덟 갈래로 뻗고, 둘레 기둥끼리도 잇는다
     g.at(cx, 0, cz, TURN, () => {
       g.cyl('stone', 0, 0, 0, 0.42, 0.34, 0.3, '#cfc9be', 16); g.cyl('wall', 0, 0.3, 0, 0.13, 0.09, MAST - 0.3, WOOD, 14); [RED, YELLOW, GREEN, BLUE].forEach((c, i) => g.cyl('wall', 0, 1.1 + i * 0.14, 0, 0.131, 0.13, 0.12, c, 14)); g.cyl('rubber', 0, 0.004, 0, DANCE + 0.75, DANCE + 0.75, 0.022, '#d6b374', 40); g.cyl('rubber', 0, 0.006, 0, DANCE + 0.55, DANCE + 0.55, 0.0225, '#c7a162', 40); g.cyl('rubber', 0, 0.008, 0, DANCE + 0.42, DANCE + 0.42, 0.0225, '#dfbf84', 40); // 멍석
@@ -100,11 +101,11 @@ export function buildSeol(space) {
     const cable = (a, b, sag, n, k = 1) => { const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t], m = 16, len = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); for (let i = 0; i < m; i++) wire.push(...at(i / m), ...at((i + 1) / m)); for (let i = 0; i < n; i++) { const [x, y, z] = at((i + 0.5) / n); lamps.push([x, y - 0.34 * k, z, k]); } const e = Math.round(len / (LOW ? 0.9 : 0.6)); for (let i = 1; i < e; i++) { const [x, y, z] = at(i / e); glow.push([x, y - 0.05, z, 0.42, 0.075, '#ffc56f']); } };
     POLES.forEach(([x, z], i) => { const a = W(x, POLE, z), [nx, nz] = POLES[(i + 1) % 8]; cable(a, W(0, MAST - 0.15, 0), 1.05, LOW ? 4 : 5); cable(a, W(nx, POLE, nz), 0.55, LOW ? 3 : 4); });
     for (const s of [-1, 1]) lamps.push([...W(s * 1.35, 2.02, GATE.z), 1.5]); lamps.push([...W(0, MAST + 0.95, 0), 3.4]);
-    const cloth = new THREE.InstancedMesh(lantern(new Geo()), clothMat(), lamps.length), m4 = new THREE.Matrix4(); lamps.forEach(([x, y, z, k], i) => { cloth.setMatrixAt(i, m4.makeScale(k, k, k).setPosition(x, y, z)); glow.push([x, y, z, 1.7 * k, 0.12 * k, '#ff9a4a']); }); cloth.boundingSphere = new THREE.Sphere(new V3(cx, 6, cz), 18); root.add(cloth);
-    root.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)), new THREE.LineBasicMaterial({ color: '#4a3a30' })), glowDots(glow));
+    const cloth = new THREE.InstancedMesh(lantern(new Geo()), clothMat(), lamps.length), m4 = new THREE.Matrix4(); lamps.forEach(([x, y, z, k], i) => { cloth.setMatrixAt(i, m4.makeScale(k, k, k).setPosition(x, y, z)); glow.push([x, y, z, 1.7 * k, 0.12 * k, '#ff9a4a']); }); cloth.boundingSphere = new THREE.Sphere(new V3(cx, 6, cz), 18); root.add(lights);
+    lights.add(cloth, new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)), new THREE.LineBasicMaterial({ color: '#4a3a30' })), glowDots(glow));
 
     // 양들
-    const crew = troupe(SHEEP, [B, G, G, B, B, G, ...Array.from({ length: DANCERS }, (_, i) => (i % 2 ? B : G))], { a: skin(u) }, root, area), [boy, girl, jumpA, jumpB, flyA, flyB, ...ring] = crew.dolls, all = crew.dolls, { dark, shade } = feet(all.length, root, area); ring.forEach((d, i) => { d.k = (i % 2) * 0.5; });
+    const crew = troupe(SHEEP, [B, G, G, B, B, G, B, G, ...Array.from({ length: DANCERS }, (_, i) => (i % 2 ? B : G))], { a: skin(u) }, root, area), [boy, girl, jumpA, jumpB, flyA, flyB, capA, capB, ...ring] = crew.dolls, all = crew.dolls, { dark, shade } = feet(all.length, root, area); ring.forEach((d, i) => { d.k = (i % 2) * 0.5; });
     const [sx, sz] = yard(...SEESAW), board = new Geo(); board.rbox('wood', -HALF - 0.16, -0.028, -0.17, HALF + 0.16, 0.028, 0.17, 0.02, '#c08d58'); for (const s of [-1, 1]) board.box('wood', s * HALF - 0.12, 0.028, -0.17, s * HALF + 0.12, 0.031, 0.17, '#a87443'); const plank = board.build(O, { cast: false }); plank.position.set(sx, 0.31, sz); plank.rotation.y = TURN; root.add(plank);
     const reelGeo = new Geo(); for (const s of [-1, 1]) { reelGeo.add('wood', new THREE.TorusGeometry(0.075, 0.012, 5, 14), s * 0.07, 0, 0, '#a9713e', { ry: P / 2 }); reelGeo.cyl('wood', s * 0.13, -0.012, 0, 0.012, 0.012, 0.13, '#8a5a30', 6, { rz: P / 2 }); } reelGeo.add('wood', new THREE.CylinderGeometry(0.055, 0.055, 0.13, 12), 0, 0, 0, '#f4f0e6', { rz: P / 2 }); const reels = [flyA, flyB].map(() => { const o = reelGeo.build(O, { cast: false }); o.scale.setScalar(1.15); o.rotation.order = 'YXZ'; root.add(o); return o; });
     // 연과 연줄
@@ -119,7 +120,7 @@ export function buildSeol(space) {
     let t = 0, joy = 9, wish = 0, first = true, heard = 0, was = 0, luck = { i: -1, t: 9, say: '' }; const facing = TURN, side = [cos(TURN), -sin(TURN)]; // side: 오른쪽 방향
     const greet = () => { joy = 0; wish++; sound.pluck([0, 2, 3, 5]); }, open = (i) => { const pool = SAY.luck.filter((s) => s !== luck.say); luck = { i, t: 0, say: pool[floor(Math.random() * pool.length)] }; sound.bells(); };
 
-    const tick = (dt, p, near, cam) => { // p: 플레이어 자리, near: 걸어 다니는 중인지
+    const tick = (dt, p, near, cam, play) => { // p: 플레이어 자리, near: 걸어 다니는 중인지, play: 윷판에 앉은 두 양을 움직이는 일(play/yut.js)
       if (!first && hypot(cam.position.x - cx, cam.position.z - cz) > 150) return; first = false; dt = min(dt, 0.1); t += dt; joy += dt; luck.t += dt; const far = (d) => (near ? hypot(p.x - d.root.position.x, p.z - d.root.position.z) : 99), N = U.night.value; if (N) { const v = 0.6 * N * exp(-max(0, hypot(p.x - cx, p.z - cz) - 10) * 0.16); U.glow.value.r += v; U.glow.value.g += 0.68 * v; U.glow.value.b += 0.36 * v; }
       // 대문 앞의 두 양: 손을 흔들다가 가끔 큰절을 한다. 세배를 받으면 함께 절한다
       [boy, girl].forEach((d, i) => { const [x, z] = yard(...HOSTS[i]), cyc = (t + i * 5) % 10, q = joy < 2.8 ? joy / 2.8 : cyc > 7.2 ? (cyc - 7.2) / 2.8 : -1, seen = far(d) < 14; let y = 0; if (q >= 0) y = bow(d, q); else { const c = joy > 2.8 && joy < 4.4; y = bounce(d, t, c ? 0.17 : 0.08) ; if (c) waveBoth(d, t); else { d.armR.rotation.z = 2.4 + 0.45 * sin(t * 10); d.armL.rotation.z = -0.35; } flap(d, t); } put(d, x, y, z, turn(d, seen ? atan2(p.x - x, p.z - z) : facing + (i ? -0.22 : 0.22), dt)); });
@@ -131,17 +132,17 @@ export function buildSeol(space) {
       // 연 날리는 양과 연
       [flyA, flyB].forEach((d, i) => { const [x, z] = yard(...FLYERS[i]), K = kites[i], y = bounce(d, t, 0.03, 1.2), yaw = atan2(K.o.position.x - x, K.o.position.z - z), pull = 0.24 * sin(t * 2.6 + i * 2); d.armR.rotation.set(-1.3 + pull, 0, -0.22); d.armL.rotation.set(-1.3 + pull, 0, 0.22); d.head.rotation.x = -0.42; d.torso.rotation.x = -0.1; put(d, x, y, z, turn(d, first ? yaw : yaw, dt, 3)); flap(d, t * 0.6); const c = sin(d.yaw), e = cos(d.yaw), h = 0.44 + y - pull * 0.16; reels[i].position.set(x + c * 0.3, h, z + e * 0.3); reels[i].rotation.set(t * 2.2, d.yaw, 0); K.tie = [x + c * 0.34, h + 0.03, z + e * 0.34]; });
       kites.forEach(({ o, home, tie: q, k }, j) => { o.position.set(home[0] + 1.7 * sin(t * 0.47 + k), home[1] + 0.9 * sin(t * 0.8 + k * 2.1), home[2] + 1.3 * cos(t * 0.39 + k)); o.lookAt(tie.set(q[0], q[1] - 2, q[2])); o.rotateZ(0.26 * sin(t * 0.95 + k * 1.3)); const { x, y, z } = o.position; for (let i = 0; i < SEG; i++) for (const [e, w] of [[i / SEG, 0], [(i + 1) / SEG, 3]]) { const l = (j * SEG + i) * 6 + w; string[l] = x + (q[0] - x) * e; string[l + 1] = y + (q[1] - y) * e - 1.4 * 4 * e * (1 - e) * 0.5; string[l + 2] = z + (q[2] - z) * e; } }); sg.attributes.position.needsUpdate = true;
-      crew.write(); all.forEach((d, i) => { const { x, y, z } = d.root.position, k = d === jumpA || d === jumpB ? min(1, y / 1.6) * 0.5 : min(1, y) * 0.35; shade(i, x, z, 0.78 - k, 0.78 - k, 0, 0.034); }); dark.instanceMatrix.needsUpdate = true;
+      play?.([capA, capB], t); crew.write(); all.forEach((d, i) => { const { x, y, z } = d.root.position, k = d === jumpA || d === jumpB ? min(1, y / 1.6) * 0.5 : min(1, y) * 0.35; shade(i, x, z, 0.78 - k, 0.78 - k, 0, 0.034); }); dark.instanceMatrix.needsUpdate = true;
       // 말풍선
       const hear = min(far(boy), far(girl)) < 13; heard = hear ? heard + dt : 0; const n = floor(heard / 7), q = heard % 7, J = joy > 0.4 && joy < 4.4; talk.boy(J ? SAY.joy[(wish + 1) % 2] : hear && q > 0.3 && q < 3.6 ? SAY.boy[n % 4] : null, boy, 1.22, dt, cam); talk.girl(J && joy > 1 ? SAY.joy[wish % 2] : hear && q > 4 && q < 6.7 ? SAY.girl[n % 4] : null, girl, 1.16, dt, cam);
       talk.jump(far(jumpA) < 8 && (t % 5) < 1.9 ? SAY.jump[floor(t / 5) % 3] : null, plankTop, 0, dt, cam); talk.fly(far(flyA) < 7 && (t % 7) < 3 ? SAY.fly[floor(t / 7) % 2] : null, flyA, 1.22, dt, cam); talk.luck.forEach((say, i) => say(luck.i === i && luck.t < 5 ? luck.say : null, bags[i], 1.5, dt, cam));
     }, plankTop = { root: new THREE.Object3D() }; plankTop.root.position.set(sx, 2.1, sz); plankTop.root.updateMatrixWorld();
-    hit(0, 0, DANCE, DANCE, 2, { rad: DANCE + 0.45 }); for (const [x, z] of POLES) hit(x, z, 0.13, 0.13, POLE); for (const s of [-1, 1]) hit(s * GATE.w, GATE.z, 0.24, 0.24, 3.3); for (const [x, z] of HOSTS) hit(x, z, 0.26, 0.26, 1.2); for (const [x, z] of PURSES) hit(x, z, 0.66, 0.66, 1.3, { rad: 0.66 }); hit(...SEESAW, HALF + 0.35, 0.36, 2); for (const [x, z] of FLYERS) hit(x, z, 0.26, 0.26, 1.2);
-    return { tick, dolls: all, state: () => ({ t, joy, luck }), get nod() { const q = joy / 2.8; return q < 1 ? S(q, 0.2, 0.42) * (1 - S(q, 0.68, 0.9)) : 0; }, items: [...HOSTS.map((q) => spot(yard(...q), '양과 맞절하기', greet)), ...PURSES.map(([x, z], i) => spot(yard(x, z), '복주머니 열어 보기', () => open(i)))] };
+    hit(0, 0, DANCE, DANCE, 2, { rad: DANCE + 0.45 }); for (const [x, z] of POLES) hit(x, z, 0.13, 0.13, POLE); for (const s of [-1, 1]) hit(s * GATE.w, GATE.z, 0.24, 0.24, 3.3); for (const [x, z] of [...HOSTS, ...CAPS]) hit(x, z, 0.26, 0.26, 1.2); hit(0, (MAT[1] + MAT[2]) / 2, MAT[0], (MAT[2] - MAT[1]) / 2, 2); for (const [x, z] of PURSES) hit(x, z, 0.66, 0.66, 1.3, { rad: 0.66 }); hit(...SEESAW, HALF + 0.35, 0.36, 2); for (const [x, z] of FLYERS) hit(x, z, 0.26, 0.26, 1.2);
+    return { tick, lights, dolls: all, state: () => ({ t, joy, luck }), get nod() { const q = joy / 2.8; return q < 1 ? S(q, 0.2, 0.42) * (1 - S(q, 0.68, 0.9)) : 0; }, items: [...HOSTS.map((q) => spot(yard(...q), '양과 맞절하기', greet)), ...PURSES.map(([x, z], i) => spot(yard(x, z), '복주머니 열어 보기', () => open(i)))] };
   };
   return {
-    root, get on() { return on; }, get items() { return live.items; }, get dolls() { return live?.dolls || []; }, state: () => live?.state(), get nod() { return on ? live.nod : 0; }, // nod: 맞절하는 동안 내가 허리를 숙인 정도
+    root, get on() { return on; }, get items() { return live.items; }, get dolls() { return live?.dolls || []; }, get lights() { return live?.lights; }, state: () => live?.state(), get nod() { return on ? live.nod : 0; }, // nod: 맞절하는 동안 내가 허리를 숙인 정도
     show(v) { on = v && Date.now() < UNTIL; if (on && !live) live = stage(); root.visible = on; U.fest.value = +on; for (const b of hits) b.off = !on; },
-    tick(dt, p, near, cam) { if (on) live.tick(dt, p, near, cam); },
+    tick(dt, p, near, cam) { if (on) live.tick(dt, p, near, cam, this.play); },
   };
 }

@@ -1,0 +1,15 @@
+/* 광장 윷놀이: 점수는 편 색으로 적고, 차례가 바뀌어도 점수판의 폭이 그대로이게 한다 */
+.score.yut p:first-of-type b { min-width: 106px; font-size: 16px; line-height: 24px; white-space: nowrap; }
+.score.yut p:nth-of-type(2) b { color: #2f62c4; }
+.score.yut p:nth-of-type(3) b { color: #c9303b; }
+.app:has(.score.yut) .heard { margin: -4px 0 0; }
+@media (max-width: 899px), (pointer: coarse) { /* 앉아서도 채팅할 수 있게 접속 인원 단추를 맨 위 왼쪽 구석에 작게 둔다 */
+  .app:has(.score.yut) .left:not(.talk) { top: calc(10px + var(--t)); }
+  .app:has(.score.yut) .chip :is(i, span span, em + span) { display: none; }
+}
+@media (max-width: 639px) {
+  .score.yut { gap: 12px; padding-left: 14px; }
+  .app:has(.score.yut) .heard { position: fixed; left: calc(10px + var(--l)); top: calc(126px + var(--t)); }
+  .app:has(.score.yut) .toast { top: calc(126px + var(--t)); left: var(--mid); right: auto; translate: -50% 0; max-width: calc(100% - 24px); }
+}
+@media (max-width: 899px) and (max-height: 560px) and (orientation: landscape), (pointer: coarse) and (max-height: 560px) and (orientation: landscape) { .score.yut { top: calc(10px + var(--t)); gap: 12px; } }

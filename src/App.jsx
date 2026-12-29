@@ -21,7 +21,7 @@ import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ...(Date.now() < UNTIL ? [['yut', '광장 윷놀이']] : []), ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
@@ -181,7 +181,7 @@ function Unit({ s }) {
 
 // ── 게임 화면 ──
 function Hud({ s, wide, touch, slim }) {
-  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && walk && !over && !(touch && car), talk = chat && s.talk, quiz = walk && !over && !s.fade && s.ox, ny = !over && !s.fade && s.ny; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
+  const walk = s.view === 'walk', gym = s.view === 'gym', golf = s.view === 'golf', fun = s.view === 'fun', car = walk && s.lift.in, keys = walk && s.lift.open && !s.lift.moving, over = !wide && s.panel, free = !over && !(touch && keys), chat = s.net && (walk || (s.fun?.yut && s.net.st === 'on' && s.net.n > 1)) && !over && !(touch && car), talk = chat && s.talk, quiz = walk && !over && !s.fade && s.ox, ny = !over && !s.fade && s.ny; // over: 메뉴가 화면을 덮는 동안에는 다른 것을 치워 3D가 보이게 한다
   useEffect(() => { if (!s.help) return; const t = setTimeout(() => set({ help: false }), 14000); return () => clearTimeout(t); }, [s.help]);
   return (<>
     {s.fit && !s.fade && <Rule f={s.fit} sim={sim} />}
@@ -263,7 +263,7 @@ function Gym({ g, touch }) {
 function Fun({ f, touch }) {
   const tap = (id) => (e) => sim.fun?.tap?.(id, e);
   return (<>
-    <section className="score card" aria-label={`${f.name} 상태`}>
+    <section className={`score card${f.yut ? ' yut' : ''}`} aria-label={`${f.name} 상태`}>
       <p><small>{f.name}</small>{f.main != null && <b>{f.main}</b>}</p>
       {(f.stats || []).map(([n, v]) => <p key={n}><small>{n}</small><b>{v}</b></p>)}
       <button onClick={() => sim.setView('walk')}>{f.quit || '끝내기'}</button>
@@ -456,7 +456,7 @@ function Notice() {
           })}
           {get().net && <section>
             <h2>함께 접속한 이웃</h2>
-            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅, 던진 눈만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 자리와 채팅은 서버에 저장하지 않아요.</p>
+            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅, 던진 눈, 윷놀이에서 누른 단추만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 자리와 채팅, 윷판은 서버에 저장하지 않아요.</p>
             <p>채팅은 같은 곳에서 {HEAR}m 안에 있는 이웃에게만 들려요. 동·호수나 전화번호 같은 숫자, 연락처, 욕설은 보내지 못하게 거르지만 모두 막지는 못해요. 불편한 말을 하는 이웃은 채팅 창의 말 숨기기로 안 보이게 할 수 있고, 새로고침하면 풀려요.</p>
           </section>}
           <section>

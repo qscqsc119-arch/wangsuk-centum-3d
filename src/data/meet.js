@@ -12,4 +12,4 @@ const LOOK = ['춤추는', '졸린', '신난', '배고픈', '느긋한', '용감
 export const NAMES = LOOK.length * WHO.length, nameOf = (n) => `${LOOK[n % LOOK.length]} ${WHO[Math.floor(n / LOOK.length) % WHO.length]}`;
 export const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 ? a : b); // 받침이 있으면 a, 없으면 b
 export const menu = (d = new Date()) => { const m = d.getMonth(), t = d.getDate(); return [1, m === 0 || (m === 11 && t > 25) ? 8 : m === 11 && t > 14 ? 7 : 2, 3, 4, 5, 6]; }; // 화면에 내놓을 인사말. 연말연시에는 하나를 철에 맞게 바꾼다
-export const GLYPHS = LOOK.join('') + WHO.join('') + ACTS.join('') + SAYS.join('') + ' ·';
+export const GLYPHS = LOOK.join('') + WHO.join('') + ACTS.join('') + SAYS.join('') + '청홍팀 ·';
