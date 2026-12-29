@@ -32,7 +32,7 @@ class Drive extends Round {
   next() { if (this.hole + 1 >= G.TURNS.length) return this.finish(); this.rewind(); this.tee(this.hole + 1); this.show(); }
   finish() {
     const n = this.sum, old = this.old, first = old == null || n > old; this.ph = 'end'; if (first) { save('range', n); this.old = n; sound.clap(2); } const at = (k) => this.card.filter((_, i) => G.TURNS[i] === k);
-    this.show({ end: true, first: first && old != null, res: ['골프연습장 공 10개', `${n}점`, first && old != null ? '새 기록이에요!' : `내 최고 기록 ${this.old}점`, G.FAR.map((m, k) => [`${m}m 표적`, `${at(k).reduce((a, c) => a + c, 0)}점`, `${at(k).filter(Boolean).length}/${at(k).length} 맞힘`]), `표적에 가장 가까웠던 공 ${this.miss.toFixed(1)}m`] });
+    this.show({ end: true, rank: this.sim.rec.log('range', n), first: first && old != null, res: ['골프연습장 공 10개', `${n}점`, first && old != null ? '새 기록이에요!' : `내 최고 기록 ${this.old}점`, G.FAR.map((m, k) => [`${m}m 표적`, `${at(k).reduce((a, c) => a + c, 0)}점`, `${at(k).filter(Boolean).length}/${at(k).length} 맞힘`]), `표적에 가장 가까웠던 공 ${this.miss.toFixed(1)}m`] });
   }
 }
 const PAINT = [['#d6ecab', 0.55], ['#eff7da', 0.6], ['#ffffff', 0.75], ['#e2472f', 0.85]].map(([color, opacity], j) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 - j, polygonOffsetUnits: -4 - 4 * j })); // 표적의 동그라미: 바깥부터 안쪽으로
@@ -72,7 +72,7 @@ class Putt extends Round {
   skip() { if (this.ph === 'walk') this.t = 99; else super.skip(); }
   finish() {
     const n = this.sum, old = this.old, first = old == null || n < old; this.ph = 'end'; if (first) { save('putt', n); this.old = n; sound.clap(2); }
-    this.show({ end: true, first: first && old != null, res: ['퍼팅존 컵 3개', `${n}타`, first && old != null ? '새 기록이에요!' : `내 최저 기록 ${this.old}타`, this.card.map((k, i) => [`${i + 1}번 컵`, `${k}타`, k === 1 ? '한 번에!' : k > G.TRIES ? '아쉬워요' : '성공!'])] });
+    this.show({ end: true, rank: this.sim.rec.log('putt', n), first: first && old != null, res: ['퍼팅존 컵 3개', `${n}타`, first && old != null ? '새 기록이에요!' : `내 최저 기록 ${this.old}타`, this.card.map((k, i) => [`${i + 1}번 컵`, `${k}타`, k === 1 ? '한 번에!' : k > G.TRIES ? '아쉬워요' : '성공!'])] });
   }
   // 공 뒤에서 컵 쪽을 본다. 공부터 깃발과 머리 끝까지 다 들어오게 시야각을 맞춘다. 벽에 막혀 물러설 자리가 없으면 공 둘레로 돌아서서 공과 컵이 가장 잘 들어오는 데를 고른다
   eye(c, dt) {

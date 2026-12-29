@@ -1,5 +1,6 @@
 // 스크린골프와 골프연습장, 퍼팅존 화면. 글은 round.js와 play/range.js가 만들어 주고, 게이지, 지도, 바람 화살표, 날아간 거리는 round.js가 매 장면 바로 바꾼다
 import { useEffect, useRef } from 'react';
+import { Rank } from './Records.jsx';
 
 const NAMES = { aim: '스윙', up: '세기', down: '임팩트' };
 export default function Golf({ g, sim, touch }) {
@@ -11,6 +12,7 @@ export default function Golf({ g, sim, touch }) {
       <p role="status"><small>{g.res[0]}</small><b>{g.res[1]}</b><span className={g.first ? 'new' : ''}>{g.res[2]}</span></p>
       <ul>{g.res[3].map(([a, b, c]) => <li key={a}><small>{a}</small><b>{b}</b><small>{c}</small></li>)}</ul>
       {g.res[4] && <p className="mini">{g.res[4]}</p>}
+      <Rank q={g.rank} at="골프" />
       <div className="acts c2"><button onClick={out}>끝내기</button><button ref={more} className="act" onClick={() => r.again()}>다시 치기</button></div>
     </section>
   );

@@ -48,6 +48,9 @@ export function kick(s) {
   if (q > 0) s.goal = up(Math.min(SWING.max, calm ? 0.26 : A + (q > 1 ? 0.13 : 0.085))); else s.w *= 0.95; return q;
 }
 
+// 연속으로 이어지려면 딱 맞는 때에서 이만큼(초) 안에 굴러야 한다. 이을수록 좁아져서 언젠가는 끊긴다. w: 처음의 폭(그네, 시소), LAG: 손가락이 화면을 거쳐 오느라 늦는 만큼은 봐준다
+export const SNUG = { swing: 0.24, saw: 0.15 }, snug = (run, w) => Math.max(0.05, w * 0.95 ** run), LAG = 0.02, slip = (s) => phase(s) / W; // slip: 그네가 뒤에서 가장 높을 때부터 지난 시간. 그 전이면 -
+
 // ── 시소: ph 0 내가 땅, 1 올라감, 2 친구가 땅, 3 내려옴. pow 0~1 세기, got 이번에 구른 발 ──
 export const level = () => ({ ph: 3, t: 0, pow: 0, got: 0, wait: 0 });
 export const span = (s) => (s.ph % 2 ? 1.05 - 0.42 * s.pow : 0.5 - 0.26 * s.pow); // 지금 하는 일에 걸리는 시간

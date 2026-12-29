@@ -205,11 +205,11 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 }
 // 15) 같이 걷기: 앱과 서버가 같은 목록을 쓰고, 로비·세대나 2층 위의 자리는 서버도 받지 않는다. 글자와 엉뚱한 숫자도 버린다
 {
-  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { MAX, clean, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
+  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { MAX, clean, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
   assert.equal(M.CHARS, CAST.length, '캐릭터 가짓수'); assert.ok(!M.AREAS.some((a) => ['hall', 'car', 'unit'].includes(a)), '남에게 보이면 안 되는 구역'); assert.deepEqual(Object.values(M.ACT), M.ACTS.slice(1).map((_, i) => i + 1), '하는 일 번호'); assert.equal(new Set(Array.from({ length: M.NAMES }, (_, n) => M.nameOf(n))).size, M.NAMES, '이름이 겹침');
   for (const k of ['gate', 'plaza', 'play']) assert.ok(M.fits(0, S.SPOTS[k][1], 0, S.SPOTS[k][2]), `${k}에서 안 보임`);
   for (const d of S.DONG_IDS) for (let f = 2; f <= facts.dongs[d].top; f++) M.AREAS.forEach((a, i) => assert.ok(!M.fits(i, 0, S.floorY(d, f), 0) || (a === 'sky' && d === '1702' && f === 29), `${d}동 ${f}층 높이를 받아 줌`));
-  assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
+  assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(9, 7), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
   assert.ok(MAX <= M.NAMES, '다 들어오면 이름이 모자람'); assert.equal(pick(new Set(), 7), 7); assert.notEqual(pick(new Set([7]), 7), 7);
 }
 // 16) 채팅: 보통 말은 보내고 동·호수, 연락처, 욕설은 막는다. 서버는 앱을 거치지 않은 글도 다시 거르고, 가까운 사람에게만 전한다
@@ -333,6 +333,23 @@ for (const t of TYPES) {
   assert.deepEqual(fitOpt(full, t), full, `59${t} 고를 수 없는 옵션이 들어감`); assert.equal(total(bill(full, t)), top, `59${t} 전부 넣은 금액`); assert.equal(L.length, bill(full, t).length); assert.ok(L.length > 10 && L.every((o) => UNITS[t].see[o.id]), `59${t} 보러 갈 자리`);
   assert.equal(total(bill({ ...full, ...PLAIN }, t)), 0); assert.equal(changed({ ...full, ...PLAIN }, t).length, 0); assert.ok(['furn', 'mat', 'around'].every((k) => !(k in PLAIN)), '연출은 건드리지 않는다');
 }
+// 30) 게임 기록판: 순위는 좋은 기록부터 다섯 명, 같은 사람은 한 줄뿐이고 월요일(한국 시각)에 바뀐다. 서버는 있을 수 없는 기록을 받지 않는다
+{
+  const { GAME, GAMES, TOP, enter, feat, gapTo, week } = await import('../src/data/records.js'), CL = await import('../src/data/club.js'), GF = await import('../src/golf.js'), PG = await import('../src/data/playground.js'), at = (t) => week(Date.parse(t));
+  assert.deepEqual([at('2026-12-28T00:00:00+09:00'), at('2026-12-27T23:59:59+09:00'), at('2027-01-03T23:59:59+09:00'), at('2027-01-04T00:00:00+09:00')], ['2026-12-28', '2026-12-21', '2026-12-28', '2027-01-04']);
+  const run = GAME.run, golf = GAME.golf, put = (g, rows) => rows.reduce((l, q) => enter(g, l, q) || l, []);
+  assert.deepEqual(put(run, [[1, 10, 1], [2, 30, 2], [3, 20, 3], [4, 20, 4]]).map((q) => q[2]), [2, 3, 4, 1], '같은 기록은 먼저 세운 사람이 위'); assert.deepEqual(put(golf, [[1, 12, 1], [2, 9, 2], [3, 15, 3]]).map((q) => q[1]), [9, 12, 15], '타수는 적은 순');
+  assert.deepEqual(put(run, [[1, 10, 1], [2, 30, 2], [9, 40, 1], [9, 5, 1]]), [[9, 40, 1], [2, 30, 2]], '같은 사람은 나은 기록 한 줄만'); const full = put(run, [9, 8, 7, 6, 5, 4].map((v, i) => [i, v, i])); assert.equal(full.length, TOP); assert.equal(enter(run, full, [50, 5, 50]), null);
+  assert.deepEqual(feat('["r","run",12,345]'), { g: run, v: 12, k: 345 }); for (const bad of ['["r","run",1,3]', '["r","run",1000,3]', '["r","golf",2,3]', '["r","golf",25,3]', '["r","none",9,3]', '["r","toString",9,3]', '["r","run",12]', '["r","run",12,3,4]', '["r","run",-9,3]', '["r","run","9",3]', '["안녕"]', 7]) assert.equal(feat(bad), null, `받으면 안 되는 기록을 받음: ${bad}`);
+  for (const k of Object.keys(CL.PLAY)) assert.equal(GAME[k].go[1], CL.PLAY[k].go, `${k} 단추 이름`); assert.deepEqual([golf.range, GAME.putt.range, GAME.range.range[1]], [[GF.HOLES.length, GF.HOLES.reduce((a, h) => a + h.par * 2, 0)], [GF.CUPS.length, GF.CUPS.length * (GF.TRIES + 1)], GF.TURNS.length * GF.RINGS[0][1]], '골프 기록의 범위');
+  assert.deepEqual([gapTo(run, 10, 14), gapTo(golf, 12, 10), gapTo(GAME.far, 180, 200)], ['50m', '3타', '21m']); assert.equal(new Set(GAMES.map((g) => g.id)).size, GAMES.length); assert.ok(GAMES.every((g) => GAMES.every((q) => q === g || `${q.keep}` !== `${g.keep}`)));
+  for (const w of Object.values(PG.SNUG)) assert.ok(PG.snug(0, w) === w && PG.snug(5, w) < w && PG.snug(500, w) > 0.04, '연속으로 구르는 폭');
+}
+// 31) 펫: 이웃에게 보내는 번호가 서버 규칙과 맞고(지난 버전 앱의 아홉 개짜리 글도 받는다), 어떤 자세에서도 땅에 파묻히거나 몸과 떨어지지 않는다
+{
+  const { PETS, BOOST } = await import('../src/data/pets.js'), { makePet } = await import('../src/world/pets.js'), { clean } = await import('../server/rules.js'), T = await import('three'), me = [0, 0, 1, 0, 2, 1.5, 0, 0, 0]; assert.equal(new Set(PETS.map((q) => q.id)).size, 6); assert.deepEqual([clean(JSON.stringify(me)), clean(JSON.stringify([...me, 6]))], [[...me, 0], [...me, 6]]); assert.ok(BOOST.out > BOOST.in && BOOST.in > 1);
+  for (const { id } of PETS) { const a = makePet(id), B = new T.Box3(); for (const [k, sit, joy, low] of [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0.4, 0, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0]]) for (let ph = 0; ph < 6.3; ph += 0.5) { a.pose(ph, k, ph, sit, joy, 0.5, 0, low); a.root.updateMatrixWorld(true); B.makeEmpty(); for (const o of a.root.children.slice(0, -1)) B.expandByObject(o, true); assert.ok(B.min.y > -0.035 && B.min.y < (joy || k ? 0.13 : 0.03) && B.max.y < 1.05, `${id} 자세 k${k} 앉음${sit} 신남${joy} 냄새${low}: ${B.min.y.toFixed(3)}~${B.max.y.toFixed(3)}`); } }
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 자료 근거 모두 이상 없음');

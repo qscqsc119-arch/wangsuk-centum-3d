@@ -116,8 +116,8 @@ export class Round {
   }
   enter() { this.m = 1; this.z = 1; this.pose0(); this.fov = this.f1; this.a = [this.tmp.position.clone(), this.tmp.quaternion.clone(), this.f1]; this.m = -0.9; }
   finish() {
-    const total = this.sum, old = this.old, first = old.best == null || total < old.best, far = Math.round(this.far), long = far > (old.far || 0); this.ph = 'end'; if (first) sound.clap(2); this.old = { best: first ? total : old.best, far: max(far, old.far || 0) };
-    try { localStorage.setItem('wangsuk-golf', JSON.stringify(this.old)); } catch { /* 저장을 막아 둔 브라우저 */ } this.show({ end: true, first: first && old.best != null, res: [`스크린골프 ${G.HOLES.length}홀`, `${total}타`, `${G.signed(this.card.reduce((a, c, i) => a + c - G.HOLES[i].par, 0))}, ${first && old.best != null ? '새 기록이에요!' : `내 최저 기록 ${this.old.best}타`}`, this.card.map((n, i) => [`${i + 1}번 홀 파${G.HOLES[i].par}`, `${n}타`, G.named(n, G.HOLES[i].par)]), far > 0 && `가장 멀리 간 티샷 ${far}m${long && old.far > 0 ? ', 새 기록이에요!' : ''}`] });
+    const { rec } = this.sim, total = this.sum, old = this.old, first = old.best == null || total < old.best, far = Math.round(this.far), long = far > (old.far || 0); this.ph = 'end'; if (first) sound.clap(2); this.old = { best: first ? total : old.best, far: max(far, old.far || 0) };
+    try { localStorage.setItem('wangsuk-golf', JSON.stringify(this.old)); } catch { /* 저장을 막아 둔 브라우저 */ } const q = rec.log('golf', total), l = rec.log('far', far); this.show({ end: true, rank: q && { ...q, say: l?.up && l.r <= 5 ? `${q.say.replace('!', '')}, 장타는 ${l.r}등!` : q.say }, first: first && old.best != null, res: [`스크린골프 ${G.HOLES.length}홀`, `${total}타`, `${G.signed(this.card.reduce((a, c, i) => a + c - G.HOLES[i].par, 0))}, ${first && old.best != null ? '새 기록이에요!' : `내 최저 기록 ${this.old.best}타`}`, this.card.map((n, i) => [`${i + 1}번 홀 파${G.HOLES[i].par}`, `${n}타`, G.named(n, G.HOLES[i].par)]), far > 0 && `가장 멀리 간 티샷 ${far}m${long && old.far > 0 ? ', 새 기록이에요!' : ''}`] });
   }
   again() { this.start(); this.show({ end: false }); }
   // ── 보이는 것 ──

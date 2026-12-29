@@ -17,7 +17,7 @@ export default class Snowball {
   constructor(sim) {
     const mat = new THREE.MeshStandardMaterial({ color: '#f3f8fd', roughness: 0.95 }), make = (r, d, n) => { const o = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(r, d), mat, n); o.frustumCulled = false; o.count = 0; sim.scene.add(o); return o; };
     Object.assign(this, { sim, balls: [], dust: [], cool: 0, arm: -1, rest: 0, white: 0, jolt: 0, n: 0, big: make(0.14, 1, BALLS), bits: make(0.055, 0, DUST) }); sim.snowball = this;
-    addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !get().notice && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) this.toss(); });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !get().notice && !get().recs && !get().pets && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) this.toss(); });
   }
   get can() { const s = get(), S = this.sim; return s.screen === 'play' && s.snow && S.area === 'site' && s.view === 'walk' && !s.ox?.on; }
   get santa() { return this.sim.snow.santa; }

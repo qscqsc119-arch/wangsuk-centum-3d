@@ -1,5 +1,5 @@
 // 같이 걷기: 들어오면 바로 연결해서 지금 접속한 이웃의 캐릭터를 모두 보여 주고 인사와 채팅을 나눈다. 연결이 안 되면 아무 일 없이 혼자 걷는다
-// 서버(server/worker.js)와 주고받는 것: 캐릭터, 자리, 하는 일, 인사말 번호, 직접 쓴 채팅(data/chat.js가 거른다). 로비·엘리베이터·세대에 들어가면 빈 목록을 보내 남에게서 사라지고 채팅도 멈춘다
+// 서버(server/worker.js)와 주고받는 것: 캐릭터, 자리, 하는 일, 인사말 번호, 부른 펫의 번호, 직접 쓴 채팅(data/chat.js가 거른다), 게임 기록(records.js). 로비·엘리베이터·세대에 들어가면 빈 목록을 보내 남에게서 사라지고 채팅도 멈춘다
 import * as THREE from 'three';
 import { get, set, toast } from '../store.js';
 import { ready, tone } from '../sound.js';
@@ -15,7 +15,7 @@ import { STAMPS } from '../data/stamps.js';
 const [PX, PZ] = P.at(0, 0); // 놀이터 가운데
 const { PI, sin, cos, atan2, asin, hypot, abs, min, max } = Math, clamp = (v, a, b) => max(a, min(b, v)), r2 = (v) => Math.round(v * 100) / 100, turn = (a) => atan2(sin(a), cos(a));
 const HOST = import.meta.env.VITE_ONLINE_URL, SEND = 0.2, KEEP = 20, LOST = 45, HOLD = 3.2; // 초: 보내는 간격, 가만히 있어도 다시 보내는 간격, 소식이 끊긴 이웃을 지우는 때, 인사말을 띄우는 시간
-const TOL = [0, 0, 0.03, 0.03, 0.03, 0.06, 0, 0, 0], NEAR = 8, FAR = 45, BODIES = LOW ? 40 : 100; // 이만큼 달라지면 보낸다. 이름표는 가까운 여덟 명까지, 45m 안에서만. 휴대폰은 가까운 마흔 명까지 몸을 그리고 나머지는 지도에 점으로 보인다
+const TOL = [0, 0, 0.03, 0.03, 0.03, 0.06, 0, 0, 0, 0], NEAR = 8, FAR = 45, BODIES = LOW ? 40 : 100; // 이만큼 달라지면 보낸다. 이름표는 가까운 여덟 명까지, 45m 안에서만. 휴대폰은 가까운 마흔 명까지 몸을 그리고 나머지는 지도에 점으로 보인다
 const net = (p) => set({ net: { ...get().net, ...p } });
 
 // 머리 위 이름표. 멀어도 글자가 화면에서 12px보다 작아지지 않는다
@@ -37,7 +37,7 @@ export default class Online {
     document.addEventListener('visibilitychange', () => { clearTimeout(this.nap); if (document.hidden) { this.tell([]); this.nap = setTimeout(() => this.close(), 30000); } else { this.sent = null; this.again(); } }); // 화면을 끄거나 다른 앱으로 가면 바로 사라지고, 30초 뒤에는 연결도 끊는다
     addEventListener('pagehide', () => this.close()); addEventListener('online', () => this.again());
     addEventListener('keydown', (e) => { // H 인사, Enter 채팅
-      const s = get(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || s.screen !== 'play' || s.notice || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.code === 'KeyH') this.say(1);
+      const s = get(); if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || s.screen !== 'play' || s.notice || s.recs || s.pets || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.code === 'KeyH') this.say(1);
       if (e.key === 'Enter' && (s.view === 'walk' || s.fun?.yut) && s.net.st === 'on' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) { e.preventDefault(); set({ talk: true, help: false }); document.querySelector('.meet input')?.focus(); }
     });
   }
@@ -50,6 +50,7 @@ export default class Online {
   }
   lost(code) { const wait = code === 4001 ? 60 : [2, 5, 12, 30][this.tries++] ?? 60; this.next = performance.now() / 1000 + wait * (0.8 + Math.random() * 0.4); net({ st: code === 4001 ? 'full' : this.tries > 1 ? 'alone' : 'wait', n: 0 }); } // 간격을 늘려 가며 이어질 때까지 계속 다시 한다
   close() { const w = this.ws; this.ws = null; this.sent = null; w?.close(); this.sim.yut?.cut(); for (const q of this.peers.values()) q.gone = true; }
+  post(m) { const ok = get().net.st === 'on' && this.ws?.readyState === 1; if (ok) this.ws.send(JSON.stringify(m)); return ok; } // 자리가 아닌 것
   tell(m) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(m)); this.sent = m; this.last = performance.now() / 1000; if (get().net.hid !== !m.length) net({ hid: !m.length }); } }
   hear([k, id, n, ...s]) {
     if (k === 0) { this.id = id; this.name = n; this.tries = 0; net({ st: 'on', name: nameOf(n), chat: !!s[1] }); for (const q of s[0]) this.meet(q[0], q[1], q.slice(2)); }
@@ -57,6 +58,7 @@ export default class Online {
     else if (k === 3) net({ n: id });
     else if (k === 4 && !this.shut.has(n)) { const q = this.peers.get(id), t = performance.now(); if (q) this.speak(q, s[0]); this.log(n, s[0], q); if (ready() && t - this.ding > 1200) { this.ding = t; tone(1319, 0, 0.09, 0.04, 'triangle'); } }
     else if (k === 7) this.sim.yut.hear(id);
+    else if (k === 8) this.sim.rec.hear(id, n);
     else if (k > 4) this.sim.snowball.hear(k, id, [n, ...s]);
   }
   // 이웃 한 사람의 새 소식
@@ -73,7 +75,7 @@ export default class Online {
   doing() { const { sim } = this, f = sim.fun, v = get().view; return (sim.play ? ACT[sim.play.k] : sim.round ? ACT.golf : f ? !f.stand && ACT[f.act] : v === 'drone' ? ACT.drone : v === 'win' && ACT.scope) || 0; }
   me() {
     const { sim, at, eu } = this, a = AREAS.indexOf(sim.area), o = sim.actor.root; o.updateWorldMatrix(true, false); at.setFromMatrixPosition(o.matrixWorld); if (!fits(a, at.x, at.y, at.z)) return [];
-    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(get().stamps.length === STAMPS.length || !!sim.ox?.won)];
+    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(get().stamps.length === STAMPS.length || !!sim.ox?.won || sim.rec.king), sim.pets.code];
   }
   say(e) { const { net: N, fp, view } = get(); if (N?.st !== 'on' || N.hid || this.mute > 0) return false; this.e = e; this.mute = this.said = HOLD; this.word = SAYS[e]; this.last = 0; net({ say: e }); this.log(this.name, this.word, this); if (fp && view === 'walk') toast(`“${SAYS[e]}” 하고 손을 흔들었어요`); if (ready()) { tone(784, 0, 0.1, 0.06, 'triangle'); tone(1175, 0.09, 0.16, 0.05, 'triangle'); } return true; }
 

@@ -21,6 +21,8 @@ let s = {
   year: null, tour: false, // 연도별로 보기에서 고른 해의 번호(data/years.js), 저절로 이어 보는 중인지 (play/years.js)
   toss: false, splat: 0, // 눈을 던질 수 있는지, 눈에 맞은 횟수(화면에 눈이 묻는다) (play/snowball.js)
   call: null, // 단체 사진을 찍자고 부르는 이웃 { name } (play/photo.js)
+  rec: null, recs: '', // rec: 게임 순위표와 이번 주에 보낸 내 기록, recs: 기록판을 열었으면 보고 있는 게임 묶음 (play/records.js, Records.jsx)
+  pet: '', pets: false, // pet: 같이 다니는 펫, pets: 펫 고르는 창 (play/pets.js, Pets.jsx)
   golf: null, // 스크린골프 한 판의 상태 (round.js의 show)
   stamps: [], stamp: null, // 모은 도장, 방금 찍혀서 화면에 보여 주는 도장 (play/stamps.js)
   gym: null, club: false, // gym: 헬스장 박자 놀이 { k, n, miss, best, end, first, say }, club: 지금 클럽더휴 안에 있는지

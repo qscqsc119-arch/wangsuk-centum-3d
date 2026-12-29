@@ -11,8 +11,10 @@ import { Call, Finder, Photo } from './Photo.jsx';
 import Mine, { Rule } from './Mine.jsx';
 import Compare from './Compare.jsx';
 import Years from './Years.jsx';
+import Records, { Rank } from './Records.jsx';
 import How, { add, CAN } from './Install.jsx';
 import { CAST } from './world/actor.js';
+import Pets from './Pets.jsx';
 import * as D from './data/site.js';
 import { STAMPS } from './data/stamps.js';
 import { UNTIL } from './data/seol.js';
@@ -37,7 +39,7 @@ const pick = (p) => {
 };
 const selName = (q) => `${q.dong}동 ${q.line ? D.hoName(q.floor, q.line) : `${q.floor}층`}`;
 // 열려 있는 것을 하나씩 닫는다 (휴대폰 뒤로 가기와 PC의 Esc). 닫을 것이 없으면 false
-const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.how) set({ how: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.fit?.at >= 0) sim.own.pick(-1); else if (q.fun?.shot) sim.photo.again(); else if (q.year !== null) sim.years.close(); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.recs) set({ recs: '' }); else if (q.pets) set({ pets: false }); else if (q.how) set({ how: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.fit?.at >= 0) sim.own.pick(-1); else if (q.fun?.shot) sim.photo.again(); else if (q.year !== null) sim.years.close(); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
 // 링크로 받은 옵션 보기. 내 옵션은 따로 두었다가 돌아갈 때 되살린다
 const see = () => { const { got, mine, opt } = get(); set({ mine: mine || opt, cat: OPTIONS.find((o) => o.id in got.opt && got.opt[o.id] !== BASE[o.id])?.cat || 'floor' }); sim.setOpt(got.opt); };
 const sum = (rows, type) => `59${type} ${rows.length ? `유상옵션 ${rows.length}개, 합계 ${won(total(rows))}` : '기본 그대로, 유상옵션 없음'}`;
@@ -82,7 +84,7 @@ export default function App() {
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
       {play && s.stamp && <Stamp key={s.stamp.id} s={s.stamp} />}
       {s.toast && <p className="toast" role="status">{s.toast}</p>}
-      {s.notice && <Notice />}{s.how && <How />}{s.lost && <Lost />}
+      {s.notice && <Notice />}{s.how && <How />}{s.recs && <Records s={s} sim={sim} />}{s.pets && <Pets s={s} sim={sim} />}{s.lost && <Lost />}
     </div>
   );
 }
@@ -253,13 +255,14 @@ function Gym({ g, touch }) {
   if (g.end) return (
     <section className="result card" aria-label="운동 결과" onClickCapture={(e) => performance.now() - t0.current < 600 && e.stopPropagation() /* 박자를 맞추던 손가락이 결과 버튼을 잘못 누르지 않게 */}>
       <p role="status"><small>{name}</small><b>{unit(g.n)}</b><span className={g.first ? 'new' : ''}>{g.first ? '새 기록이에요!' : g.best ? `내 최고 기록 ${unit(g.best)}` : '천천히 다시 맞춰 보세요'}</span></p>
+      <Rank q={g.rank} at="헬스장" />
       <div className="acts c2"><button onClick={out}>끝내기</button><button ref={more} className="act" onClick={() => sim.again()}>다시 하기</button></div>
     </section>
   );
   return (<>
     <section className="score card" aria-label="운동 기록">
       <p><small>{name}</small><b>{unit(g.n)}</b></p>
-      <p><small>최고</small><b>{unit(g.best)}</b></p>
+      <p><small>{g.goal[0]}</small><b>{unit(g.goal[1])}</b></p>
       <span className="lives" role="img" aria-label={`남은 기회 ${3 - g.miss}번`}>{[2, 1, 0].map((i) => <i key={i} className={i < g.miss ? 'off' : ''} />)}</span>
       <button onClick={out}>끝내기</button>
     </section>
@@ -315,7 +318,7 @@ function MiniMap({ s }) {
 function Panel({ s, wide, slim }) {
   const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); if (w === 'photo') sim.photo.open(); else sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
   const walk = s.view === 'walk';
-  if (!s.panel) return <button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>;
+  if (!s.panel) return <><button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>{walk && !s.lift.in && <button className="tools recs-open" onClick={() => set({ recs: '헬스장' })}>기록판</button>}{walk && !s.lift.in && <button className="tools pet-open" onClick={() => set({ pets: true })}>{s.pet && <img src={s.thumbs[s.pet]} alt="" />}펫</button>}</>;
   return (
     <aside className={`panel card${slim ? ' sheet' : ''}`} aria-label="메뉴">
       <header>
@@ -324,6 +327,11 @@ function Panel({ s, wide, slim }) {
       </header>
       {s.tab === 'home' ? <Interior s={s} /> : <div className="scroll" key={s.tab}>
         {s.tab === 'go' && <>
+          <section>
+            <h2>게임 기록판</h2>
+            <div className="acts"><button onClick={() => { if (!wide) close(); set({ recs: '헬스장' }); }}>기록 보고 도전하기</button></div>
+            <p className="mini">헬스장, 골프, 놀이터에서 이웃과 기록을 겨뤄요.</p>
+          </section>
           <section>
             <h2>내 세대 선택</h2><Unit s={s} />
             <button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)} 거실로 이동` : '이 층에는 세대가 없어요'}</button>
@@ -348,6 +356,7 @@ function Panel({ s, wide, slim }) {
         </>}
         {s.tab === 'look' && <>
           <section><h2>캐릭터</h2><Cast s={s} /></section>
+          <section><h2>펫</h2><div className="acts"><button onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ pets: true }); }}>{s.pet ? '펫 바꾸거나 들여보내기' : '펫 부르기'}</button></div><p className="mini">같이 다니면 걸음이 빨라져요.</p></section>
           <section><h2>시간대</h2><Seg name="시간대" list={TIME} on={s.time} pick={(k) => sim.setTime(k)} /></section>
           <section><h2>날씨</h2><Seg name="날씨" list={[[false, '맑음'], [true, '눈 오는 날']]} on={s.snow} pick={(k) => sim.setSnow(k)} />{Date.now() < UNTIL && <p className="mini">{s.snow ? '맑음으로 바꾸면 중앙 광장에 설날 장식이 나와요.' : '대보름까지 중앙 광장에 설날 장식이 서 있어요. 눈 오는 날로 바꾸면 트리와 산타가 나오고 눈싸움도 할 수 있어요.'}</p>}</section>
           <section>
@@ -435,7 +444,7 @@ function Lift({ lift, sel }) {
 // ── 조작 ──
 const KEYS = [['WASD, 방향키', '걷기'], ['Shift', '달리기'], ['Space', '점프, 운동 박자, 스윙'], ['← → ↑ ↓', '에어로빅, 골프 방향과 클럽'], ['마우스 드래그', '둘러보기'], ['마우스 휠', '가까이, 멀리'], ['E', '엘리베이터, 문, 운동'], ['V', '1인칭, 3인칭'], ['Esc', '열린 창 닫기']];
 function Help() {
-  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().snow ? [['F', '눈 던지기']] : [], get().net ? [['Enter', '이웃과 채팅하기'], ['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
+  return <section className="help card" aria-label="조작법"><header><h2>조작법</h2><button onClick={() => set({ help: false })}>닫기</button></header><dl>{KEYS.concat(get().snow ? [['F', '눈 던지기']] : [], [['P', get().pet ? '펫 들여보내기' : '펫 부르기']], get().net ? [['Enter', '이웃과 채팅하기'], ['H', '이웃에게 인사하기']] : []).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
 }
 function Stick() {
   const box = useRef(null), id = useRef(null), [k, setK] = useState([0, 0]);
@@ -474,13 +483,13 @@ function Notice() {
           })}
           {get().net && <section>
             <h2>함께 접속한 이웃</h2>
-            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터 종류와 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅, 던진 눈, 윷놀이에서 누른 단추만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 자리와 채팅, 윷판은 서버에 저장하지 않아요.</p>
+            <p>같은 때 들어온 사람은 서로 보여요. 캐릭터와 펫의 종류, 단지 안 자리, 하는 일, 고른 인사말, 직접 쓴 채팅, 던진 눈, 윷놀이에서 누른 단추, 게임 기록만 서버(Cloudflare)를 거쳐 다른 사람 화면에 전해져요. 이름은 자동으로 붙어요. 로비, 엘리베이터, 집 안에 들어가면 남에게 보이지 않고 채팅도 멈추며, 동·호수도 전하지 않아요. 다만 동 앞까지 걸어가는 모습은 보이니, 그것도 싫으면 메뉴에서 바로 이동해 주세요. 자리와 채팅, 윷판은 서버에 저장하지 않아요.</p>
             <p>채팅은 같은 곳에서 {HEAR}m 안에 있는 이웃에게만 들려요. 동·호수나 전화번호 같은 숫자, 연락처, 욕설은 보내지 못하게 거르지만 모두 막지는 못해요. 불편한 말을 하는 이웃은 채팅 창의 말 숨기기로 안 보이게 할 수 있고, 새로고침하면 풀려요.</p>
           </section>}
           <section>
             <h2>저장과 보내기</h2>
-            <p>고른 인테리어 옵션, 놓아 본 내 가구, 모은 도장, 놀이 기록은 이 기기에만 저장돼요. 옵션을 보내는 링크에는 타입과 고른 옵션만 담기고 동·호수는 들어가지 않아요. 단체 사진도 이 기기에서만 만들고 서버로 보내지 않아요. 카톡에서 열면 휴대폰의 기본 브라우저로 넘어가면서, 카톡 안에 남아 있던 옵션·도장·놀이 기록도 휴대폰 안에서 같이 옮겨요. 놓아 본 가구는 옮기지 않아요.</p>
-            {get().net && <p>앱을 고치는 데 쓰려고 하루에 몇 기기가 들어왔는지, 기기와 그래픽칩 종류, 느리거나 오류가 난 횟수만 서버에서 숫자로 세요. 이름, 동·호수, 인터넷 주소(IP)는 남기지 않아요.</p>}
+            <p>고른 인테리어 옵션, 놓아 본 내 가구, 모은 도장, 부른 펫은 이 기기에만 저장돼요. 게임을 하면 자동으로 붙은 이름과 기록이 서버로 가서, 게임마다 이번 주 다섯 등까지 기록판에 남아요. 다음 주에는 지난주 1등만 보여 주고, 그다음 주에 지워요. 옵션을 보내는 링크에는 타입과 고른 옵션만 담기고 동·호수는 들어가지 않아요. 단체 사진도 이 기기에서만 만들고 서버로 보내지 않아요. 카톡에서 열면 휴대폰의 기본 브라우저로 넘어가면서, 카톡 안에 남아 있던 옵션·도장·놀이 기록도 휴대폰 안에서 같이 옮겨요. 놓아 본 가구는 옮기지 않아요.</p>
+            {get().net && <p>앱을 고치는 데 쓰려고 하루에 몇 기기가 들어왔는지, 기기와 그래픽칩 종류, 느리거나 오류가 난 횟수를 서버에서 숫자로 세요. 동·호수나 인터넷 주소(IP)는 남기지 않아요.</p>}
           </section>
           <section>
             <h2>참고한 공식 자료</h2>

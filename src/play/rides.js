@@ -1,13 +1,14 @@
 // 어린이 놀이터에서 그네·미끄럼틀·시소를 직접 탄다. 자리와 규칙은 data/playground.js, 도형은 world/playground.js
 import * as THREE from 'three';
-import { get, set } from '../store.js';
+import { get, set, toast } from '../store.js';
 import { sound, ready, tone, air } from '../sound.js';
 import { CAST, makeActor } from '../world/actor.js';
 import { dispose } from '../world/kit.js';
 import * as P from '../data/playground.js';
+import { GAME } from '../data/records.js';
 
-const PI = Math.PI, V3 = THREE.Vector3, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (dt, k) => 1 - Math.exp(-dt * k), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// 이 기기에만 남기는 기록 { swing, saw: 가장 높이 오른 cm, slide: 미끄럼틀을 탄 횟수 }. 저장이 막힌 브라우저에서는 창을 닫을 때까지만 기억한다
+const PI = Math.PI, V3 = THREE.Vector3, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), { max } = Math, mix = (a, b, t) => a + (b - a) * t, ease = (dt, k) => 1 - Math.exp(-dt * k), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// 이 기기에 남기는 기록 { swings, saws: 연속으로 구른 가장 많은 횟수, slide: 미끄럼틀을 탄 횟수 }. 저장이 막힌 브라우저에서는 창을 닫을 때까지만 기억한다
 const KEY = 'wangsuk-play', mem = {}, book = () => { try { return { ...mem, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return mem; } };
 const keep = (k, v) => { mem[k] = v; try { localStorage.setItem(KEY, JSON.stringify({ ...book(), [k]: v })); } catch { /* 저장이 막힌 브라우저 */ } };
 // 소리: 쇠줄 삐걱임, 스치는 바람, 덜컹, 미끄러지는 소리, 짧은 웃음(캐릭터마다 높이가 다르다)
@@ -21,9 +22,9 @@ const giggle = (id) => ready() && [0, 0.1, 0.2, 0.33].forEach((t, i) => tone(PIT
 const T = new V3(), H = new V3();
 // 타는 동안의 공통 부분: 캐릭터를 앉는 자리(seat)에 붙이고, 둘레를 도는 카메라와 앉은 눈높이를 오간다
 class Ride {
-  constructor(mod) { this.mod = mod; this.sim = mod.sim; this.seat = new THREE.Group(); this.look = new V3(); this.far = 5; this.zoom = 1; this.fp = false; this.cold = true; this.hush = 0; this.n = 0; this.nod = 0; this.dip = -0.06; this.ui = { id: 0, say: '' }; } // side·tip 옆에서 보는 방향, front·dip 1인칭 방향, nod 몸이 기우는 만큼 따라 움직이는 고개
+  constructor(mod) { this.mod = mod; this.sim = mod.sim; this.seat = new THREE.Group(); this.look = new V3(); this.far = 5; this.zoom = 1; this.fp = false; this.cold = true; this.hush = 0; this.n = 0; this.run = 0; this.nod = 0; this.dip = -0.06; this.ui = { id: 0, say: '' }; } // side·tip 옆에서 보는 방향, front·dip 1인칭 방향, nod 몸이 기우는 만큼 따라 움직이는 고개
   paint(p) { Object.assign(this.ui, p); set({ fun: { ...this.ui } }); }
-  talk(say) { this.hush = 1.25; this.paint({ say, id: this.ui.id + 1 }); }
+  talk(say, t = 1.25) { this.hush = t; this.paint({ say, id: this.ui.id + 1 }); }
   quiet(dt) { if (this.hush > 0 && (this.hush -= dt) <= 0) this.paint({ say: '' }); }
   face(yaw, pitch) { this.sim.yaw = yaw; this.sim.pitch = pitch; this.cold = true; }
   pov() { this.fp = !this.fp; this.fp ? this.face(this.front, this.dip) : this.face(this.side, this.tip); this.btns(); }
@@ -33,7 +34,16 @@ class Ride {
   key(code) { if (code === 'Space') { this.push(); return true; } if (code === 'KeyV') { this.pov(); return true; } }
   wheel(d) { this.zoom = clamp(this.zoom * Math.exp(d * 0.001), 0.65, 1.7); }
   ring(t, span = 0.95) { const e = this.sim.rings[0], p = clamp(t / span); if (e) { e.style.transform = `scale(${1 + 1.25 * p})`; e.style.opacity = t > span ? 0 : 1 - 0.7 * p; } } // t: 누를 때까지 남은 시간
-  best(k, cm) { const old = book()[k] || 0; if (cm > old) { keep(k, cm); if (this.old && !this.broke && cm > this.old) { this.broke = true; sound.chime(true); this.talk('새 기록이에요!'); } } return Math.max(old, cm); }
+  btns() { this.paint({ btns: [['pov', this.fp ? '3인칭' : '1인칭', 'sub'], ['kick', '발 구르기', 'beat'], ['recs', '기록판', 'sub']] }); }
+  tap(id) { if (id === 'pov') this.pov(); else if (id === 'recs') set({ recs: '놀이터' }); else this.push(); }
+  // 연속으로 구르기: 딱 맞춘 만큼 이어지고, 너무 이르거나 늦으면 끊긴다. off: 딱 맞는 때에서 벗어난 시간(초, +면 늦음). 이 게임에서 할 말이 있으면 돌려준다
+  chain(ok, off) {
+    const id = this.act, k = `${id}s`, { rec } = this.sim, n = this.run + 1; if (!ok || Math.abs(off - P.LAG) > P.snug(this.run, P.SNUG[id])) { const was = this.run, q = this.cut(); return q ? `${was}번! ${q}` : was > 2 ? `${was}번에서 끊겼어요` : ''; }
+    this.run = n; if (n > (book()[k] || 0)) keep(k, n); if (rec.passed(id, n)) { sound.chime(true); return '단지 1등을 넘었어요!'; } if (this.old > 2 && n === this.old + 1) { sound.chime(true); return '내 기록을 깼어요!'; } return '';
+  }
+  cut() { const { rec } = this.sim, id = this.act, n = this.run, q = n && rec.log(id, n); this.run = 0; this.old = Math.max(this.old, n); return q?.up && q.r <= 5 ? q.say : ''; } // 이어 온 것을 한 번의 기록으로 낸다. 다섯 등 안에 들었으면 할 말을 돌려준다
+  done() { const n = this.run, q = this.cut(); if (q) toast(`${GAME[this.act].name} ${n}번! ${q}`, 4200); }
+  score(cm) { const [t, v] = this.sim.rec.next(this.act, this.run, book()[`${this.act}s`] || 0); this.paint({ main: `${this.run}번`, stats: [['높이', `${cm}cm`], [t, `${v}번`]] }); }
   eye(c, dt, fit) {
     const s = this.sim, k = s.actor.c;
     if (this.fp) {
@@ -49,24 +59,22 @@ class Swing extends Ride {
   act = 'swing'; // 같이 걷기에서 남에게 보일 모습 (data/meet.js의 ACT)
   constructor(mod, i) { super(mod); this.i = i; this.s = mod.sway[i]; this.part = mod.parts.swings[i]; this.v = this.lean = this.pump = 0; this.cm = -1; }
   start() {
-    const [x, z] = P.at(P.SWING.x[this.i], P.SWING.z), w = this.i ? 1 : -1, s = this.sim; Object.assign(this.s, P.still()); this.mod.on = this.i; this.at = [x, z]; this.old = book().swing || 0;
+    const [x, z] = P.at(P.SWING.x[this.i], P.SWING.z), w = this.i ? 1 : -1, s = this.sim; Object.assign(this.s, P.still()); this.mod.on = this.i; this.at = [x, z]; this.old = book().swings || 0;
     this.part.add(this.seat); this.seat.position.set(0, -P.SWING.L, 0); s.p.set(x, 0, z); s.vis = 0; this.front = PI; this.side = PI - w * 0.82; this.tip = -0.13; this.face(this.side, this.tip);
-    this.ui = { ...this.ui, name: '그네 높이', tip: '뒤로 갔다가 앞으로 나올 때 눌러요', b: 176 }; this.btns(); this.show();
+    this.ui = { ...this.ui, name: '연속 구르기', tip: '뒤로 갔다가 앞으로 나올 때 딱 맞춰 눌러요', b: 176 }; this.btns(); this.show();
   }
-  btns() { this.paint({ btns: [['pov', this.fp ? '3인칭' : '1인칭', 'sub'], ['kick', '발 구르기', 'beat']] }); }
   title() { return '어린이 놀이터 그네'; }
   out() { return [this.at[0], 0, this.at[1] - 1.5, PI, -0.12]; }
-  stop() { super.stop(); this.mod.on = -1; this.s.a *= 0.12; this.s.w *= 0.12; this.s.goal = 0; }
+  stop() { this.done(); super.stop(); this.mod.on = -1; this.s.a *= 0.12; this.s.w *= 0.12; this.s.goal = 0; }
   press() { this.push(true); }
-  tap(id) { id === 'pov' ? this.pov() : this.push(); }
-  show() { const cm = Math.round(P.rise(P.peak(this.s)) * 100); if (cm === this.cm && this.run === this.shown) return; this.cm = cm; this.shown = this.run; this.paint({ main: `${cm}cm`, stats: [['최고', `${Math.max(book().swing || 0, cm)}cm`], ['연속', this.run || 0]] }); }
+  show() { const cm = Math.round(P.rise(P.peak(this.s)) * 100); if (cm === this.cm && this.run === this.shown) return; this.cm = cm; this.shown = this.run; this.score(cm); }
   push(soft) { // soft: 화면을 누른 것. 둘러보려고 끄는 것일 수 있어서 때가 맞을 때만 센다
-    if (this.sim.still() || (soft && P.kick({ ...this.s }) <= 0)) return; const q = P.kick(this.s); if (!q) return; this.pump = q > 0 ? 1 : 0;
-    if (q > 0) { this.run = (this.run || 0) + 1; this.n++; sound.hit(this.run - 1); if (this.n === 4) this.paint({ tip: '' }); this.talk(P.peak(this.s) > P.SWING.max - 0.1 ? '하늘까지 닿겠어요!' : q > 1 ? ['딱 맞아요!', '쭉쭉!', '더 높이!'][this.n % 3] : '좋아요!'); } else { this.run = 0; this.talk(q === -1 ? '조금 일러요' : '조금 늦었어요'); }
+    if (this.sim.still() || (soft && P.kick({ ...this.s }) <= 0)) return; const off = P.peak(this.s) < 0.1 ? 0 : P.slip(this.s), q = P.kick(this.s); if (!q) return; const was = this.run, say = this.chain(q > 0, off); this.pump = q > 0 ? 1 : 0;
+    if (q > 0) { this.n++; sound.hit(max(0, this.run - 1)); if (this.n === 4) this.paint({ tip: '' }); this.talk(say || (was && !this.run) ? say || (off > 0 ? '살짝 늦었어요' : '살짝 일러요') : P.peak(this.s) > P.SWING.max - 0.1 ? '하늘까지 닿겠어요!' : q > 1 ? ['딱 맞아요!', '쭉쭉!', '더 높이!'][this.n % 3] : '좋아요!', say ? 2.6 : 1.25); } else this.talk(say || (q === -1 ? '조금 일러요' : '조금 늦었어요'), say ? 2.6 : 1.25);
   }
   tick(dt) {
     const s = this.s, A = P.peak(s), big = clamp(A / 0.45), top = A / P.SWING.max; this.quiet(dt);
-    if (!this.sim.still()) { const e = P.swing(s, dt); if (e === 'low') { wind(top); if (s.w > 0 && top > 0.75) giggle(this.sim.actor.c.id); } else if (e) { creak(top); if (e === 'front') this.best('swing', Math.round(P.rise(A) * 100)); } this.show(); }
+    if (!this.sim.still()) { const e = P.swing(s, dt); if (e === 'low') { wind(top); if (s.w > 0 && top > 0.75) giggle(this.sim.actor.c.id); } else if (e) { creak(top); } this.show(); }
     const f = clamp(s.w / (2.18 * Math.max(A, 0.2)), -1, 1); this.pump *= 1 - ease(dt, 2.2); this.v += (big * mix(-0.35, 0.95, (f + 1) / 2) + 0.3 * this.pump - this.v) * ease(dt, 8); this.lean += (-0.34 * f * big - 0.12 * this.pump - this.lean) * ease(dt, 8);
     this.part.rotation.x = -s.a; this.nod = s.a * 0.6; this.put(this.sim.actor, this.seat, this.v, [P.SWING.rope, null, 0], this.sim.actor.c.pet ? Math.min(0.1, this.lean) : this.lean); const t = P.left(s), T0 = 2 * PI / 2.18; this.ring(A < 0.1 ? 0.12 : t > T0 - 0.28 ? 0 : t);
   }
@@ -118,23 +126,21 @@ class Saw extends Ride {
   act = 'saw';
   constructor(mod, w) { super(mod); this.w = w; this.part = mod.parts.plank; this.s = P.level(); this.me = { a: null, seat: this.seat, v: 0, up: 0, vy: 0, w }; this.pal = { a: null, seat: new THREE.Group(), v: 0, up: 0, vy: 0, w: -w }; } // w: 1 남쪽 자리, -1 북쪽 자리
   start() {
-    const [x, z] = P.at(P.SAW.x, P.SAW.z), s = this.sim, w = this.w; this.mod.on = 'saw'; this.at = [x, z]; this.old = book().saw || 0; this.part.add(this.seat, this.pal.seat); s.p.set(x, 0, z + w * P.SAW.seat); s.vis = 0; this.s.t = 0.6;
-    this.front = w > 0 ? 0 : PI; this.side = w > 0 ? -0.72 : -2.42; this.tip = -0.13; this.face(this.side, this.tip); this.ui = { ...this.ui, name: '시소 높이', tip: '내려가서 땅에 닿을 때 눌러요', b: 176 }; this.btns(); this.show();
+    const [x, z] = P.at(P.SAW.x, P.SAW.z), s = this.sim, w = this.w; this.mod.on = 'saw'; this.at = [x, z]; this.old = book().saws || 0; this.part.add(this.seat, this.pal.seat); s.p.set(x, 0, z + w * P.SAW.seat); s.vis = 0; this.s.t = 0.6;
+    this.front = w > 0 ? 0 : PI; this.side = w > 0 ? -0.72 : -2.42; this.tip = -0.13; this.face(this.side, this.tip); this.ui = { ...this.ui, name: '연속 구르기', tip: '내려가서 땅에 닿을 때 딱 맞춰 눌러요', b: 176 }; this.btns(); this.show();
   }
   friend() { const id = this.sim.actor.c.id; if (this.pal.a && this.pal.a.c.id !== id) return; if (this.pal.a) dispose(this.pal.a.root); const l = CAST.filter((c) => c.id !== id); this.pal.a = makeActor(l[Math.floor(Math.random() * l.length)].id); this.pal.seat.add(this.pal.a.root); } // 나와 다른 캐릭터가 맞은편에 앉는다
-  btns() { this.paint({ btns: [['pov', this.fp ? '3인칭' : '1인칭', 'sub'], ['kick', '발 구르기', 'beat']] }); }
   title() { return '어린이 놀이터 시소'; }
   out() { return [this.at[0] - 0.95, 0, this.at[1] + this.w * P.SAW.seat, this.front, -0.12]; }
-  stop() { super.stop(); if (this.pal.a) dispose(this.pal.a.root); this.pal.seat.removeFromParent(); this.mod.on = -1; }
+  stop() { this.done(); super.stop(); if (this.pal.a) dispose(this.pal.a.root); this.pal.seat.removeFromParent(); this.mod.on = -1; }
   press() { this.push(true); }
-  tap(id) { id === 'pov' ? this.pov() : this.push(); }
-  show() { const cm = Math.round(P.crest(this.s.pow) * 100); this.paint({ main: `${cm}cm`, stats: [['최고', `${Math.max(book().saw || 0, cm)}cm`], ['연속', this.run || 0]] }); }
+  show() { this.score(Math.round(P.crest(this.s.pow) * 100)); }
   push(soft) {
-    if (this.sim.still() || (soft && P.stomp({ ...this.s }) <= 0)) return; const q = P.stomp(this.s); if (!q) return;
-    if (q > 0) { this.run = (this.run || 0) + 1; this.n++; sound.hit(this.run - 1); if (this.n === 4) this.paint({ tip: '' }); this.talk(this.s.pow > 0.8 ? '엉덩이가 붕!' : q > 1 ? ['딱 맞아요!', '영차!', '더 높이!'][this.n % 3] : '좋아요!'); } else { this.run = 0; this.talk(q === -1 ? '땅에 닿을 때 눌러요' : '조금 늦었어요'); } this.show();
+    if (this.sim.still() || (soft && P.stomp({ ...this.s }) <= 0)) return; const off = -P.land(this.s), q = P.stomp(this.s); if (!q) return; const was = this.run, say = this.chain(q > 0, off);
+    if (q > 0) { this.n++; sound.hit(max(0, this.run - 1)); if (this.n === 4) this.paint({ tip: '' }); this.talk(say || (was && !this.run) ? say || (off > 0 ? '살짝 늦었어요' : '살짝 일러요') : this.s.pow > 0.8 ? '엉덩이가 붕!' : q > 1 ? ['딱 맞아요!', '영차!', '더 높이!'][this.n % 3] : '좋아요!', say ? 2.6 : 1.25); } else this.talk(say || (q === -1 ? '땅에 닿을 때 눌러요' : '조금 늦었어요'), say ? 2.6 : 1.25); this.show();
   }
   tick(dt) {
-    this.quiet(dt); this.friend(); const s = this.s; if (!this.sim.still()) { const e = P.saw(s, dt), { me, pal } = this; if (e === 'up' || e === 'down') { const q = e === 'up' ? me : pal; thud(0.25 + 0.75 * s.pow); q.vy = Math.sqrt(19.6 * P.hop(s.pow)); q.up = 0.001; if (e === 'up') { this.best('saw', Math.round(P.crest(s.pow) * 100)); if (s.pow > 0.35) giggle(me.a.c.id); } else if (s.pow > 0.35) giggle(pal.a.c.id); this.show(); } }
+    this.quiet(dt); this.friend(); const s = this.s; if (!this.sim.still()) { const e = P.saw(s, dt), { me, pal } = this; if (e === 'up' || e === 'down') { const q = e === 'up' ? me : pal; thud(0.25 + 0.75 * s.pow); q.vy = Math.sqrt(19.6 * P.hop(s.pow)); q.up = 0.001; if (e === 'up') { if (s.pow > 0.35) giggle(me.a.c.id); } else if (s.pow > 0.35) giggle(pal.a.c.id); this.show(); } }
     const y = P.tilt(s), r = -this.w * y; this.me.a = this.sim.actor; this.part.rotation.x = r; this.nod = y * 0.3; for (const q of [this.me, this.pal]) this.pose(q, q === this.me ? y : -y, r, dt); const t = P.land(s); this.ring(t < 0 && s.got ? 9 : t < 0 ? 0 : t);
   }
   // y: 이 자리의 기울기(+면 위), r: 판의 회전. 꼭대기에서는 엉덩이가 떠오르고, 땅에서는 발이 바닥에 닿는다

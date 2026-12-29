@@ -18,5 +18,5 @@ dl div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-
 <section><h2>어떻게 들어왔나</h2><dl>${Object.entries(OS).map(([k, t]) => row(t, `${won(sum(k))}대`)).join('')}${row('홈 화면에서 연 횟수', `${won(sum('home'))}번`)}${row('카톡 안에서 열린 횟수', `${won(sum('kakao'))}번`)}${row('그중 브라우저로 넘어온 횟수', `${won(sum('out'))}번${moved ? ` (${moved}%)` : ''}`)}${row('카톡 안에서 그냥 본 횟수', `${won(sum('stay'))}번`)}</dl></section>
 <section><h2>잘 떴나</h2><dl>${row('3D 화면까지 다 뜬 횟수', `${won(sum('ready'))} / ${won(sum('open'))}번`)}${row('느려서 화질을 낮춘 그래픽칩', chips('slow:'))}${row('메모리가 모자라 멈춘 그래픽칩', chips('lost:'))}${row('3D를 못 띄운 그래픽칩', chips('fail:'))}</dl></section>
 <section><h2>오류</h2>${bugs.length ? `<dl>${bugs.map(([k, q]) => { const [, o, w] = k.split(':'), [t, f] = w.split('@'); return row(`${OS[o] || ''} ${esc(t)}<br><small>${esc(f ? `${f} ${k.split(':').slice(3).join(':')}` : '')}</small>`, `${won(q.n)}번<br><small>마지막 ${day(q.d)}</small>`); }).join('')}</dl>` : `<p>최근 ${N}일 동안 난 오류가 없어요.</p>`}</section>
-<p>이름, 동·호수, 채팅, 인터넷 주소(IP)는 남기지 않아요. 한 사람이 휴대폰과 PC로 들어오면 두 대로 세요. 기기의 기록을 지우고 다시 들어오면 새로 온 기기로 세요.</p></main></html>`;
+<p>누가 들어왔는지 알 수 있는 이름, 동·호수, 채팅, 인터넷 주소(IP)는 남기지 않아요. 한 사람이 휴대폰과 PC로 들어오면 두 대로 세요. 기기의 기록을 지우고 다시 들어오면 새로 온 기기로 세요.</p></main></html>`;
 }

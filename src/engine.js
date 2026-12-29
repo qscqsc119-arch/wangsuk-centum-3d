@@ -30,6 +30,8 @@ import { buildShells, CoreView, entry, floorsOf, heading } from './world/core.js
 import { UnitView } from './world/unit.js'; import { LoungeView } from './world/lounge.js'; import { RoomLook } from './world/room.js';
 import { sitePlan, wayPlan, parkPlan, corePlan, unitPlan, clubPlan, loungePlan, text } from './world/plan.js';
 import { makeActor, CAST, actorLight } from './world/actor.js';
+import { makePet } from './world/pets.js';
+import { PETS } from './data/pets.js';
 import { MODS } from './play/index.js';
 import { lightMap, useLight, flatLight } from './world/light.js';
 
@@ -75,6 +77,7 @@ export class Sim {
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 1, 0.05, 20), o = {}; s.background = new THREE.Color('#e9f0ed'); s.add(new THREE.HemisphereLight('#ffffff', '#d8d2c6', 2.6)); const l = new THREE.DirectionalLight('#fff4e4', 2.2); l.position.set(1.5, 3, 3); s.add(l);
     this.r.setPixelRatio(1); this.r.setSize(256, 256, false); this.r.toneMapping = THREE.NoToneMapping;
     for (const k of CAST) { const a = makeActor(k.id); a.root.rotation.y = 0.42; s.add(a.root); const h = k.pet ? k.h * 1.15 : k.h, d = k.pet ? h * 3.6 : h * 2.75; c.position.set(0, h * 0.62, d); c.lookAt(0, h * 0.5, 0); a.move(0, 0, false, 0); this.r.render(s, c); o[k.id] = this.cv.toDataURL('image/png'); a.root.removeFromParent(); }
+    for (const k of PETS) { const a = makePet(k.id), h = a.h; a.root.rotation.y = 0.36; s.add(a.root); c.position.set(0, h * 0.7, h * 3.1); c.lookAt(0, h * 0.5, 0); a.pose(0, 0, 1, 0, 0, 0, 0); this.r.render(s, c); o[k.id] = this.cv.toDataURL('image/png'); a.root.removeFromParent(); }
     this.r.setPixelRatio(this.pr); this.r.toneMapping = THREE.NeutralToneMapping; return o;
   }
   marks() { // 드론뷰 동 이름표
@@ -85,7 +88,7 @@ export class Sim {
   setChar(id) { this.actor?.root.removeFromParent(); this.actor = makeActor(id); this.scene.add(this.actor.root); set({ char: id }); }
   // ── 빛 ──
   // 매끈한 면에 비출 방: 세대, 라운지, 동 안의 홀
-  gleam(dt) { const s = get(), a = this.area, u = s.view === 'top' || this.cut ? null : a === 'unit' || a === 'sky' ? this.unit?.box() : a === 'hall' && this.core.root ? this.core.box() : null; this.room.tick(dt, u ? { ...u, key: `${u.key}|${s.time}|${s.snow}` } : null, [this.actor.root, this.tags]); U.glass.value = s.view === 'win' ? 0.45 : 1; }
+  gleam(dt) { const s = get(), a = this.area, u = s.view === 'top' || this.cut ? null : a === 'unit' || a === 'sky' ? this.unit?.box() : a === 'hall' && this.core.root ? this.core.box() : null; this.room.tick(dt, u ? { ...u, key: `${u.key}|${s.time}|${s.snow}` } : null, [this.actor.root, this.tags, this.pets.root]); U.glass.value = s.view === 'win' ? 0.45 : 1; }
   setSnow(on) { set({ snow: on }); this.snow.show(on); this.seol.show(!on); this.setTime(get().time); } // 눈이 없는 날에는 설날 광장이 선다
   setTime(k) { this.sky.set(k, get().snow && SNOWY[k]); if (this.area === 'car') this.sky.sun2.intensity = 0; const n = TIMES[k].lamp; U.lamp.value.setRGB(0.98, 0.87, 0.71).multiplyScalar(n * 0.96); this.site.night(n > 0.3); this.around.night(n > 0.3, n); this.station.night(n > 0.3, n); set({ time: k }); this.cove(); this.shade(); }
   cove() { U.cove.value.setRGB(1, 0.94, 0.84).multiplyScalar(0.1 + TIMES[get().time].lamp * 0.03); } // 조명특화의 상하향등·픽쳐레일. 고르지 않으면 빛 지도에 자리가 없어 켜지지 않는다
@@ -115,7 +118,7 @@ export class Sim {
   bind() {
     const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.type === 'range' && !e.code.startsWith('Arrow'));
     addEventListener('keydown', (e) => {
-      if (get().screen !== 'play' || get().notice || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const btn = e.target.tagName === 'BUTTON' && !e.target.matches('.beat, .swing') && (e.code === 'Space' || e.code === 'Enter'); if (btn) return;
+      if (get().screen !== 'play' || get().notice || get().recs || get().pets || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const btn = e.target.tagName === 'BUTTON' && !e.target.matches('.beat, .swing') && (e.code === 'Space' || e.code === 'Enter'); if (btn) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (this.own?.key(e)) return; if (e.repeat) return; this.keys.add(e.code); if (this.round?.key(e.code) || this.fun?.key?.(e.code)) return;
       if (this.play) { const w = e.code === 'Space' && e.target.dataset?.way ? +e.target.dataset.way : { ArrowLeft: -1, KeyA: -1, ArrowUp: 0, KeyW: 0, Space: 0, KeyE: 0, ArrowRight: 1, KeyD: 1 }[e.code], one = e.code === 'Space' || e.code === 'KeyE'; if (this.play.k === 'aero' ? w !== undefined : one) return this.beat(w); } if (e.code === 'Space') this.jump(); if (e.code === 'KeyE') this.act(); if (e.code === 'KeyV') this.togglePov(); if (e.code === 'Escape') { if (get().help) set({ help: false }); else this.shut?.(); }
     });
@@ -147,7 +150,7 @@ export class Sim {
     if (get().view !== 'walk') return; this.setPov(!get().fp); if (!get().fp && this.inU) setTimeout(() => { if (!get().fp && this.inU && !this.actor.root.visible) toast('바로 뒤가 벽이라 캐릭터가 안 보여요. 조금 걸으면 나타나요'); }, 900);
   }
   act() { if (get().view === 'walk' && this.hot && !this.busy) this.hot.act(this.p); }
-  tap(x, y) { if (get().fit) return this.own.tap(); if (get().talk && this.loose) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); const d = get().view === 'drone' && this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고(채팅을 쓰던 중이면 자판만 닫는다), 드론뷰에서는 동 이름표를 고른다
+  tap(x, y) { if (get().fit) return this.own.tap(); if (get().talk && this.loose) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); if (get().view === 'walk' && this.pets.hit(x - this.cv.getBoundingClientRect().left, y)) return; const d = get().view === 'drone' && this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고(채팅을 쓰던 중이면 자판만 닫는다), 드론뷰에서는 동 이름표를 고른다
   tagAt(x, y) { const b = this.cv.getBoundingClientRect(), ray = (this.ray ||= new THREE.Raycaster()); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.cam); const h = ray.intersectObjects(this.tags.children)[0]; return h ? D.DONG_IDS[this.tags.children.indexOf(h.object)] : null; }
   stroll(pts, face) { this.goal = { pts, face, t: 0 }; } // 버튼 한 번으로 타고 내리기: 정해 둔 자리까지 스스로 걷고, face가 있으면 그쪽을 바라본다
   // ── 이동 ──
@@ -158,14 +161,14 @@ export class Sim {
   walk(dt) {
     const k = this.keys, a = this.actor.c; let [x, y] = this.axes(); if (this.busy || this.hold) x = y = 0;
     const G = this.goal; if (G) { const [gx, , gz] = G.pts[0] || G.face || [], dx = gx - this.p.x, dz = gz - this.p.z, m = Math.hypot(dx, dz), si = Math.sin(this.yaw), co = Math.cos(this.yaw), q = Math.min(1, m * 3) / m; if (x || y || this.busy || (G.t += dt) > 8 || !(m > 0)) this.goal = null; else if (G.pts.length) { if (m < 0.14) G.pts.shift(); else { x = (dx * co + dz * si) * q; y = (dx * si - dz * co) * q; } } else { const r = turn(Math.atan2(dx, -dz) - this.yaw), e = 1 - Math.exp(-4 * dt); this.yaw = turn(this.yaw + r * e); this.face = turn(this.face + turn(this.yaw - this.face) * e * 2); if (Math.abs(r) < 0.03 || this.pts.size) this.goal = null; } }
-    let l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; l = 1; } const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.94, out = this.area === 'site' || this.area === 'park', sp = (run ? a.run * (out ? 1 : 0.8) : a.walk) * (out ? 1.4 : 1), si = Math.sin(this.yaw), co = Math.cos(this.yaw), e = 1 - Math.exp(-11 * dt);
+    let l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; l = 1; } const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.94, out = this.area === 'site' || this.area === 'park', fast = this.pets.speed(out), sp = (run ? a.run * (out ? 1 : 0.8) : a.walk) * (out ? 1.4 : 1) * fast, si = Math.sin(this.yaw), co = Math.cos(this.yaw), e = 1 - Math.exp(-11 * dt);
     this.v.x += ((x * co + y * si) * sp - this.v.x) * e; this.v.y += ((x * si - y * co) * sp - this.v.y) * e; const away = this.core.shove(this.p, a.r); if (away) [this.v.x, this.v.y] = away; const spd = this.v.length(), S = this.spaces(), p = this.p, n = Math.max(1, Math.ceil((spd * dt) / 0.08)), ox = p.x, oz = p.z;
     for (let i = 0; i < n; i++) { p.x += (this.v.x * dt) / n; p.z += (this.v.y * dt) / n; push(S, p, a.r, a.h); }
     const g = support(S, p.x, p.z, p.y); this.vy -= 13 * dt; let ny = p.y + this.vy * dt; const c = Math.min(headroom(S, p.x, p.z, p.y, a.h), this.area === 'park' ? (p.y > MIDB ? -1.72 : 9) : 1e9); if (ny + a.h > c) { ny = Math.min(ny, Math.max(p.y, c - a.h)); this.vy = Math.min(0, this.vy); }
     if (ny <= g) { ny = g; this.vy = 0; this.ground = true; } else if (this.ground && this.vy <= 0 && p.y - g < 0.4) { ny = g; this.vy = 0; } else this.ground = false;
     p.y = ny; if (p.y < -14 || !Number.isFinite(p.y)) { p.copy(this.safe || new THREE.Vector3(9.5, 0, 60.5)); this.vy = 0; } else if (this.ground) (this.safe ||= new THREE.Vector3()).copy(p);
     this.vis += (p.y - this.vis) * (this.ground ? 1 - Math.exp(-16 * dt) : 1); const real = Math.hypot(p.x - ox, p.z - oz) / dt;
-    if (l > 0.05) { const t = Math.atan2(this.v.x, -this.v.y); this.face += turn(t - this.face) * (1 - Math.exp(-12 * dt)); } this.gait += (clamp(real / a.walk, 0, 1.5) - this.gait) * e; this.ph += real * dt * (3.4 / Math.sqrt(a.h));
+    if (l > 0.05) { const t = Math.atan2(this.v.x, -this.v.y); this.face += turn(t - this.face) * (1 - Math.exp(-12 * dt)); } this.gait += (clamp(real / a.walk, 0, 1.5) - this.gait) * e; this.ph += ((real * dt) / fast) * (3.4 / Math.sqrt(a.h));
     this.pose(!this.ground && p.y - g > 0.05);
   }
   pose(air) { const o = this.actor.root; o.position.set(this.p.x, this.vis, this.p.z); o.rotation.set(0, Math.PI - this.face, 0); this.actor.move(this.ph, Math.min(1, this.gait), air, this.t); }
@@ -344,20 +347,21 @@ export class Sim {
   async golf(G) { // 스크린골프. 골프연습장과 퍼팅존은 자기 판(G)을 넘긴다. 한 번 만들면 계속 쓴다
     this.busy = true; this.goal = null; set({ fade: true, toast: '', help: false }); await wait(260); try { this.round = G || (this.links ||= new Round(this)); set({ view: 'golf' }); this.round.start(); this.locate(true); await wait(80); } catch (e) { console.error(e); this.drop(); set({ view: 'walk' }); toast('지금은 열 수 없어요'); } finally { this.busy = false; set({ fade: false }); }
   }
-  again() { const G = this.play; Object.assign(G, { old: records()[G.k] || 0, q: fresh(G.k === 'aero'), v: 0, f: 1, move: MOVES[0][0], ok: false, end: false, wob: 0, sp: 0, ph: 0, x: 0, tx: 0, te: 9, way: 0, kind: 'jack', set: null, cam: 0, sg: 1, mid: 0 }); set({ gym: { k: G.k, n: 0, miss: 0, end: false, first: false, best: G.old, say: '준비!', id: 0, cue: cue(0) } }); }
+  again() { const G = this.play; Object.assign(G, { old: records()[G.k] || 0, q: fresh(G.k === 'aero'), v: 0, f: 1, move: MOVES[0][0], ok: false, end: false, wob: 0, sp: 0, ph: 0, x: 0, tx: 0, te: 9, way: 0, kind: 'jack', set: null, cam: 0, sg: 1, mid: 0 }); set({ gym: { k: G.k, n: 0, miss: 0, end: false, first: false, best: G.old, goal: this.rec.next(G.k, 0, G.old), rank: null, say: '준비!', id: 0, cue: cue(0) } }); }
   // 놀이 한 판을 연다. f의 모양은 play/index.js에 적었다
   async begin(f) {
     if (this.busy) return; this.busy = true; this.goal = null; set({ fade: true, toast: '', help: false }); await wait(240);
     try { this.fun = f; set({ view: 'fun' }); await f.start?.(); this.locate(true); } catch (e) { console.error(e); this.drop(); set({ view: 'walk' }); toast('지금은 열 수 없어요'); } finally { this.busy = false; set({ fade: false }); }
   }
-  drop() { if (this.fun) { const f = this.fun; this.fun = null; f.stop?.(); set({ fun: null }); } if (this.round) { this.round.stop(); this.round = null; set({ golf: null }); } if (this.play) { this.play = null; this.club.rest(); this.actor.band.visible = false; set({ gym: null }); } }
-  still() { const s = get(); return this.busy || s.notice || (this.loose && s.panel); } // 메뉴나 안내가 화면을 덮으면 박자를 멈춘다
+  drop() { if (this.fun) { const f = this.fun; this.fun = null; f.stop?.(); set({ fun: null }); } if (this.round) { this.round.stop(); this.round = null; set({ golf: null }); } if (this.play) { if (!this.play.end) this.rec.log(this.play.k, this.play.q.n); this.play = null; this.club.rest(); this.actor.band.visible = false; set({ gym: null }); } }
+  still() { const s = get(); return this.busy || s.notice || !!s.recs || s.pets || (this.loose && s.panel); } // 메뉴나 안내가 화면을 덮으면 박자를 멈춘다
   beat(way = 0) { const G = this.play; if (!G || G.end || this.still()) return; const off = Math.abs(G.q.left), ok = press(G.q, way); if (ok !== undefined) this.judge(ok, off < 0.07, way); } // way: 에어로빅에서 누른 쪽
   judge(ok, sharp, way) {
     const G = this.play, { n, miss } = G.q, c = n + miss, aero = G.k === 'aero', wrong = aero && way !== undefined && way !== cue(c - 1), up = aero ? c % 8 === 0 : ok && n % STEP === 0, end = miss >= LIVES, first = end && n > G.old; G.ok = ok; G.end = end; if (ok) { sound.hit(n, G.k === 'lift'); navigator.vibrate?.(12); } else { sound.miss(); G.wob = 1; }
     if (aero && way !== undefined) Object.assign(G, { way, te: 0, kind: way ? part(c - 1)[1] : 'jack', tx: wrong ? spot(c - 1) + way : spot(c) }); // 다른 쪽을 누르면 나 혼자 그쪽으로 간다
     if (ok && n > G.old) try { localStorage.setItem('wangsuk-gym', JSON.stringify({ ...records(), [G.k]: n })); } catch { /* 저장을 막아 둔 브라우저 */ } // 도중에 끝내도 최고 기록은 남는다
-    set({ gym: { ...get().gym, n, miss, end, first, best: Math.max(n, G.old), id: c, cue: cue(c), say: end ? '' : wrong ? '방향이 달라요' : !ok ? '놓쳤어요' : aero && up ? `${part(c)[0]}!` : aero && c % 8 === 4 ? '반대로!' : up ? (G.k === 'gx' ? `${MOVES[(n / STEP) % 3][1]}!` : G.k === 'lift' && n <= STEP * 3 ? '원판 추가!' : gap(n) < gap(n - 1) ? '빨라져요!' : '대단해요!') : sharp ? '딱!' : '좋아요' } });
+    const top = ok && this.rec.passed(G.k, n), mine = ok && G.old > 4 && n === G.old + 1; if (top || mine) sound.chime(true);
+    set({ gym: { ...get().gym, n, miss, end, first, best: Math.max(n, G.old), goal: this.rec.next(G.k, n, G.old), rank: end ? this.rec.log(G.k, n) : null, id: c, cue: cue(c), say: end ? '' : top ? '단지 1등을 넘었어요!' : mine ? '내 기록을 깼어요!' : wrong ? '방향이 달라요' : !ok ? '놓쳤어요' : aero && up ? `${part(c)[0]}!` : aero && c % 8 === 4 ? '반대로!' : up ? (G.k === 'gx' ? `${MOVES[(n / STEP) % 3][1]}!` : G.k === 'lift' && n <= STEP * 3 ? '원판 추가!' : gap(n) < gap(n - 1) ? '빨라져요!' : '대단해요!') : sharp ? '딱!' : '좋아요' } });
   }
   // 에어로빅: 음악과 강사·회원은 정해진 박자로 가고, 나는 버튼을 누를 때 움직인다
   dance(dt) {

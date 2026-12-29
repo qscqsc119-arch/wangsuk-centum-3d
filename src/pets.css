@@ -1,0 +1,14 @@
+/* 펫 고르는 창 (Pets.jsx) */
+.pets { width: min(440px, calc(100% - 24px)); }
+.pets header { display: flex; align-items: center; justify-content: space-between; margin: -8px -8px 6px 0; }
+.pets p { font-size: 14px; color: var(--sub); }
+.zoo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.zoo button { display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 6px 6px 10px; }
+.zoo img { width: 100%; max-width: 118px; aspect-ratio: 1; border-radius: 8px; transition: transform .2s; }
+.zoo button:hover img { transform: translateY(-3px); }
+.zoo b { font-size: 14px; font-weight: 700; }
+.tools.pet-open { top: calc(112px + var(--t)); display: flex; align-items: center; gap: 6px; }
+.tools.pet-open img { width: 28px; height: 28px; margin: 0 -4px 0 -10px; border-radius: 50%; }
+@media (max-width: 639px) { .tools.pet-open { top: calc(110px + var(--t)); } }
+@media (max-height: 560px) { .pets > div { padding-block: 12px; } .zoo { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pets { width: min(680px, calc(100% - 24px)); } .zoo b { font-size: 12.5px; letter-spacing: -.03em; } }
+@media (prefers-reduced-motion: reduce) { .zoo img { transition: none; } }

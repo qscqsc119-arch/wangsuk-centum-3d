@@ -18,12 +18,12 @@ const M = { a: skinMat };
 const outMat = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), true, actorLight), lit = outMat.onBeforeCompile; outMat.defines.SUN_PICK = 0; outMat.onBeforeCompile = (s) => { lit(s); s.uniforms.uIn = { value: 0 }; };
 // 카메라가 등에 바짝 붙었을 때 쓰는 비치는 재질. 팔다리가 겹쳐 비치지 않게 깊이만 먼저 그린다
 const ghost = indoor(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, transparent: true }), true, actorLight), first = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
-const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }), t = new THREE.Mesh(o.children[0].geometry, first); t.renderOrder = 4; t.visible = false; o.add(t); o.position.set(x, y, z); return o; };
+export const part = (fn, x = 0, y = 0, z = 0) => { const g = new Geo(); fn(g); const o = g.build(M, { receive: true }), t = new THREE.Mesh(o.children[0].geometry, first); t.renderOrder = 4; t.visible = false; o.add(t); o.position.set(x, y, z); return o; };
 // 모든 동작은 처음 만든 자세에서 시작한다. 자리·회전·크기를 다 되돌려야 골프에서 숙인 머리와 팔이 걸을 때 남지 않는다
 const rest = (root) => { if (root.userData.love) root.userData.love.visible = false; for (const o of root.children) { o.userData.p ??= o.position.clone(); o.position.copy(o.userData.p); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); } };
 const gold = (g, r, y, z) => { g.add('a', new THREE.CylinderGeometry(r * 1.12, r, r * 0.5, 20, 1, true), 0, y + r * 0.25, z, '#e3ae32'); g.add('a', new THREE.CylinderGeometry(r * 0.96, r * 0.9, r * 0.3, 20), 0, y + r * 0.14, z, '#b8433a'); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, x = Math.sin(a) * r * 1.13, q = z + Math.cos(a) * r * 1.13; g.add('a', new THREE.ConeGeometry(r * 0.3, r * 0.62, 4), x, y + r * 0.74, q, '#e3ae32', { ry: a + Math.PI / 4 }); g.ball('a', x, y + r * 1.08, q, r * 0.1, r * 0.1, r * 0.1, '#f7e3a0', { d: 1 }); } }; // 도장을 다 모으면 쓰는 왕관
 const SNOW = '#eef4fa', white = (fn) => { const o = part(fn); o.visible = false; return o; }; // 눈덩이에 맞으면 머리에 잠시 쌓이는 눈
-const love = (r, x, y, z) => { const o = part((g) => { for (const s of [-1, 1]) g.ball('a', s * r * 0.4, 0, 0, r * 0.5, r * 0.88, r * 0.42, '#e5405c', { d: 3, rz: -s * 0.72 }); }, x, y, z); o.visible = false; return o; }; // 단체 사진에서 드는 하트
+export const love = (r, x, y, z) => { const o = part((g) => { for (const s of [-1, 1]) g.ball('a', s * r * 0.4, 0, 0, r * 0.5, r * 0.88, r * 0.42, '#e5405c', { d: 3, rz: -s * 0.72 }); }, x, y, z); o.visible = false; return o; }; // 단체 사진에서 드는 하트
 const caps = (g, x, y0, z, r, len, col, o) => g.add('a', new THREE.CapsuleGeometry(r, Math.max(0.01, len - 2 * r), 5, 12), x, y0 + len / 2, z, col, o);
 
 // 골프 스윙. 발 자리가 원점이고 왼쪽(+x)이 홀, 앞(+z)이 공. C 두 어깨의 가운데, k 키, b 뒤로 든 정도 0~1, f 치고 난 뒤 0~1
@@ -148,9 +148,10 @@ function pet(c) {
     toss(v) { const k = S(v, 0, 0.3) * (1 - S(v, 0.55, 1)), q = 0.62 * k; root.rotation.x -= q; root.position.y += 0.32 * L * Math.sin(q); legs[0].rotation.x += (-2.3 + 1.5 * S(v, 0.3, 0.55) - legs[0].rotation.x) * k; legs[1].rotation.x += (-0.9 - legs[1].rotation.x) * k; for (const l of [legs[2], legs[3]]) l.rotation.x += q; }, // 앞발을 들고 톡 던진다
     move(ph, k, air, t) { rest(root); legs.forEach((l, i) => { l.rotation.x = air ? (i < 2 ? -0.7 : 0.7) : Math.sin(ph * 1.5 + (i === 0 || i === 3 ? 0 : Math.PI)) * k * 0.75; }); body.position.y += Math.abs(Math.sin(ph * 1.5)) * k * 0.018; tail.rotation.z = Math.sin(t * (dog ? 9 : 2)) * (dog ? 0.45 : 0.25); head.rotation.x = Math.sin(ph * 1.5) * k * 0.06; } };
 }
+export const wear = (root, out) => root.traverse((o) => { if (o.isMesh && o.material !== first) o.material = out ? outMat : skinMat; });
 export function makeActor(id, look) { // look: 옷 색을 바꿀 때
   const c = { ...(CAST.find((x) => x.id === id) || CAST[0]), ...look }, a = c.pet ? pet(c) : human(c); let thin = false; a.c = c; a.root.rotation.order = 'YXZ';
   a.fade = (v) => { ghost.opacity = v; if (thin !== v < 0.99) { thin = !thin; for (const { children: [m, t] } of a.skirt ? [...a.root.children, a.skirt] : a.root.children) { m.material = thin ? ghost : skinMat; m.renderOrder = thin ? 5 : 0; t.visible = thin; } } }; // v: 1이면 평소 모습, 0에 가까울수록 투명
-  a.out = (v) => a.root.traverse((o) => { if (o.isMesh && o.material !== first) o.material = v ? outMat : skinMat; });
+  a.out = (v) => wear(a.root, v);
   return a;
 }
