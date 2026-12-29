@@ -64,5 +64,5 @@ export function farLand(root) {
   const g = new THREE.ShapeGeometry(s), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / S + 0.5, p.getY(i) / S + 0.5); g.rotateX(-Math.PI / 2);
   const o = new THREE.Mesh(g, snowy(new THREE.MeshStandardMaterial({ map: tex(c, 1, 1, false), roughness: 1, envMapIntensity: 0.3 }), 'far')); o.receiveShadow = true; root.add(o);
   { const v = [], n = []; for (const [x, , a, b] of RIVER) { v.push(x, 0.05, a, x, 0.05, b); n.push(0, 1, 0, 0, 1, 0); } strip(root, v, n, '#7fa5b5', { roughness: 0.12, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }); }
-  hills(root, [[700, 120, '#8fa39a', 3], [610, 62, '#93a78d', 8]]);
+  const far = new THREE.Group(); far.name = 'hills'; root.add(far); hills(far, [[700, 120, '#8fa39a', 3], [610, 62, '#93a78d', 8]]);
 }

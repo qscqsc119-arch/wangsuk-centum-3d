@@ -17,6 +17,8 @@ let s = {
   fit: null, // 내 가구 놓아 보기의 지금 상태 { type, room, at: 고른 가구, list } (play/mine.js, Mine.jsx)
   ox: null, // 광장 OX 퀴즈의 지금 상태. 열리는 때가 아니면 null (play/ox.js)
   ny: null, // 새해 카운트다운과 불꽃놀이의 지금 상태 (play/newyear.js)
+  eye: null, // 드론뷰에서 보고 있는 당선작 건물(engine.js의 EYES)
+  year: null, tour: false, // 연도별로 보기에서 고른 해의 번호(data/years.js), 저절로 이어 보는 중인지 (play/years.js)
   toss: false, splat: 0, // 눈을 던질 수 있는지, 눈에 맞은 횟수(화면에 눈이 묻는다) (play/snowball.js)
   call: null, // 단체 사진을 찍자고 부르는 이웃 { name } (play/photo.js)
   golf: null, // 스크린골프 한 판의 상태 (round.js의 show)

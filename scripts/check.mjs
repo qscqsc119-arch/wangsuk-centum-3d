@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import facts from '../src/data/facts.json' with { type: 'json' };
 import { UNITS, K, planOf } from '../src/data/units.js';
 import * as S from '../src/data/site.js';
-import { LOTS, USE, area, demo, storeys } from '../src/data/around.js';
+import { LOTS, USE, area, centre, demo, storeys } from '../src/data/around.js';
+import { schoolOf, place } from '../src/data/school.js';
 import { TYPES, CATS, OPTIONS, BASE, price, fitOpt, bill, total, pack, unpack, tidy } from '../src/data/options.js';
 import * as C from '../src/data/club.js';
 import { RECTS, overlap, coreRects } from '../src/data/parking.js';
@@ -51,7 +52,7 @@ for (const l of LOTS) {
   assert.ok(!l.p.some((q) => inside(q, S.BOUNDARY)) && !S.BOUNDARY.some((q) => inside(q, l.p)), `${name} 단지와 겹침`);
   for (const [x, z, w, d, t, h] of demo(l)) {
     const c = Math.cos(t), s = Math.sin(t); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) assert.ok(inside([x + (i * w * c - j * d * s) / 2, z + (i * w * s + j * d * c) / 2], l.p), `${name} 예시 건물이 용지 밖`);
-    assert.ok(h <= storeys(l) * S.STOREY + 0.01 && (!u.floors || storeys(l) <= u.floors), `${name} 층수 상한`);
+    assert.ok(h <= (schoolOf(l) ? schoolOf(l).max * 4.8 : storeys(l) * S.STOREY) + 0.01 && (!u.floors || storeys(l) <= u.floors), `${name} 층수 상한`);
   }
 }
 
@@ -311,6 +312,21 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   for (const [x, z, r] of [...mat, ...seats]) { for (const [u, v, w] of [[0, 0, DANCE + 0.45], [...SEESAW, HALF + 0.35], ...POLES.map((q) => [...q, 0.13]), [-GATE.w, GATE.z, 0.3], [GATE.w, GATE.z, 0.3], ...HOSTS.map((q) => [...q, 0.3]), ...PURSES.map(([a, b]) => [a, b, 0.7]), ...FLYERS.map((q) => [...q, 0.3])]) assert.ok(Math.hypot(x - u, z - v) > r + w + 0.5, `윷놀이 자리가 좁음: ${x},${z} / ${u},${v}`); const p = yard(x, z); assert.ok(inside(p, S.BOUNDARY) && !side(...p) && SPOTS.every((q) => Math.hypot(at(...q)[0] - p[0], at(...q)[1] - p[1]) > r + 1), `윷놀이 자리가 사진 자리나 OX 칸과 겹침: ${x},${z}`); }
   seats.forEach(([x, z], i) => { assert.ok(z - 0.33 > Y.MAT[2], '방석이 멍석 위에 있음'); for (const [u, v] of seats.slice(i + 1)) assert.ok(Math.hypot(x - u, z - v) > 0.56, `방석이 겹침: ${x},${z}`); });
 }
+// 27) 왕숙역까지 걷는 길과 연도별로 보기: 길 위에서는 이웃에게 보이고, 길이 단지나 다른 용지, 예시 건물, 울타리에 막히지 않는다. 해가 갈수록 건물이 늘기만 하고, 우리 단지는 2029년에 다 지어진다
+{
+  const W = await import('../src/data/station.js'), { inside: within } = await import('../src/data/around.js'), { YEARS, nowAt } = await import('../src/data/years.js'), { fits } = await import('../src/data/meet.js'), lots = LOTS.filter((l) => l.use !== 'green'), boxes = LOTS.flatMap(demo);
+  assert.ok(W.LEN > 700 && W.LEN < 800 && W.MIN === 11, `역까지 ${W.LEN}m, ${W.MIN}분`); const seg = (x, z, [a, b], [c, d]) => { const n = (c - a) ** 2 + (d - b) ** 2, t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / n)); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t); };
+  W.ROUTE.slice(1).forEach((q, i) => { const p = W.ROUTE[i], m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2); for (let k = 0; k <= m; k++) { const x = p[0] + ((q[0] - p[0]) * k) / m, z = p[1] + ((q[1] - p[1]) * k) / m, at = `${x.toFixed()},${z.toFixed()}`; assert.ok(fits(0, x, 0, z), `이웃에게 안 보이는 길: ${at}`); assert.ok(!lots.some((l) => within(x, z, l.p) && l.p.every((a, j) => seg(x, z, a, l.p[(j + 1) % l.p.length]) > 0.5)), `길이 용지를 지남: ${at}`); assert.ok(!boxes.some(([X, Z, w, d, t]) => Math.abs((x - X) * Math.cos(t) + (z - Z) * Math.sin(t)) < w / 2 + 1 && Math.abs((z - Z) * Math.cos(t) - (x - X) * Math.sin(t)) < d / 2 + 1), `길이 예시 건물에 막힘: ${at}`); for (const [kind, line] of W.EDGE) line.slice(1).forEach((b, j) => assert.ok(seg(x, z, line[j], b) > 0.6, `길이 울타리(${kind})에 막힘: ${at}`)); } });
+  for (const [u, v, y] of [[W.DECK.u0, -8, W.DECK.y], [W.DECK.u1, -8, W.DECK.y], [0, -30, W.DECK.y], [-21, -20, W.HALL.y], [39, 13, W.HALL.y], [39, -20, W.HALL.y], [-60, 8, W.DECK.y]]) { const [x, z] = W.toW(u, v); assert.ok(fits(0, x, y, z), `역 안에서 이웃이 안 보임: ${u},${v}`); const [a, b] = W.toL(x, z); assert.ok(Math.hypot(a - u, b - v) < 1e-6); }
+  assert.ok(!fits(0, 0, 3.3, 0) && !fits(0, -100, W.HALL.y, 60), '단지 안 2층 세대 높이가 밖으로 나감'); { const { u, p } = W.LIFT, rise = W.HALL.y - W.DECK.y, inside = (a) => a > W.HALL.u0 && a < W.HALL.u1; assert.ok(u.every(inside) && Math.atan(rise / (u[1] - u[0])) < 0.53 && u[1] - u[0] === u[3] - u[2] && p[0] > 4 && p[1] < 12, '역 계단'); assert.ok(W.GATES.u >= 2 && W.GATES.u + W.GATES.n * W.GATES.w < 16 && W.GATES.v < -p[1] - 1 && W.GATES.v > W.LIFT.v[1] + 5, '개찰구 앞뒤가 좁음'); assert.ok(Math.abs(W.roof(W.MID + W.HALF) - W.LID) < 1e-9 && W.roof(W.HALL.u0) > W.HALL.y + 4 && W.roof(W.HALL.u1) > W.HALL.y + 4, '역 지붕이 낮음'); }
+  const up = (k) => YEARS.map((q) => q[k] || 0); assert.ok(YEARS.every((q, i) => q.name && q.text && (!i || q.y > YEARS[i - 1].y) && [undefined, '예정', '목표'].includes(q.when))); for (const k of ['tower', 'school', 'station', 'rest']) assert.ok(up(k).every((v, i, a) => v >= 0 && v <= 1 && (!i || v >= a[i - 1])) && up(k).at(-1) === 1, `연도 막대에서 건물이 줄어듦: ${k}`);
+  assert.deepEqual(YEARS.filter((q) => q.tower === 1).map((q) => q.y)[0], 2029); assert.deepEqual([2020, 2023, 2026, 2027, 2029, 2099].map(nowAt), [-1, 0, 2, 2, 4, YEARS.length - 1]);
+}
+// 28) 왕숙7유치원과 왕숙11초등학교: 건물 덩어리가 모두 제 용지 안에 있고, 보도로 확인한 층수 상한을 넘지 않는다. 예시 건물 대신 이 모양이 두 용지에만 들어간다
+{
+  const own = LOTS.filter(schoolOf); assert.deepEqual(own.map((l) => schoolOf(l).id).sort(), ['ele', 'kid']);
+  for (const l of own) { const s = schoolOf(l), at = ([x, z]) => inside(place(s, x, z), l.p); assert.equal(s.m2, l.m2, `${s.name} 대지 넓이`); assert.ok(Math.hypot(s.view.x - centre(l.p)[0], s.view.z - centre(l.p)[1]) < 30 && s.view.d <= 330, `${s.name} 드론 자리`); assert.equal(Math.max(...s.parts.map((q) => q[7])), s.max); for (const [n, x0, z0, x1, z1, y0, y1, f] of s.parts) assert.ok([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].every(at) && y0 < y1 && f <= s.max && y1 <= f * 5 + 6, `${s.name} ${n}`); }
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 자료 근거 모두 이상 없음');

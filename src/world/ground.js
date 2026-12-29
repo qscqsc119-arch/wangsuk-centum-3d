@@ -42,13 +42,14 @@ function paint(g, mask) { // mask: 잔디만 빨갛게(#f00) 칠하고 나머지
     lots(g); stroke(7, walk, [[-118, -70], [-70, -74], [-20, -70], [30, -56], [70, -46], [118, -43]]); stroke(4.5, walk, [[52, -84], [56, -66], [58, -52]]); stroke(4.5, walk, [[104, -84], [103, -20], [97, 56]]);
     const w = (o) => WEST.map(([x, z]) => [x + o, z]); stroke(29, '#c9c5bd', w(-20)); stroke(22, '#5f6265', w(-20)); stroke(0.28, '#e9c55c', w(-20)); g.setLineDash([3, 3]); stroke(0.18, '#f1f0ec', w(-26)); stroke(0.18, '#f1f0ec', w(-14)); g.setLineDash([]);
   }
+  if (!mask) fill(walk, [[-88, 79], [-76, 79], [-76, 84], [-88, 84]]); // 왕숙역 쪽으로 꺾는 모퉁이
   // 남쪽 보도와 도로, 단지 잔디
   g.lineCap = 'butt'; stroke(22.4, hard(walk), south(-86, 118, -1.15)); stroke(11.9, hard('#77655d'), south(-93, 118)); stroke(4, hard(gray), south(-85, 85, -7.95)); g.lineCap = 'round';
   fill(mask ? '#f00' : '#93a86c', D.BOUNDARY);
   if (!mask) {
     g.save(); poly(g, D.BOUNDARY); g.clip(); const r = rng(4); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '120,146,82' : '168,182,120'},${0.05 + r() * 0.1})`; oval(g, [-95 + r() * 190, -60 + r() * 120], 2 + r() * 7, 2 + r() * 6, r() * 3); g.fill(); } g.restore();
     for (const [a, b] of [[-88, -5], [34, 118]]) for (const o of [-0.08, 0.27]) stroke(0.15, '#e9c55c', south(a, b, o));
-    g.fillStyle = '#f1efe9'; for (const x of [-4.4, 29.6]) for (let i = 0; i < 12; i++) g.fillRect(x, D.southZ(x + 1.7) - 5.55 + i * 0.96, 3.4, 0.5);
+    g.fillStyle = '#f1efe9'; for (const x of [-84, -4.4, 29.6]) for (let i = 0; i < 12; i++) g.fillRect(x, D.southZ(x + 1.7) - 5.55 + i * 0.96, 3.4, 0.5);
     oval(g, D.LAWN.c, D.LAWN.rx, D.LAWN.rz); g.fillStyle = '#a3bb74'; g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(255,255,220,.10)'; for (let i = -10; i < 10; i += 2) g.fillRect(D.LAWN.c[0] + i * 1.7, D.LAWN.c[1] - 18, 1.7, 36); g.restore();
   }
   oval(g, D.LAWN.c, D.LAWN.rx + 0.6, D.LAWN.rz + 0.6); g.lineWidth = 2.2; g.strokeStyle = hard(warm); g.stroke();

@@ -44,7 +44,7 @@ export class Sky {
     this.hemi = new THREE.HemisphereLight('#fff', '#fff', 1); this.sun = new THREE.DirectionalLight('#fff', 1); this.sun2 = new THREE.DirectionalLight('#fff', 1); scene.add(this.hemi, this.sun, this.sun2, this.sun.target, this.sun2.target);
     for (const [l, n, nb, rad] of [[this.sun, LOW ? 2048 : 4096, 0.08, 1.6], [this.sun2, LOW ? 1024 : 2048, 0.02, 1.8]]) { const s = l.shadow; l.castShadow = true; s.autoUpdate = false; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = nb; s.radius = rad; }
     this.pm = new THREE.PMREMGenerator(renderer); this.env = new THREE.Scene(); this.env.add(this.mesh.clone()); const g = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#888' })); g.position.y = -3; this.env.add(g); this.gnd = g.material;
-    scene.fog = new THREE.Fog('#fff', 180, 900);
+    scene.fog = new THREE.Fog('#fff', 180, 900); this.zone = [0, 20, 2, 112];
   }
   set(k, o) { // o: 해 방향처럼 따로 바꿀 값
     const t = { ...TIMES[k], ...o }, a = (t.az * Math.PI) / 180, e = (t.el * Math.PI) / 180; this.key = k; this.t = t;
@@ -55,11 +55,12 @@ export class Sky {
     if (!this.solo) { this.r.toneMappingExposure = t.exp; U.day.value.setRGB(...t.day); U.night.value = t.lamp; }
     this.gnd.color.set(t.gnd).multiplyScalar(0.55); this.rt?.dispose(); this.rt = this.pm.fromScene(this.env, 0.01, 0.1, 100); this.scene.environment = this.rt.texture; this.scene.environmentIntensity = k === 'night' ? 0.5 : 0.55;
     if (this.solo) return; const { O } = materials(); O.lampGlow.color.setScalar(t.lamp > 0.3 ? 1.6 : 0.72); O.shop.emissiveIntensity = t.lamp * 0.75; O.glow.color.setScalar(1);
-    this.frame(this.sun, 0, 20, 2, 112); if (this.at) this.near(...this.at);
+    this.frame(this.sun, ...this.zone); if (this.at) this.near(...this.at);
   }
+  cast(x = 0, z = 2, r = 112) { this.zone = [x, 20, z, r]; this.sun.shadow.normalBias = 0.08 * (r / 112); this.frame(this.sun, ...this.zone); } // 해 그림자를 그리는 자리와 반폭. 처음은 단지 한가운데
   near(x, y, z, r) { this.at = [x, y, z, r]; this.frame(this.sun2, x, y, z, r); } // 세대·홀 둘레
   frame(s, x, y, z, span) {
-    const cam = s.shadow.camera, d = this.dir; s.target.position.set(x, y, z); s.position.copy(s.target.position).addScaledVector(d, 220);
-    cam.left = -span; cam.right = span; cam.top = span; cam.bottom = -span; cam.near = 20; cam.far = 420; cam.updateProjectionMatrix(); s.target.updateMatrixWorld(); s.shadow.needsUpdate = true; this.r.shadowMap.needsUpdate = true;
+    const cam = s.shadow.camera, d = this.dir; s.target.position.set(x, y, z); const k = Math.max(1, span / 112); s.position.copy(s.target.position).addScaledVector(d, 220 * k);
+    cam.left = -span; cam.right = span; cam.top = span; cam.bottom = -span; cam.near = 20; cam.far = 420 * k; cam.updateProjectionMatrix(); s.target.updateMatrixWorld(); s.shadow.needsUpdate = true; this.r.shadowMap.needsUpdate = true;
   }
 }

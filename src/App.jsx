@@ -9,6 +9,7 @@ import { Ox, Pick } from './Ox.jsx';
 import { Big, Cheer, NewYear, News } from './NewYear.jsx';
 import { Call, Finder, Photo } from './Photo.jsx';
 import Mine, { Rule } from './Mine.jsx';
+import Years from './Years.jsx';
 import How, { add, CAN } from './Install.jsx';
 import { CAST } from './world/actor.js';
 import * as D from './data/site.js';
@@ -21,7 +22,7 @@ import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ...(Date.now() < UNTIL ? [['yut', '광장 윷놀이']] : []), ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ...(Date.now() < UNTIL ? [['yut', '광장 윷놀이']] : []), ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['walk', '왕숙역까지 걷기'], ['station', '왕숙역(예정)'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
 const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
@@ -35,7 +36,7 @@ const pick = (p) => {
 };
 const selName = (q) => `${q.dong}동 ${q.line ? D.hoName(q.floor, q.line) : `${q.floor}층`}`;
 // 열려 있는 것을 하나씩 닫는다 (휴대폰 뒤로 가기와 PC의 Esc). 닫을 것이 없으면 false
-const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.how) set({ how: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.fit?.at >= 0) sim.own.pick(-1); else if (q.fun?.shot) sim.photo.again(); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
+const shut = () => { const q = get(); if (q.notice) set({ notice: false }); else if (q.how) set({ how: false }); else if (q.talk) set({ talk: false }); else if (q.panel) set({ panel: false }); else if (q.lift.open) set({ lift: { ...q.lift, open: false } }); else if (q.fit?.at >= 0) sim.own.pick(-1); else if (q.fun?.shot) sim.photo.again(); else if (q.year !== null) sim.years.close(); else if (q.view !== 'walk') sim.setView('walk'); else return false; return true; };
 // 링크로 받은 옵션 보기. 내 옵션은 따로 두었다가 돌아갈 때 되살린다
 const see = () => { const { got, mine, opt } = get(); set({ mine: mine || opt, cat: OPTIONS.find((o) => o.id in got.opt && got.opt[o.id] !== BASE[o.id])?.cat || 'floor' }); sim.setOpt(got.opt); };
 const sum = (rows, type) => `59${type} ${rows.length ? `유상옵션 ${rows.length}개, 합계 ${won(total(rows))}` : '기본 그대로, 유상옵션 없음'}`;
@@ -62,7 +63,7 @@ export default function App() {
     try { sim = window.__sim = new Sim(cv.current); sim.store = { get, set }; sim.init().then(() => count('ready')).catch(fail); } catch (e) { fail(e); } // __sim은 검수 스크립트가 쓴다
   }, []);
   // 카드와 패널이 가리는 만큼 3D 화면의 가운데를 옮긴다
-  const pad = !play ? (side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 }) : { ...(top && (s.fit ? (slim ? { t: 60, b: FIT } : { t: flat ? 8 : 62, b: flat ? 8 : 40, r: wide ? 324 : 330 }) : flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260, l: s.fun?.photo ? 190 : 0 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
+  const pad = !play ? (side ? { l: wide ? 530 : 360 } : { b: innerHeight * 0.52 }) : { ...(top && (s.fit ? (slim ? { t: 60, b: FIT } : { t: flat ? 8 : 62, b: flat ? 8 : 40, r: wide ? 324 : 330 }) : flat ? { t: 58, b: 40 } : { t: 62, b: 150 })), ...(win && { b: slim ? 236 : 120 }), ...(gym && (flat ? { t: 56, b: 30, r: done || s.gym?.k === 'aero' ? 290 : 150 } : { t: slim ? 128 : 124, b: done ? 236 : 196 })), ...(fun && (flat ? { t: 56, b: 30, r: 260, l: s.fun?.photo ? 190 : 0 } : { t: slim ? 128 : 124, b: s.fun?.b ?? 196 })), ...(quiz && (flat ? { t: 118, b: 78 } : { t: slim ? 176 : 90, b: slim ? 262 : 60 })), ...(golf && (flat ? { r: golf === 'fly' ? 0 : 330 } : { t: slim ? 122 : wide ? 64 : 124, b: wide ? 24 : { tee: 256, fly: 70, end: 300 }[golf] })), ...(s.year !== null && (flat ? { t: 50, l: 350 } : { t: 60, b: 230 })), ...(s.panel && (slim ? { b: sheet() } : { r: wide ? 324 : 330 })) };
   useEffect(() => { if (sim) { sim.loose = !wide; sim.pad = pad; } }); // loose: 메뉴가 화면 위에 떠 있으면 바깥을 눌러 닫는다
   useEffect(() => { if (sim) Object.assign(sim, { shut, pickDong: (dong) => { pick({ dong }); sim.go('lobby'); } }); }, []);
   // 휴대폰에서 뒤로 가기를 누르면 페이지를 떠나지 않고 열려 있는 것부터 닫는다
@@ -93,14 +94,23 @@ const Lost = () => (
   </div></div>
 );
 
-const Fail = ({ text }) => (
-  <main className="fail">
-    <h1>3D 화면을 띄우지 못했어요</h1>
-    <p>브라우저를 최신 버전으로 바꾸거나 다른 브라우저로 열어 주세요.</p>
-    <p className="mini">{text}</p>
-    <button className="main" onClick={() => location.reload()}>다시 열기</button>
-  </main>
-);
+// 방문 기록을 보면 그래픽 가속이 꺼졌거나 막힌 PC에서 가장 자주 못 뜬다. 메뉴 이름은 크롬과 엣지 159의 한국어판에서 확인했고, 다른 브라우저는 뭉뚱그려 적는다
+const Fail = ({ text }) => {
+  const [done, setDone] = useState(false), ua = navigator.userAgent, off = /webgl/i.test(text) && !matchMedia('(pointer: coarse)').matches, name = /Edg\//.test(ua) ? '사용 가능한 경우 그래픽 가속 사용' : /Chrome\//.test(ua) && !/Whale|OPR/.test(ua) ? '가능한 경우 그래픽 가속 사용' : '';
+  const copy = async () => { const url = location.origin + location.pathname; try { await navigator.clipboard.writeText(url); setDone(true); } catch { prompt('아래 주소를 복사하세요', url); } };
+  return (
+    <main className="fail">
+      <h1>3D 화면을 띄우지 못했어요</h1>
+      {off ? <>
+        <p>PC 브라우저의 그래픽 가속이 꺼져 있으면 3D가 안 떠요. 이렇게 켤 수 있어요.</p>
+        <ol><li>브라우저 설정의 검색 칸에 ‘그래픽 가속’을 적어요.</li><li>{name ? `‘${name}’을 켜요.` : '그래픽 가속이나 하드웨어 가속이라고 적힌 것을 켜요.'}</li><li>브라우저를 모두 닫았다가 다시 열어요.</li></ol>
+        <p>켜도 안 되면 휴대폰으로 열어 주세요. 회사 PC나 원격으로 연결한 PC는 막혀 있을 수 있어요.</p>
+      </> : <p>브라우저를 최신 버전으로 바꾸거나 다른 브라우저로 열어 주세요.</p>}
+      <button className="main" onClick={() => location.reload()}>다시 열기</button>
+      <button onClick={copy}>{done ? '주소를 복사했어요' : '주소 복사하기'}</button>
+    </main>
+  );
+};
 
 // 하나만 고르는 단추 묶음. 누르면 바로 움직이는 단추(.acts)와 모양을 다르게 한다
 const Seg = ({ name, list, on, pick: choose, off, n = list.length }) => <div className={`seg${list.length > n && list.length % n === 1 ? ' odd' : ''}`} style={{ '--n': n }} role="group" aria-label={name}>{list.map(([k, t]) => <button key={k} aria-pressed={on === k} disabled={off?.(k)} onClick={() => choose(k)}>{t}</button>)}</div>;
@@ -187,7 +197,7 @@ function Hud({ s, wide, touch, slim }) {
     {s.fit && !s.fade && <Rule f={s.fit} sim={sim} />}
     <p className="where" role="status">{s.where || '이동 중'}</p>
     <div className={`left${talk ? ' talk' : ''}`}>
-      {s.view !== 'top' && !over && !(touch && (car || gym || fun || talk || quiz?.on)) && !golf && <MiniMap s={s} />}
+      {s.view !== 'top' && s.year === null && !s.eye && !over && !(touch && (car || gym || fun || talk || quiz?.on)) && !golf && <MiniMap s={s} />}
       {chat && (talk ? <Meet net={s.net} sim={sim} touch={touch} /> : <Chip net={s.net} />)}
       {keys && !over && <Lift lift={s.lift} sel={s.sel} />}
     </div>
@@ -199,7 +209,7 @@ function Hud({ s, wide, touch, slim }) {
     {fun && s.fun && free && (s.fun.photo ? <Photo f={s.fun} net={s.net} sim={sim} snow={s.snow} touch={touch} /> : <Fun f={s.fun} touch={touch} />)}
     {s.call && walk && !s.fade && !quiz && !ny && !over && !(car || keys) && !(touch && talk) && <Call q={s.call} sim={sim} />}
     {!s.fade && free && !gym && !golf && !fun && !s.fit && !quiz?.on && (
-      <div className={`low ${s.view}`}>
+      <div className={`low ${s.view}${s.year !== null ? ' year' : ''}`}>
         {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
         {s.lift.moving && s.lift.target && <p className="riding card"><Arrow up={s.lift.target > s.lift.here} />{D.floorName(s.lift.target)}으로 가는 중</p>}
         {walk && <div className="row">
@@ -210,11 +220,12 @@ function Hud({ s, wide, touch, slim }) {
           {ny?.on && ny.ph === 'show' && !ny.big && <Cheer sim={sim} net={s.net} />}
         </div>}
         {s.view === 'win' && s.win && <Window win={s.win} />}
-        {!walk && s.view !== 'win' && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button>{s.view === 'top' && <button className="act sub" onClick={() => sim.own.open()}>내 가구 놓아 보기</button>}<p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
+        {s.year !== null && <Years i={s.year} tour={s.tour} sim={sim} />}
+        {!walk && s.view !== 'win' && s.year === null && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button>{s.view === 'drone' && <button className="act sub" onClick={() => sim.years.open()}>연도별로 보기</button>}{s.view === 'top' && <button className="act sub" onClick={() => sim.own.open()}>내 가구 놓아 보기</button>}<p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
       </div>
     )}
     {!touch && s.help && walk && !s.lift.open && <Help />}
-    {touch && free && (walk || s.view === 'drone') && <Stick />}
+    {touch && free && (walk || (s.view === 'drone' && s.year === null)) && <Stick />}
     {touch && free && walk && (
       <div className="thumb">
         <button onClick={() => sim.togglePov()}>{s.fp ? '3인칭' : '1인칭'}<br />보기</button>
@@ -225,7 +236,7 @@ function Hud({ s, wide, touch, slim }) {
       </div>
     )}
     {!over && !(s.fit && !wide) && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
-      {s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+      {s.year !== null ? '공고와 언론 보도에 나온 목표 시기라 바뀔 수 있어요. 공사 모습은 꾸민 거고, 학교와 역은 당선작을 보고 단순하게 그렸어요.' : s.eye ? '설계 공모 당선작을 보고 단순하게 그린 모습이에요. 실제와 다를 수 있어요.' : s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
       {!touch && walk && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
@@ -325,6 +336,11 @@ function Panel({ s, wide, slim }) {
             <p className="mini">로비와 주차장은 {s.sel.dong}동 쪽으로 가요.</p>
           </section>
           <section>
+            <h2>학교와 왕숙역 미리 보기</h2>
+            <div className="acts c3">{[['kid', '왕숙7유'], ['ele', '왕숙11초'], ['station', '왕숙역']].map(([k, n]) => <button key={k} aria-pressed={s.eye === k} onClick={() => { if (!wide) close(); sim.eye(k); }}>{n}</button>)}</div>
+            <p className="mini">설계 공모 당선작을 보고 단순하게 그렸어요. 실제와 다를 수 있어요.</p>
+          </section>
+          <section>
             <h2>단지 한 바퀴 도장 <b>{s.stamps.length}/{STAMPS.length}</b></h2>
             <div className="stamps">{STAMPS.map((q, i) => { const got = s.stamps.includes(q.id); return <button key={q.id} className={got ? 'got' : ''} aria-label={`${q.name} ${got ? '찍음' : '아직 안 찍음'}`} onClick={() => toast(got ? `${q.name} 도장은 찍었어요` : q.hint)}><i aria-hidden="true">{got ? '✓' : i + 1}</i>{q.name}</button>; })}</div>
             {s.stamps.length === STAMPS.length ? <div className="acts"><button onClick={() => sim.mods.find((m) => m.again).again()}>처음부터 다시 모으기</button></div> : <p className="mini">그 자리에 가면 저절로 찍혀요. 단지 안에서 남은 곳은 미니맵에 초록 동그라미로 보여요.</p>}
@@ -337,6 +353,7 @@ function Panel({ s, wide, slim }) {
           <section>
             <h2>시점</h2>
             <Seg name="시점" n={2} list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : s.view} off={(k) => (k === 'top' || k === 'win') && !s.inUnit && !s.sel.line} pick={(k) => { if (k !== 'fp' && k !== 'tp') return view(k); sim.setPov(k === 'fp'); if (!walk) view('walk'); }} />
+            <div className="acts"><button onClick={() => { if (!wide) close(); sim.years.open(); }}>연도별로 보기(왕숙지구와 왕숙역)</button></div>
           </section>
           <section>
             <h2>소리와 도움말</h2>
@@ -437,7 +454,7 @@ function Stick() {
 }
 
 // ── 자료 안내 ──
-const KINDS = { 확인: '공식 자료에 적힌 내용', 추정: facts.meta.estimate, 미확인: '공식 자료에서 찾지 못한 내용', 연출: '보기 좋게 넣은 배경과 소품' };
+const KINDS = { 확인: '공식 자료에 적힌 내용(연도별 일정은 언론 보도 포함)', 추정: facts.meta.estimate, 미확인: '공식 자료에서 찾지 못한 내용', 연출: '보기 좋게 넣은 배경과 소품' };
 const SRC = { N: '입주자모집공고문', M: '마감재리스트', H: '공식 홈페이지', P: '세대안내', V: 'E-모델하우스', G: '국토교통부고시 제2025-940호', R: '국토교통부고시 제2024-678호', Y: '남양주시청 토지이용계획', L: 'LH 토지이용계획도', C: '클럽더휴 안내 그림' };
 const Tag = ({ k }) => <span className="tag" data-k={k}>{k}</span>;
 function Notice() {

@@ -5,14 +5,23 @@ import * as D from '../data/site.js';
 import * as P from '../data/parking.js';
 import * as C from '../data/club.js'; import * as L from '../data/lounge.js';
 import { K } from '../data/units.js'; import { foot } from '../data/mine.js';
-import { AREA, MAP_SCALE, footprints } from './ground.js';
-import { canvas, FONT } from './kit.js';
+import { AREA, MAP_SCALE, footprints, lots } from './ground.js';
+import { ROUTE, HALL, DECK, toW } from '../data/station.js';
+import { canvas, FONT, LOW } from './kit.js';
 
 const poly = (g, p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
 export const text = (g, s, x, y, h, c = '#2c3a40', al = 'center') => { g.font = `700 ${h}px ${FONT}`; g.textAlign = al; if (al !== 'center') { const w = g.measureText(s).width + 5; x = al === 'left' ? Math.min(x, g.canvas.width - w) : Math.max(x, w); } g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = h * 0.3; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
 
 const mid = (p) => [0, 1].map((i) => p.reduce((a, q) => a + q[i], 0) / p.length);
 export const sitePlan = (map) => ({ cv: map, name: '단지 배치도', names: footprints().map((b) => { const [x, z] = mid(b.units.flat()); return [b.d, (x - AREA.x0) * MAP_SCALE, (z - 1 - AREA.z0) * MAP_SCALE]; }), at: (x, z, a) => [(x - AREA.x0) * MAP_SCALE, (z - AREA.z0) * MAP_SCALE, a] });
+
+export function wayPlan() { // 단지에서 왕숙역까지 한눈에 보는 넓은 지도
+  const x0 = -560, x1 = 165, z0 = -40, z1 = 476, s = LOW ? 1.4 : 2, box = (g, q, col) => { poly(g, [[q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1], [q.u0, q.v1]].map((p) => toW(...p))); g.fillStyle = col; g.fill(); g.stroke(); }, X = (x, z) => [(x - x0) * s, (z - z0) * s];
+  return { name: '왕숙역 가는 길', names: [['왕숙역(예정)', ...X(-392, 408)], ['우리 단지', ...X(0, 8)]], at: (x, z, a) => [...X(x, z), a], cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
+    g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.fillStyle = '#a9b189'; g.fillRect(x0, z0, x1 - x0, z1 - z0); lots(g); poly(g, D.BOUNDARY); g.fillStyle = '#f7f4ec'; g.fill(); g.fillStyle = '#4f6472'; for (const b of footprints()) for (const u of b.units) { poly(g, u); g.fill(); }
+    g.strokeStyle = '#2f6f5e'; g.lineWidth = 2; g.lineJoin = 'round'; box(g, DECK, '#ffffff'); box(g, HALL, '#ffffff'); for (const [w, c] of [[11, 'rgba(255,255,255,.9)'], [6.5, '#2f8f73']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); ROUTE.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); }
+  }) };
+}
 
 export function parkPlan(lv) {
   const R = P.RECTS[lv], x0 = Math.min(...R.map((r) => r[0])) - 3, x1 = Math.max(...R.map((r) => r[2])) + 3, z0 = Math.min(...R.map((r) => r[1])) - 3, z1 = Math.max(...R.map((r) => r[3])) + 3, s = 6, L = P.layout(lv), A = D.RAMP, N = P.INNER;

@@ -33,7 +33,7 @@ export function buildSite(space) {
     const o = new THREE.Mesh(q, snowy(new THREE.MeshStandardMaterial({ map: t, roughness: 0.97, envMapIntensity: 0.35, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), 'ground')); o.receiveShadow = o.castShadow = true; root.add(o);
     space.floor(0, 0, 130, 100, 0, 0, 0, [{ x: rc[0], z: rc[1], hx: R.hole / 2, hz: R.w / 2 + 0.2, c: dir[0], s: dir[1] }, { x: K.c[0], z: K.c[1], hx: K.w / 2, hz: K.d / 2, c: Math.cos(K.r), s: Math.sin(K.r) }]);
   }
-  farLand(root);
+  farLand(root); const base = root.children.length;
 
   // ── 지하주차장 진입 램프와 지붕 ──
   {
@@ -108,7 +108,7 @@ export function buildSite(space) {
     for (let k = 0; k <= n; k++) { const [x, z] = at(k); if (gaps.some(([u, v, q]) => Math.hypot(x - u, z - v) < q) || (z > 50 && x > 22 && x < 50)) { end(k - 1); continue; } run ??= k; bush.push([x - ((b[1] - a[1]) / len) * 0.4 + (r() - 0.5) * 0.3, z + ((b[0] - a[0]) / len) * 0.4, 1.25 + r() * 0.35]); }
     end(n);
   });
-  for (const [x, z, hx, hz] of [[-117, 0, 0.5, 90], [117, 0, 0.5, 90], [0, -83, 120, 0.5], [0, 82, 120, 0.5]]) space.box(x, z, hx, hz, 0, -1, 6, { see: true });
+  for (const [x, z, hx, hz] of [[-117, 0, 0.5, 90], [117, 0, 0.5, 90], [0, -83, 120, 0.5], [20, 82, 100, 0.5]]) space.box(x, z, hx, hz, 0, -1, 6, { see: true });
   // ── 나무 심기 ──
   const put = [], bag = { broad: [], pine: [], pink: [], white: [], cone: [] }, gapOf = { broad: [3.4, 2.4], pine: [2.6, 1.6], pink: [2.3, 1.3], white: [2.3, 1.3], cone: [1.5, 0.9] }, [lx, lz] = D.LAWN.c, inB = (x, z) => inPoly(x, z, D.BOUNDARY) && Object.values(D.SPOTS).every(([, a, b]) => (a - x) ** 2 + (b - z) ** 2 > 40); // 시작 지점 둘레는 비운다
   const tryPut = (k, x, z, s, edge) => { const [gap, clear] = gapOf[k]; if (!free(x, z, clear * s) || !inB(x, z) || put.some(([a, b, q]) => (a - x) ** 2 + (b - z) ** 2 < ((gap + q) * 0.5 * s) ** 2) || (!edge && ((x - lx) / (D.LAWN.rx - 0.5)) ** 2 + ((z - lz) / (D.LAWN.rz - 0.5)) ** 2 < 1)) return; put.push([x, z, gap]); bag[k].push([x, z, s]); if (k !== 'cone') space.box(x, z, 0.16 * s, 0.16 * s, 0, 0, 2.2, { see: true }); };
@@ -139,8 +139,8 @@ export function buildSite(space) {
   { const m = new THREE.CanvasTexture(lampCanvas(lights)); m.flipY = false; m.anisotropy = 4; U.lampT.value = m; } const halo = glowDots(lights.map(([x, z], i) => [x, i < lamps.length ? 3.76 : 4.5, z, 3, 0.3, '#ffc27a'])); halo.frustumCulled = halo.visible = false; root.add(halo);
 
   const parked = [[-60, -4.45], [-52, -4.45], [-34, -4.45], [58, -4.45], [68, -4.45], [-40, 4.65], [50, 4.65]].map(([x, o]) => [x, D.southZ(x) + o, Math.atan(D.southZ(x + 1) - D.southZ(x)) + (o > 0 ? Math.PI : 0)]); cars(root, O.car, parked); for (const [x, z, a] of parked) space.box(x, z, 2.1, 0.88, a, 0, 1.3);
-  g.build(O, { group: root });
-  return { root, play, map: siteMap(canv), pines: bag.pine.slice(0, rim), night(on) { halo.visible = on; }, shine: (x, z) => lights.reduce((v, [a, b]) => Math.max(v, beam((x - a) ** 2 + (z - b) ** 2)), 0) }; // shine: 이 자리에 닿는 가로등 빛 0~1
+  g.build(O, { group: root }); const yard = new THREE.Group(); yard.add(...root.children.slice(base)); // 바닥 위에 선 것들. 공사 중인 모습이나 멀리 걸어 나갔을 때 한꺼번에 숨긴다
+  return { root, yard, play, map: siteMap(canv), pines: bag.pine.slice(0, rim), night(on) { halo.visible = on; }, shine: (x, z) => lights.reduce((v, [a, b]) => Math.max(v, beam((x - a) ** 2 + (z - b) ** 2)), 0) }; // shine: 이 자리에 닿는 가로등 빛 0~1
 }
 function gym(g, space) { // 주민운동시설
   const c = D.V(556, 622); for (const [dx, dz, t] of [[-5.6, 1.4, 0], [-2.4, 3.4, 1], [4.6, -2.8, 0], [1.4, -4.4, 1]]) { const x = c[0] + dx, z = c[1] + dz; if (t) { for (const s of [-0.7, 0.7]) g.cyl('metal', x + s, 0, z, 0.045, 0.045, 2.2, '#7d8c85', 8); g.add('metal', new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8), x, 2.18, z, '#d8d4cb', { rz: Math.PI / 2 }); } else { g.cyl('metal', x, 0, z, 0.06, 0.05, 1.5, '#7d8c85', 8); g.add('metal', new THREE.TorusGeometry(0.4, 0.03, 6, 20), x, 1.35, z + 0.08, '#c9a95f'); g.cyl('rubber', x, 0, z + 0.7, 0.32, 0.32, 0.12, '#7f9f86', 16); } space.box(x, z, t ? 0.75 : 0.2, 0.2, 0, 0, 2); }

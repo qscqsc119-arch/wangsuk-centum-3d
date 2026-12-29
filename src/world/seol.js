@@ -143,6 +143,7 @@ export function buildSeol(space) {
   return {
     root, get on() { return on; }, get items() { return live.items; }, get dolls() { return live?.dolls || []; }, get lights() { return live?.lights; }, state: () => live?.state(), get nod() { return on ? live.nod : 0; }, // nod: 맞절하는 동안 내가 허리를 숙인 정도
     show(v) { on = v && Date.now() < UNTIL; if (on && !live) live = stage(); root.visible = on; U.fest.value = +on; for (const b of hits) b.off = !on; },
+    far(v) { root.visible = on && !v; }, // 멀리 떨어져 안 보일 때
     tick(dt, p, near, cam) { if (on) live.tick(dt, p, near, cam, this.play); },
   };
 }
