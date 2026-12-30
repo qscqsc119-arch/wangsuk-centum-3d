@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import facts from '../data/facts.json' with { type: 'json' };
 import { UNITS, K, paneAt } from '../data/units.js';
-import { DONGS, DONG_IDS, STOREY, floorY, unitInfo, unitToWing, toWorld } from '../data/site.js';
+import { DONGS, DONG_IDS, STOREY, floorY, unitInfo, unitToWing, toWorld, shaftRects } from '../data/site.js';
 import { Geo, materials, label, tex, canvas, U, rng, LOW } from './kit.js';
 
 export const C = { white: '#f1efea', greige: '#bcb4a9', dark: '#8f867b', stone: '#6f6a64', stone2: '#8b857c', frame: '#d9d2c4', rail: '#4c5052', slab: '#dcd8d0' };
@@ -27,7 +27,7 @@ export function windowOn(g, side, at, a, b, y0, y1, kind, id, depth = 0.12) {
   face(g, 'glass', side, at - s * (depth - 0.02), a + F * 0.8, b - F * 0.8, y0 + F * 0.8, y1 - F * 0.8, '#ffffff', id);
 }
 // 승강로와 계단실 자리: 코어 기준 [x0, z0, x1, z1, 홀과 맞닿아 그리지 않는 면]
-export const shaftRects = (c) => (c.id === 1 ? [c.near ? [-0.2, -13.95, 2.35, -8.75, 'e'] : [-2.55, -14.1, 0.05, -8.75, 'e'], [0.26, -6.55, 2.72, -0.8, 'n']] : [[-4.1, -14.45, -0.6, -12.3, ''], [-4.1, -12.3, -0.8, -8.8, ''], [1.4, -12.45, 4.1, -8.8, 'w']].map(([a, b, d, e, s]) => (c.flip ? [-d, b, -a, e, s && 'e'] : [a, b, d, e, s])));
+export { shaftRects };
 export function shaftHit(space, w, u, [a, b, c, d, skip], y0, y1) { // 엘리베이터 쪽(홀과 맞닿은 e·w)은 비워 두고 둘레만 막는다
   const t = 0.12, hit = (x0, z0, x1, z1) => space.local(w, u + x0, z0, u + x1, z1, y0, y1); if (skip !== 'e' && skip !== 'w') return hit(a, b, c, d);
   hit(a, b, c, b + t); hit(a, d - t, c, d); skip === 'e' ? hit(a, b, a + t, d) : hit(c - t, b, c, d);

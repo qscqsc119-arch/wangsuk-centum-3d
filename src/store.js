@@ -23,6 +23,8 @@ let s = {
   call: null, // 단체 사진을 찍자고 부르는 이웃 { name } (play/photo.js)
   rec: null, recs: '', // rec: 게임 순위표와 이번 주에 보낸 내 기록, recs: 기록판을 열었으면 보고 있는 게임 묶음 (play/records.js, Records.jsx)
   pet: '', pets: false, yard: false, // pet: 부른 펫, pets: 펫 고르는 창, yard: 펫을 부를 수 있는 바깥인지 (play/pets.js, Pets.jsx)
+  sun: null, care: null, // sun: 해 드는 시간에서 고른 날짜와 시각 { d, t 분, run 저절로 도는지 } (play/sun.js, Sun.jsx), care: 동별 유의사항에서 보는 동과 고른 번호 { dong, at } (play/care.js, Care.jsx)
+  picks: null, pop: false, // picks: 서버에서 받은 인기 옵션 숫자. 불러오지 못했으면 false, pop: 인기 옵션 창 (picks.js, Picks.jsx)
   golf: null, // 스크린골프 한 판의 상태 (round.js의 show)
   stamps: [], stamp: null, // 모은 도장, 방금 찍혀서 화면에 보여 주는 도장 (play/stamps.js)
   gym: null, club: false, // gym: 헬스장 박자 놀이 { k, n, miss, best, end, first, say }, club: 지금 클럽더휴 안에 있는지

@@ -352,6 +352,27 @@ for (const t of TYPES) {
     for (const k of [0, 0.6, 1]) for (let ph = 0; ph < 6.3; ph += 0.5) { a.pose(ph, k, ph, 0, 0, 0.5, 0, 0, 1); a.root.updateMatrixWorld(true); B.makeEmpty(); for (const o of a.root.children.slice(0, -1)) B.expandByObject(o, true); const v = a.seat(new T.Vector3()), h = a.head(new T.Vector3()); assert.ok(B.min.y > -0.04 && B.min.y < 0.13 && v.y > 0.12 && v.y < 0.4 && h.z > v.z + 0.1, `${id} 태운 자세 k${k}: 바닥 ${B.min.y.toFixed(3)}, 앉는 자리 ${v.y.toFixed(3)}, 머리 ${h.z.toFixed(3)}`); }
   }
 }
+// 32) 해 드는 시간: 해 뜨고 지는 때가 알려진 시각과 맞고(서울, 3분 안), 높은 층이 낮은 층보다 해가 덜 들지 않으며, 막는 것이 없으면 온종일 든다. 건물을 누르면 그 집이 골라진다
+{
+  const H = await import('../src/data/sun.js'), hm = (t) => { const [h, m] = t.split(':'); return h * 60 + +m; };
+  for (const [id, up, down] of [['win', '7:43', '17:17'], ['mid', '6:35', '18:44'], ['sum', '5:11', '19:57']]) { const n = H.dayOf(id), [a, b] = H.risen(n); assert.ok(Math.abs(a - hm(up)) <= 3 && Math.abs(b - hm(down)) <= 3, `${id} 해 뜨고 지는 때: ${a}, ${b}`); const noon = H.sunAt(n, 752); assert.ok(Math.abs(noon.az - Math.PI) < 0.06 && Math.abs(noon.el * 180 / Math.PI - (90 - 37.65 + { win: -23.44, mid: 0, sum: 23.44 }[id])) < 0.6, `${id} 남중 높이`); }
+  for (const dong of S.DONG_IDS) for (const l of Object.keys(S.DONGS[dong].units)) { const u = S.unitInfo(dong, l), P = H.panes(dong, l); assert.equal(P.length, u.type === 'B' ? 2 : 1, `${dong}동 ${l}호 거실 창`); for (const [, , n] of H.DAYS) { const day = H.course(dong, l, n), h = []; for (let f = u.lo; f <= u.hi; f++) { const y = H.eyeY(dong, f), m = H.lasts(day, y); h.push(m); assert.equal(m, H.spans(day, y).reduce((a, [s, e]) => a + e - s, 0)); } assert.ok(h.every((m, i) => !i || m >= h[i - 1]) && h.at(-1) <= H.lasts(day, 1e9) && h.at(-1) > 60, `${dong}동 ${l}호 해 드는 시간`); for (const [t] of day.filter((_, i) => i % 17 === 0)) assert.equal(!!H.now(dong, +l, u.lo, n, t).on, day.find((q) => q[0] === t)[1] < H.eyeY(dong, u.lo), '한순간과 하루 계산이 다름'); }
+    const w = P[0], f = u.hi, y = H.eyeY(dong, f), far = 3, o = { x: w.at[0] + w.n[0] * far, y, z: w.at[1] + w.n[1] * far }; assert.deepEqual(H.homeAt(o, { x: -w.n[0], y: 0, z: -w.n[1] }), { dong, line: +l, floor: f }, '건물을 눌러 집 고르기'); }
+  assert.equal(H.homeAt({ x: 0, y: 200, z: 0 }, { x: 0, y: 1, z: 0.1 }), null); assert.deepEqual([H.clock(720), H.clock(65), H.spell(125), H.spell(60), H.spell(0)], ['오후 12:00', '오전 1:05', '2시간 5분', '1시간', '0분']);
+}
+// 33) 동별 유의사항: 동마다 있고, 핀이 단지 안에 서며, 공고문 46~49쪽을 가리킨다. 남의 말을 옮기는 말투와 특정 층을 쓰지 않는다
+{
+  const { ALL, CARE, careOf } = await import('../src/data/care.js'); assert.equal(new Set(CARE.map((q) => q.id)).size, CARE.length); assert.deepEqual(S.DONG_IDS.map((d) => careOf(d).length), [8, 7, 4, 6]);
+  for (const q of CARE) { assert.ok(inside(q.at, S.BOUNDARY) && q.y > 0 && q.dongs.every((d) => S.DONG_IDS.includes(d)) && q.page.split('·').every((n) => n >= 46 && n <= 49), `유의사항 핀: ${q.name}`); assert.ok(!/래요|대요|\d+\d\d호/.test(q.text + ALL), q.name); }
+}
+// 34) 인기 옵션: 바뀐 것만 더하고 빼서 한 기기는 한 번만 세고, 목록에 없는 옵션이나 규칙에 어긋난 글은 받지 않는다. 적게 모인 타입은 비율을 내보내지 않는다
+{
+  const { NEED, face, rank, swap } = await import('../src/data/picks.js'), all = {}, put = (raw) => { for (const [k, d] of swap(raw)) all[k] = Math.max(0, (all[k] || 0) + d); }, a = pack({ ...BASE, floor: 'stone', bic: true }, 'A'), b = pack({ ...BASE, floor: 'mix' }, 'B');
+  assert.deepEqual(swap(`|${a}`), [['A', 1], ['A:floor:stone', 1], ['A:bic:true', 1]]); assert.deepEqual(swap(`${a}|${a}`), []); put(`|${a}`); put(`${a}|${b}`); assert.deepEqual(Object.values(all).reduce((m, n) => m + n, 0), 2, '타입을 바꾸면 앞의 것이 빠진다'); assert.deepEqual([all.A, all.B, all['B:floor:mix']], [0, 1, 1]);
+  for (const bad of ['', '|', a, `${a}|`, `|${a}|${a}`, '|t=Z&floor=stone', `x|${a}`, `|${a}&${'z'.repeat(400)}`, 7, null]) assert.deepEqual(swap(bad), [], `받으면 안 되는 글: ${bad}`); assert.deepEqual(swap('|t=A&floor=none&hack=1'), [['A', 1]]); assert.deepEqual(swap(`|${pack({ ...BASE, bar: true }, 'B')}`), [['B', 1]], '그 타입에 없는 옵션');
+  for (const t of TYPES) assert.ok(swap(`|${pack({ ...BASE, ...most(t) }, t)}`).length > 10 && `${pack({ ...BASE, ...most(t) }, t)}`.length < 195, '모두 골라도 글이 짧다'); const few = { A: NEED - 1, 'A:floor:stone': 2 }, many = { A: 10, 'A:floor:stone': 3, 'A:floor:mix': 4, 'A:bic:true': 9, 'A:art:a1': 99, 'B:bic:true': 1 }; assert.deepEqual(face(few).A, { n: NEED - 1, c: {} });
+  const R = rank(face(many).A, 'A'), of = (id) => R.find((q) => q.o.id === id); assert.deepEqual([R[0].o.id, of('bic').on, of('floor').on, of('art').on], ['art', 0.9, 0.7, 1]); assert.deepEqual(of('floor').list.map((q) => q[0]), ['mix', 'stone']); assert.ok(of('wall').free && !rank(face({ B: 9 }).B, 'B').some((q) => q.o.id === 'bar'));
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 해 드는 시간, 동별 유의사항, 인기 옵션, 자료 근거 모두 이상 없음');

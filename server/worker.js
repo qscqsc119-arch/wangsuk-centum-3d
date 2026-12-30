@@ -1,5 +1,5 @@
 // 같이 걷기 서버(Cloudflare Workers + Durable Object). 지금 접속한 사람은 모두 한곳에 있고, 받은 자리와 채팅은 서로에게 바로 전할 뿐 저장도 기록도 하지 않는다
-// 남기는 것은 두 가지다. 날마다 몇 기기가 들어왔고 어떤 오류가 몇 번 났는지 세는 숫자(src/data/tally.js, /count로 받아 /stats에서 보여 준다)와 게임마다 이번 주 다섯 등까지의 기록(src/data/records.js)
+// 남기는 것은 세 가지다. 옵션마다 몇 명이 골랐는지 세는 숫자(src/data/picks.js, /picks), 날마다 몇 기기가 들어왔고 어떤 오류가 몇 번 났는지 세는 숫자(src/data/tally.js, /count로 받아 /stats에서 보여 준다)와 게임마다 이번 주 다섯 등까지의 기록(src/data/records.js)
 //   앱 → 서버  [캐릭터, 구역, x, y, z, 방향, 하는 일, 인사말, 왕관], 안 보일 때 [], 채팅 ["할 말"], 눈 던짐 [x, y, z, 빠르기 셋], 눈에 맞음 [던진 사람 번호], 윷놀이 [하는 일, 값], 게임 기록 ["r", 게임, 기록, 번호]
 //   서버 → 앱  [0, 번호, 이름, 먼저 온 사람들, 채팅이 되는지] 들어옴 / [1, 움직임들] 하나하나는 [번호, 이름, …자리], 안 보이게 되면 [번호] / [3, 인원] 모두 몇 명 / [4, 번호, 이름, 할 말] 들릴 만큼 가까운 사람의 채팅 / [5, 번호, 던진 눈] / [6, 맞은 사람, 던진 사람] / [7, 윷판의 장면(src/data/yut.js)] / [8, 게임 순위표, 1등이 바뀌었으면 [게임, 이름, 기록, 번호]]
 import { DurableObject } from 'cloudflare:workers';
@@ -8,6 +8,7 @@ import { hears, pace } from '../src/data/chat.js';
 import { near, seen, snow } from '../src/data/snowball.js';
 import { kst, marks } from '../src/data/tally.js';
 import { enter, feat, week } from '../src/data/records.js';
+import { face, swap } from '../src/data/picks.js';
 import { Yut, act, call } from '../src/data/yut.js';
 import { page } from './stats.js';
 
@@ -15,8 +16,9 @@ export default {
   async fetch(req, env) {
     const walk = req.headers.get('Upgrade') === 'websocket', { pathname } = new URL(req.url), room = env.ROOM.get(env.ROOM.idFromName('1'), { locationHint: 'apac' });
     if (!walk && pathname === '/stats') return new Response(page(await room.report()), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
-    if (!walk && !(req.method === 'POST' && pathname === '/count')) return new Response('왕숙 한신더휴 센텀 미리 걷기의 같이 걷기 서버예요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    const poll = !walk && pathname === '/picks'; if (!walk && !poll && !(req.method === 'POST' && pathname === '/count')) return new Response('왕숙 한신더휴 센텀 미리 걷기의 같이 걷기 서버예요.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     const from = req.headers.get('Origin') || ''; if (!env.ORIGINS.split(' ').includes(from) && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(from)) return new Response(null, { status: 403 }); // 다른 사이트가 끌어다 쓰지 못하게
+    if (poll) { const size = +req.headers.get('content-length'), m = req.method === 'POST' && size > 0 && size < 500 ? swap(await req.text()) : []; return Response.json(face(await room.poll(m)), { headers: { 'access-control-allow-origin': from, vary: 'Origin', 'cache-control': 'no-store' } }); }
     if (walk) return room.fetch(req); const size = +req.headers.get('content-length'), names = size > 0 && size < 500 ? marks(await req.text()) : []; if (names.length) await room.tally(names); return new Response(null, { status: 204 });
   },
 };
@@ -33,6 +35,12 @@ export class Room extends DurableObject {
   table() { const q = this.ctx.storage.sql; if (!this.made) { q.exec('CREATE TABLE IF NOT EXISTS tally (day TEXT, name TEXT, n INTEGER, PRIMARY KEY (day, name)) WITHOUT ROWID'); this.made = true; } return q; }
   tally(names) { for (const k of names) this.put(k); }
   report() { const q = this.table(); return { rows: q.exec('SELECT day, name, n FROM tally WHERE day > ?', kst(Date.now() - 14 * 864e5)).toArray(), ...q.exec("SELECT min(day) AS since, coalesce(sum(CASE name WHEN 'new' THEN n END), 0) AS [all] FROM tally").one() }; }
+  // 인기 옵션: 이름(타입, 타입:옵션:값)마다 숫자 하나. 바뀐 것만 더하고 빼니 누가 골랐는지는 남지 않는다
+  // ponytail: 앱이 보낸 "전에 센 것"을 그대로 믿는다. 꾸며 보내는 사람이 생기면 기기 표를 만들어 막는다
+  poll(m) {
+    const q = this.ctx.storage.sql; q.exec('CREATE TABLE IF NOT EXISTS picks (name TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID'); if (this.cap.day !== kst()) this.cap = { day: kst(), n: 0, e: 0 };
+    if (this.cap.n < 40000) for (const [k, d] of m) { this.cap.n++; q.exec('INSERT INTO picks VALUES (?1, max(0, ?2)) ON CONFLICT DO UPDATE SET n = max(0, n + ?2)', k, d); } return Object.fromEntries(q.exec('SELECT name, n FROM picks').toArray().map((r) => [r.name, r.n]));
+  }
   // 게임 순위: 게임과 주마다 한 줄에 다섯 명까지. 지난주 것은 1등만 남기고 그 앞은 지운다
   board() {
     const w = week(); if (this.rec?.w === w) return this.rec; const b = { w, t: {}, p: {} };

@@ -58,6 +58,9 @@ export const DONGS = {
 function on(w, o) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [w, v]])); }
 export const DONG_IDS = Object.keys(DONGS);
 
+// 코어마다 승강로와 계단실이 선 네모 [x0, z0, x1, z1, 홀과 맞닿은 쪽]. x는 코어 가운데(u)에서 잰 값
+export const shaftRects = (c) => (c.id === 1 ? [c.near ? [-0.2, -13.95, 2.35, -8.75, 'e'] : [-2.55, -14.1, 0.05, -8.75, 'e'], [0.26, -6.55, 2.72, -0.8, 'n']] : [[-4.1, -14.45, -0.6, -12.3, ''], [-4.1, -12.3, -0.8, -8.8, ''], [1.4, -12.45, 4.1, -8.8, 'w']].map(([a, b, d, e, s]) => (c.flip ? [-d, b, -a, e, s && 'e'] : [a, b, d, e, s])));
+
 // 막대 안 좌표 ↔ 세계 좌표
 export const toWorld = (w, lx, lz) => { const c = Math.cos(w.r), s = Math.sin(w.r); return [w.x + lx * c - lz * s, w.z + lx * s + lz * c]; };
 export const toWing = (w, x, z) => { const c = Math.cos(w.r), s = Math.sin(w.r), dx = x - w.x, dz = z - w.z; return [dx * c + dz * s, -dx * s + dz * c]; };

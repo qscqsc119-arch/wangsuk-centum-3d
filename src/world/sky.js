@@ -57,6 +57,7 @@ export class Sky {
     if (this.solo) return; const { O } = materials(); O.lampGlow.color.setScalar(t.lamp > 0.3 ? 1.6 : 0.72); O.shop.emissiveIntensity = t.lamp * 0.75; O.glow.color.setScalar(1);
     this.frame(this.sun, ...this.zone); if (this.at) this.near(...this.at);
   }
+  aim(az, el) { this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); this.u.uSun.value.copy(this.dir); this.frame(this.sun, ...this.zone); if (this.at) this.near(...this.at); } // 색은 그대로 두고 해만 옮긴다(라디안). 하늘을 다시 비추지 않아 가볍다
   cast(x = 0, z = 2, r = 112) { this.zone = [x, 20, z, r]; this.sun.shadow.normalBias = 0.08 * (r / 112); this.frame(this.sun, ...this.zone); } // 해 그림자를 그리는 자리와 반폭. 처음은 단지 한가운데
   near(x, y, z, r) { this.at = [x, y, z, r]; this.frame(this.sun2, x, y, z, r); } // 세대·홀 둘레
   frame(s, x, y, z, span) {

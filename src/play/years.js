@@ -11,7 +11,7 @@ export default class Years {
   constructor(sim) { this.sim = sim; sim.years = this; this.v = { ...FULL }; this.to = FULL; this.next = 0; this.busy = false; }
   get whole() { return this.v.tower > 0.985; } // 우리 단지가 다 지어진 모습인지
   async open() {
-    const S = this.sim, tall = S.cam.aspect < 0.9, [W, H] = [innerWidth - (innerHeight <= 560 ? 350 : S.pad.r || 0), innerHeight]; if (get().view !== 'drone' || get().eye) await S.setView('drone'); if (!this.works) { this.works = buildWorks(); S.out.add(this.works.root); }
+    this.sim.sunny.close(); this.sim.care.close(); const S = this.sim, tall = S.cam.aspect < 0.9, [W, H] = [innerWidth - (innerHeight <= 560 ? 350 : S.pad.r || 0), innerHeight]; if (get().view !== 'drone' || get().eye) await S.setView('drone'); if (!this.works) { this.works = buildWorks(); S.out.add(this.works.root); }
     S.orb.to = tall ? { x: -175, y: 0, z: 205, d: 514 / (1 - 290 / H), az: -0.74, el: 0.78 } : { x: -200, y: 0, z: 212, d: clamp((1160 * H) / W, 620, 900), az: 0.74, el: 0.6 }; S.around.show(true); if (S.calm) this.pick(nowAt()); else { this.set(0); this.next = S.t + HOLD + 1; set({ tour: true }); } // 단지와 역이 함께 보이는 자리. 세로 화면은 역이 앞, 가로 화면은 역이 왼쪽
   }
   run() { const { year, tour } = get(); if (tour) return set({ tour: false }); this.set((year + 1) % YEARS.length); this.next = this.sim.t + HOLD; set({ tour: true }); } // 다음 해부터 이어 보기. 도는 중에 부르면 멈춘다

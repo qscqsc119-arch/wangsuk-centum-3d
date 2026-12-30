@@ -1,0 +1,71 @@
+/* 드론뷰에서 집을 살펴보는 카드: 해 드는 시간(Sun.jsx), 동별 유의사항(Care.jsx). 휴대폰을 세우면 아래에 폭을 다 쓰고, 그 밖에는 왼쪽에 붙는다 */
+.low.aids { left: calc(16px + var(--l)); bottom: calc(52px + var(--b)); translate: none; width: 356px; max-width: none; }
+.aid { --sun: #c47f0a; --pale: #ecc67a; width: 100%; padding: 8px 14px 12px; display: grid; gap: 8px; pointer-events: auto; }
+.aid header { display: flex; align-items: center; gap: 6px; }
+.aid header p { flex: 1; min-width: 0; }
+.aid header b { display: block; font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.aid header button { flex: none; min-height: 44px; padding: 0 11px; font-size: 13.5px; }
+.aid header .go { background: var(--green); border-color: var(--green); color: #fff; }
+.aid header .go:active { background: var(--deep); }
+.aid header button:last-child { margin-right: -8px; border: 0; background: none; color: var(--sub); }
+.homes { display: grid; grid-template-columns: 2fr 3fr; gap: 6px; }
+.homes select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: 600 16px/1.2 inherit; font-family: inherit; }
+/* 층마다 해 드는 시간. 아래 막대의 손잡이가 고른 층의 기둥 밑에 온다 */
+.cols > div { display: flex; align-items: flex-end; gap: 2px; height: 46px; border-bottom: 1px solid var(--line); }
+.cols i { flex: 1; min-width: 0; height: max(2px, calc(var(--h) * 100%)); border-radius: 3px 3px 0 0; background: var(--pale); }
+.cols i.on { background: var(--sun); }
+.cols input { display: block; width: calc(100% - 100% / var(--n) + 16px); height: 30px; margin: 0 calc(50% / var(--n) - 8px); touch-action: none; }
+.aid input { appearance: none; -webkit-appearance: none; background: none; }
+.aid input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #dde3e1; }
+.aid input::-moz-range-track { height: 4px; border-radius: 2px; background: #dde3e1; }
+.aid input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -11px; border: 3px solid #fff; border-radius: 8px; background: var(--sun); box-shadow: 0 1px 5px rgba(35, 40, 43, .4); }
+.aid input::-moz-range-thumb { width: 10px; height: 20px; border: 3px solid #fff; border-radius: 8px; background: var(--sun); box-shadow: 0 1px 5px rgba(35, 40, 43, .4); }
+.aid input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; border-radius: 8px; }
+.cols p, .clock .ends { display: flex; justify-content: space-between; margin-top: -4px; font-size: 12px; color: var(--sub); }
+.clock { display: flex; align-items: center; gap: 10px; }
+.clock > div { flex: 1; min-width: 0; }
+.clock p { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.clock b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.clock span { font-size: 13px; color: var(--sub); }
+.clock .on { color: #7d4f00; font-weight: 700; }
+.clock .ends { margin-top: -2px; }
+.clock .ends span { font-size: 12px; }
+.aid .run { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--green); }
+.aid .run:active { background: var(--deep); }
+.aid .run svg { width: 20px; height: 20px; fill: #fff; }
+.strip { position: relative; height: 34px; }
+.strip::before, .strip i { content: ""; position: absolute; top: 11px; height: 12px; border-radius: 6px; }
+.strip::before { left: 0; right: 0; background: #dde3e1; }
+.strip i { background: var(--pale); }
+.strip input { position: absolute; inset: 0; width: calc(100% + 16px); height: 100%; margin: 0 -8px; touch-action: none; }
+.strip input::-webkit-slider-runnable-track { background: none; }
+.strip input::-moz-range-track { background: none; }
+/* 집 안에서: 걸어 다닐 수 있게 위쪽에 짧게 둔다 */
+.aid.room { position: absolute; z-index: 1; left: var(--mid); top: calc(64px + var(--t)); translate: -50% 0; width: min(420px, calc(100% - 20px)); gap: 6px; }
+.aid ol { position: relative; max-height: min(330px, 40vh); margin: 0 -6px; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.aid li button { width: 100%; min-height: 48px; padding: 8px; display: flex; gap: 10px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 13px; font-weight: 500; line-height: 1.5; color: #454d51; }
+.aid li button[aria-pressed="true"] { background: var(--mint); box-shadow: inset 0 0 0 1.5px var(--green); }
+.aid li i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--deep); color: #fff; font-size: 13px; font-style: normal; font-weight: 800; }
+.aid li b { display: block; color: var(--ink); font-size: 14.5px; font-weight: 700; }
+.aid .all { margin: 4px 8px 6px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--sub); }
+@media (max-width: 639px) { .low.aids { left: 50%; bottom: calc(50px + var(--b)); translate: -50% 0; width: calc(100% - 20px); } .aid ol { max-height: 27vh; } }
+@media (max-height: 560px) and (orientation: landscape) { .low.aids { left: calc(8px + var(--l)); bottom: calc(8px + var(--b)); width: 340px; } .aid { gap: 4px; padding: 4px 12px 8px; } .aid header b { font-size: 18px; } .cols > div { height: 30px; } .aid ol { max-height: calc(100vh - 170px); } .aid.room { top: calc(50px + var(--t)); width: 380px; } .aid.room header small, .aid.room .ends { display: none; } .low.aids ~ .note { left: calc(358px + var(--l)); right: calc(8px + var(--r)); width: max-content; max-width: calc(100% - 368px); translate: none; } }
+.app:has(.aid.room) .toast { top: calc(268px + var(--t)); left: var(--mid); right: auto; translate: -50% 0; max-width: calc(100% - 24px); } /* 카드 뒤에 깔리지 않게 */
+@media (max-height: 560px) and (orientation: landscape) { .app:has(.aid.room) .toast { top: calc(214px + var(--t)); } }
+
+/* 인기 옵션 (Picks.jsx) */
+.pop ol { display: grid; gap: 4px; margin: 14px -8px 0; padding: 0; list-style: none; }
+.pop .doc li, .pop li { margin: 0; }
+.pop li button { width: 100%; min-height: 52px; padding: 8px; display: grid; gap: 5px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.pop li button:hover { background: #f3f6f4; }
+.pop li p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.pop li b { font-weight: 700; }
+.pop li p span { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pop li s { display: block; height: 10px; border-radius: 0 4px 4px 0; background: #e6ebe9; overflow: hidden; }
+.pop li s i { display: block; width: calc(var(--w) * 100%); height: 100%; border-radius: 0 4px 4px 0; background: var(--green); }
+.pop li small { font-size: 12.5px; font-weight: 500; }
+.pop li em { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: var(--mint); color: var(--deep); font-size: 12px; font-style: normal; font-weight: 700; }
+.pop .wait { margin-top: 14px; padding: 20px 16px; border-radius: 12px; background: var(--mint); text-align: center; }
+.pop .wait b { display: block; font-size: 17px; }
+.pop .doc .scroll { padding: 14px 24px 24px; }
+@media (max-width: 639px) { .pop .doc > header { padding-left: 16px; } .pop .doc .scroll { padding: 12px 16px 20px; } }
