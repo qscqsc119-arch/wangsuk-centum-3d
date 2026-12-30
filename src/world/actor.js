@@ -87,6 +87,8 @@ function human(c) {
     },
     // 앉은 자세. root는 앉는 면의 가운데에 놓고 부르면 엉덩이가 그 면에 닿게 내려앉는다. v: 다리를 앞으로 뻗은 정도, hold: 양옆 줄이나 손잡이를 잡는다(손 자리 [옆, 위, 앞]을 주면 그곳을 잡는다), lean: 상체를 기울인 정도(-면 뒤로)
     sit(v = 0, hold = false, lean = 0) { const m0 = hold.length && seatOf(root); base(); root.position.y -= leg - H * 0.045; L.forEach((l, i) => { l.rotation.set(-0.95 - 0.55 * v, 0, side(i) * 0.12); }); A.forEach((a, i) => { a.rotation.set(hold ? -1.75 : -0.7, 0, side(i) * (hold ? 0.5 : -0.12)); a.scale.y = hold ? 0.72 : 0.9; }); if (skirt) { skirt.rotation.x = -1.42 - lean; skirt.scale.set(1, 1.1, 0.5); } if (lean) { body.rotation.x = lean; head.rotation.x = lean * 0.8; for (const o of [head, ...A]) o.position.sub(body.position).applyAxisAngle(XX, lean).add(body.position); } if (m0) grip(root, m0, A, H * 0.264, hold); },
+    // 펫의 등에 걸터앉은 자세. root는 앉는 자리에 놓고 부른다. v: 달리는 정도, s: 걸음에 맞춰 몸이 앞뒤로 흔들리는 정도 -1~1
+    ride(v = 0, s = 0) { const q = 0.1 + 0.2 * v + 0.05 * s * v; base(); root.position.y -= leg - H * 0.045; L.forEach((l, i) => { l.rotation.set(-0.72 - 0.05 * s * v, 0, side(i) * (1.75 + Math.max(0, 1.76 - H) * 0.7)); }); A.forEach((a, i) => { a.rotation.set(-1.2 - 0.12 * s * v, 0, side(i) * 0.34); }); if (skirt) { skirt.rotation.x = -0.55; skirt.scale.set(1.35, 0.8, 0.95); } body.rotation.x = q; head.rotation.x = q * 0.3; for (const o of [head, ...A]) o.position.sub(body.position).applyAxisAngle(XX, q).add(body.position); },
     // 단체 사진의 자세. up: 폴짝 뛰어오른 정도 0~1
     photo(k, t, up) {
       if (k === 'hi') { this.move(0, 0, false, t); return this.wave(1, t); } const s = Math.sin(t * 2.4), q = k === 'hop' ? 0.16 * (1 - up) : 0.02 + 0.02 * s; base(q, k === 'hop' ? up * H * 0.2 : 0); head.rotation.z = 0.07 * s;
@@ -132,6 +134,7 @@ function pet(c) {
       const m0 = hold.length && seatOf(root); rest(root); const q = 1.0 - lean, s = root.rotation.y, y = lh - 0.02 + br * 0.1, z = -L * 0.42, y1 = y * Math.cos(q) + z * Math.sin(q), z1 = -y * Math.sin(q) + z * Math.cos(q); root.rotation.x = -q; root.position.x -= Math.sin(s) * z1; root.position.z -= Math.cos(s) * z1; root.position.y -= y1;
       legs.forEach((l, i) => { l.rotation.x = i < 2 ? q - (hold ? 1.5 : 0.35) : q - 1.45 - 0.2 * v; }); head.rotation.x = q * 0.92; if (m0) grip(root, m0, legs.slice(0, 2), lh - 0.02, hold);
     },
+    ride() { this.sit(0.1); }, // 펫의 등에 앉는다
     photo(k, t, up) { // 단체 사진의 자세
       if (k === 'hi') { this.move(0, 0, false, t); return this.wave(1, t); } if (k === 'cheer') return this.act('lift', 0.8 + 0.2 * Math.sin(t * 7), 1, t);
       if (k === 'heart') { this.sit(0.1); hug.visible = true; hug.scale.setScalar(1 + 0.08 * Math.sin(t * 6)); return; } rest(root); for (const o of root.children) o.position.y += up * H * 0.42; legs.forEach((l, i) => { l.rotation.x = (i < 2 ? -0.8 : 0.8) * up; }); tail.rotation.z = Math.sin(t * 12) * 0.5;

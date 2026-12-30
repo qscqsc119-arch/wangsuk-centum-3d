@@ -11,7 +11,7 @@ export default function Pets({ s, sim }) {
     <dialog ref={box} className="how pets" aria-labelledby="pets" onClose={close} onClick={(e) => e.target === box.current && close()}>
       <div>
         <header><h1 id="pets">펫 부르기</h1><button onClick={close}>닫기</button></header>
-        <p>단지부터 집 안까지 같이 다녀요. 곁에 있으면 걸음이 빨라지고, 톡 누르면 쓰다듬어요.</p>
+        <p>등에 타고 단지를 빠르게 돌아다녀요. 건물에 들어가면 밖에서 기다려요. 톡 누르면 쓰다듬어요.</p>
         <div className="zoo">{PETS.map((q, i) => <button key={q.id} aria-pressed={s.pet === q.id} onClick={() => pick(i)}><img src={s.thumbs[q.id]} alt="" /><b>{q.name}</b></button>)}</div>
         {s.pet && <button className="main" onClick={() => { close(); sim.pets.away(); }}>들여보내기</button>}
       </div>

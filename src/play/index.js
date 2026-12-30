@@ -29,4 +29,4 @@ import Years from './years.js';
 import Records from './records.js';
 import Pets from './pets.js';
 
-export const MODS = [Records, Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Online, Pets, Snowball, Yut, Mine, Compare, Years]; // Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다
+export const MODS = [Records, Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Pets, Online, Snowball, Yut, Mine, Compare, Years]; // Pets는 캐릭터를 등에 앉히니 손을 흔들거나 눈을 던지는 팔보다 먼저다. Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다

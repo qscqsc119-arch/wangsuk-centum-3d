@@ -318,7 +318,7 @@ function MiniMap({ s }) {
 function Panel({ s, wide, slim }) {
   const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); if (w === 'photo') sim.photo.open(); else sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
   const walk = s.view === 'walk';
-  if (!s.panel) return <><button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>{walk && !s.lift.in && <button className="tools recs-open" onClick={() => set({ recs: '헬스장' })}>기록판</button>}{walk && !s.lift.in && <button className="tools pet-open" onClick={() => set({ pets: true })}>{s.pet && <img src={s.thumbs[s.pet]} alt="" />}펫</button>}</>;
+  if (!s.panel) return <><button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>{walk && !s.lift.in && <button className="tools recs-open" onClick={() => set({ recs: '헬스장' })}>기록판</button>}{walk && s.yard && <button className="tools pet-open" onClick={() => set({ pets: true })}>{s.pet && <img src={s.thumbs[s.pet]} alt="" />}펫</button>}</>;
   return (
     <aside className={`panel card${slim ? ' sheet' : ''}`} aria-label="메뉴">
       <header>
@@ -356,7 +356,7 @@ function Panel({ s, wide, slim }) {
         </>}
         {s.tab === 'look' && <>
           <section><h2>캐릭터</h2><Cast s={s} /></section>
-          <section><h2>펫</h2><div className="acts"><button onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ pets: true }); }}>{s.pet ? '펫 바꾸거나 들여보내기' : '펫 부르기'}</button></div><p className="mini">같이 다니면 걸음이 빨라져요.</p></section>
+          <section><h2>펫</h2><div className="acts"><button disabled={!s.yard} onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ pets: true }); }}>{s.pet ? '펫 바꾸거나 들여보내기' : '펫 부르기'}</button></div><p className="mini">{s.yard ? '타고 다니면 걸음이 빨라져요.' : '펫은 바깥에 나가면 부를 수 있어요.'}</p></section>
           <section><h2>시간대</h2><Seg name="시간대" list={TIME} on={s.time} pick={(k) => sim.setTime(k)} /></section>
           <section><h2>날씨</h2><Seg name="날씨" list={[[false, '맑음'], [true, '눈 오는 날']]} on={s.snow} pick={(k) => sim.setSnow(k)} />{Date.now() < UNTIL && <p className="mini">{s.snow ? '맑음으로 바꾸면 중앙 광장에 설날 장식이 나와요.' : '대보름까지 중앙 광장에 설날 장식이 서 있어요. 눈 오는 날로 바꾸면 트리와 산타가 나오고 눈싸움도 할 수 있어요.'}</p>}</section>
           <section>
