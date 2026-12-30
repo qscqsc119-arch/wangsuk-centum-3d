@@ -26,7 +26,7 @@ export function buildAround() {
   const blocks = footprints().map((b) => ({ y: D.floorY(b.d, D.DONGS[b.d].cores[0].top) + 3, polys: b.units })); // 이름표를 가리는 것: 우리 단지 동, 다른 용지의 예시 건물
   for (const l of LOTS) {
     const u = USE[l.use], boxes = demo(l), g = kinds[l.note ? 0 : 1], own = schoolOf(l); // 2029년에 여는 학교와 완공 시기를 모르는 나머지를 나눠 담는다(연도별로 보기)
-    if (!own) for (const [x, z, w, d, t, y] of boxes) g.at(x, 0, z, -t, () => { g.box('mass', -w / 2, 0, -d / 2, w / 2, y, d / 2, u.mass, 'du'); g.box('massTop', -w / 2, y - 0.02, -d / 2, w / 2, y, d / 2, u.mass, 'dnsew'); });
+    if (!own && !l.street) for (const [x, z, w, d, t, y] of boxes) g.at(x, 0, z, -t, () => { g.box('mass', -w / 2, 0, -d / 2, w / 2, y, d / 2, u.mass, 'du'); g.box('massTop', -w / 2, y - 0.02, -d / 2, w / 2, y, d / 2, u.mass, 'dnsew'); });
     if (l.use !== 'house') for (const [x, z, w, d, t, y] of boxes) blocks.push({ y, l, polys: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const e = (i * w) / 2, f = (j * d) / 2; return [x + e * Math.cos(t) - f * Math.sin(t), z + e * Math.sin(t) + f * Math.cos(t)]; })] });
     if (own) add(own.name, own.open, ...centre(l.p), l, boxes); else if (l.name) add(`${l.name}${l.use === 'green' ? '' : ' 용지'}(예정)`, l.use === 'green' ? '' : u.floors ? u.cap.replace(/\(.*/, '') : '높이 미확인', ...centre(l.p), l, l.use === 'house' ? [] : boxes);
   }
@@ -49,7 +49,7 @@ export function buildAround() {
   const v = new THREE.Vector3();
   const cross = (a, b, p, hit) => p.some(([X, Z], i) => { const [x, z] = p[i ? i - 1 : p.length - 1], ex = X - x, ez = Z - z, dx = b.x - a.x, dz = b.z - a.z, q = dx * ez - dz * ex; if (Math.abs(q) < 1e-6) return false; const u = ((x - a.x) * ez - (z - a.z) * ex) / q, w = ((x - a.x) * dz - (z - a.z) * dx) / q; return u < 1 && w >= 0 && w <= 1 && hit(u); }); // 선분 ab가 외곽선 p를 지나는 곳마다 hit(ab 위의 비율)을 묻는다
   return {
-    root, night: schools.night, show: (on) => { demoG.visible = on; }, stage(school, rest, station) { [school, rest].forEach((v, i) => { part[i].position.y = (v - 1) * [26, 96][i]; part[i].visible = v > 0.01; }); risen = station > 0.9; }, // stage: 학교와 나머지, 역이 땅에서 올라온 정도 0~1
+    root, rest: 1, night: schools.night, show: (on) => { demoG.visible = on; }, stage(school, rest, station) { [school, rest].forEach((v, i) => { part[i].position.y = (v - 1) * [26, 96][i]; part[i].visible = v > 0.01; }); risen = station > 0.9; this.rest = rest; }, // stage: 학교와 나머지, 역이 땅에서 올라온 정도 0~1
     // 이름표 자리 잡기: 가까운 건물부터, 용지마다 지금 보이는 가장 가까운 건물 위에 하나씩 띄운다. 꼭대기가 화면 밖이거나 미니맵에 가리면 보이는 데까지 내린다.
     // 다른 건물이나 창틀에 가렸거나, 더 가까운 다른 건물 위에 걸쳐 그 건물 이름처럼 보이거나, 다른 이름표와 겹치면 숨긴다. win: 창밖을 볼 때 선 자리(unit.js의 view)
     names(cam, w, h, on, pad, tags, win) {

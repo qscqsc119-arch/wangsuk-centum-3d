@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react';
 import { set } from './store.js';
 import { nameOf } from './data/meet.js';
 import { GAMES, gapTo } from './data/records.js';
+import { Payday } from './Rider.jsx';
 import './records.css';
 
-const GROUPS = [...new Set(GAMES.map((g) => g.at))], day = (w) => `${+w.slice(5, 7)}월 ${+w.slice(8)}일`;
+const GROUPS = ['배달', ...new Set(GAMES.map((g) => g.at))], day = (w) => `${+w.slice(5, 7)}월 ${+w.slice(8)}일`;
 const place = (g, rec, sim) => (rec?.t[g.id] || []).findIndex((q) => sim.rec.own(q, g.id)); // 순위표에서 내 자리(0부터). 없으면 -1
 
 export default function Records({ s, sim }) {
@@ -16,10 +17,10 @@ export default function Records({ s, sim }) {
       <div className="doc">
         <header><h1 id="recs">게임 기록판</h1><button onClick={close}>닫기</button></header>
         <div className="scroll">
-          <p className="mini">{rec ? `${day(rec.w)} 월요일부터의 순위예요. 월요일마다 새로 시작하고, 1등은 왕관을 쓰고 다녀요.` : '지금은 이웃 순위를 불러오지 못해서 내 기록만 보여요.'}</p>
-          <dl className="tiles">{[['1등인 게임', at.filter((i) => i === 0).length], ['5등 안', at.filter((i) => i >= 0).length], ['해 본 게임', tried]].map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}<small>/{GAMES.length}</small></dd></div>)}</dl>
+          {recs !== '배달' && <><p className="mini">{rec ? `${day(rec.w)} 월요일부터의 순위예요. 월요일마다 새로 시작하고, 1등은 왕관을 쓰고 다녀요.` : '지금은 이웃 순위를 불러오지 못해서 내 기록만 보여요.'}</p>
+          <dl className="tiles">{[['1등인 게임', at.filter((i) => i === 0).length], ['5등 안', at.filter((i) => i >= 0).length], ['해 본 게임', tried]].map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}<small>/{GAMES.length}</small></dd></div>)}</dl></>}
           <div className="seg" style={{ '--n': GROUPS.length }} role="group" aria-label="게임 묶음">{GROUPS.map((k) => <button key={k} aria-pressed={recs === k} onClick={() => set({ recs: k })}>{k}</button>)}</div>
-          <div className="games">{GAMES.filter((g) => g.at === recs).map((g) => <Game key={g.id} g={g} rec={rec} sim={sim} i={at[GAMES.indexOf(g)]} />)}</div>
+          <div className="games">{recs === '배달' && <Payday s={s} sim={sim} />}{GAMES.filter((g) => g.at === recs).map((g) => <Game key={g.id} g={g} rec={rec} sim={sim} i={at[GAMES.indexOf(g)]} />)}</div>
         </div>
       </div>
     </dialog>

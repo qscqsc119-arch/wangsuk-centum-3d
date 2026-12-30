@@ -43,9 +43,10 @@ export const LEN = SUM[SUM.length - 1], MIN = Math.round(LEN / 67); // 걸어가
 export const left = (x, z) => { let b = 1e9, d = 0; for (let i = 1; i < ROUTE.length; i++) { const [a, c] = [ROUTE[i - 1], ROUTE[i]], n = SUM[i] - SUM[i - 1], t = max(0, min(1, ((x - a[0]) * (c[0] - a[0]) + (z - a[1]) * (c[1] - a[1])) / n ** 2)), q = hypot(x - a[0] - (c[0] - a[0]) * t, z - a[1] - (c[1] - a[1]) * t); if (q < b) { b = q; d = LEN - SUM[i - 1] - n * t; } } return [b, d]; };
 
 // 걸을 수 있는 곳의 끝. h 울타리, p 말뚝, 없으면 보이지 않는 벽
-const we = side(W25, (q) => 16.3 * flare(q)).filter((q) => q[1] < 229).reverse(), ww = side(W25, (q) => -14.6 * flare(q)).filter((q) => q[1] > 90 && q[1] < 231).reverse(), mn = side(M30, -16.3), ms = side(M30, 16.3), west = (p, a, b) => p.filter((q) => q[0] < a && q[0] > b).reverse();
+export const SHOP = 20.9; // 상가의 앞면이 큰길 가운데에서 떨어진 거리(data/shops.js). 그 앞은 트여 있고, 울타리는 상가 뒤로 물러난다
+const we = side(W25, (q) => (q[1] < 192 ? SHOP + 1.4 : 16.3) * flare(q)).filter((q) => q[1] < 229).reverse(), ww = side(W25, (q) => -14.6 * flare(q)).filter((q) => q[1] > 90 && q[1] < 231).reverse(), mn = side(M30, -16.3), ms = side(M30, 16.3), west = (p, a, b) => p.filter((q) => q[0] < a && q[0] > b).reverse();
 const ES = [-60.8, 266], EN = [-61.5, 232.6], SE = west(ms, -61.5, -396), arm = SE.filter((q) => q[0] > -96), rest = SE.filter((q) => q[0] <= -96), WN = [-455, 273], WS = [-450.5, 308];
 export const EDGE = [
-  ['', [[-79, 82], we[0]]], ['h', [...we, [-65, 231.6], EN]], ['p', [EN, ES, ...arm, rest[0]]], ['h', [...rest, [-393, 291]]], ['h', [[-393, 291], [-391, 352], [-379.5, 372], toW(HALL.u1, HALL.v0)]],
+  ['', [[-79, 82], ...we.filter((q) => q[1] < 192)]], ['h', [...we.filter((q) => q[1] > 186), [-65, 231.6], EN]], ['p', [EN, ES, ...arm, rest[0]]], ['h', [...rest, [-393, 291]]], ['h', [[-393, 291], [-391, 352], [-379.5, 372], toW(HALL.u1, HALL.v0)]],
   ['', [[-117, 88], ww[0]]], ['h', [...ww, ...west(mn, -97.5, -452), WN]], ['p', [WN, WS]], ['h', [WS, [-446, 316], [-445, 346], [-437, 385], [-447, 404], toW(HALL.u0, HALL.v0)]],
 ];

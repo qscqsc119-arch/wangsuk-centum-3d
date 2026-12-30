@@ -1,5 +1,6 @@
 // 엘리베이터 홀(1층 로비·지하·각 층 복도)과 움직이는 엘리베이터. 한 번에 한 층만 만든다.
 // 홀·승강로 위치는 세대안내의 작은 동 배치 그림에서 비례로 읽은 값 [추정]
+import { Space } from './physics.js';
 import * as THREE from 'three';
 import facts from '../data/facts.json' with { type: 'json' };
 import * as D from '../data/site.js';
@@ -80,6 +81,11 @@ export function buildShells(space, f = 1, mats = materials().O) {
 const ledTex = () => { const c = canvas(160, 80, () => {}), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; let last; return { t, draw(txt, dir, ph) { const k = `${txt}${dir}${dir ? ph : 0}`; if (k === last) return; last = k; const g = c.getContext('2d'); g.fillStyle = '#1d2326'; g.fillRect(0, 0, 160, 80); g.fillStyle = '#ffe2b0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 58px ${FONT}`; g.fillText(txt, dir ? 100 : 80, 44); if (dir) { const y = 40 - dir * (ph * 5 - 5); g.beginPath(); g.moveTo(34, y - dir * 17); g.lineTo(52, y + dir * 13); g.lineTo(16, y + dir * 13); g.fill(); } t.needsUpdate = true; } }; };
 
 // 현관문에서 d만큼 떨어진 자리(바깥 +, 안쪽 -)와 홀 안을 보는 각도
+// 여덟 공동현관의 1층 로비 벽(문 자리도 막힌 것으로). 가까이 간 로비만 만들어지므로, 배달 길을 잴 때 쓴다
+export function lobbyWalls() {
+  const s = new Space(); for (const d of D.DONG_IDS) for (const { id } of D.DONGS[d].cores) { const c = coreOf(d, id), w = D.DONGS[d].wings[c.w], y = coreY(d, c, 1); for (const e of hallEdges(d, c, 1, 0.03).E) { const o = e.at - (e.side === 's' || e.side === 'e' ? 0.2 : -0.2), p = Math.min(e.at, o), q = Math.max(e.at, o); e.hz ? s.local(w, c.u + e.a, p, c.u + e.b, q, y, y + 3) : s.local(w, c.u + p, e.a, c.u + q, e.b, y, y + 3); } }
+  return s;
+}
 export function entry(dong, id, f, d) {
   const c = coreOf(dong, id), w = D.DONGS[dong].wings[c.w], e = hallEdges(dong, c, f).E.find((q) => q.ops.some((o) => o.kind === 'main')), o = e.ops.find((q) => q.kind === 'main'), [nx, nz] = nor[e.side], m = (o.a + o.b) / 2, [x, z] = D.toWorld(w, c.u + (e.hz ? m : e.at) - nx * d, (e.hz ? e.at : m) - nz * d); return { x, y: coreY(dong, c, f), z, yaw: heading(w, nx, nz) };
 }

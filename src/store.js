@@ -20,6 +20,8 @@ let s = {
   eye: null, // 드론뷰에서 보고 있는 당선작 건물(engine.js의 EYES)
   year: null, tour: false, // 연도별로 보기에서 고른 해의 번호(data/years.js), 저절로 이어 보는 중인지 (play/years.js)
   toss: false, splat: 0, // 눈을 던질 수 있는지, 눈에 맞은 횟수(화면에 눈이 묻는다) (play/snowball.js)
+  ride: null, pay: null, // ride: 배달하는 동안의 주문 { ph get 받으러 가는 중 / give 가져다주는 중, shop, to, m 남은 거리, warm 덤이 남은 정도, won 이번 달 번 돈, rank 등수, up 위와의 차이, word 방금 있었던 일 }, pay: 이번 달 배달 순위표 (play/rider.js, Rider.jsx)
+  hurt: 0, // 차에 치여 다친 채로 남은 시간(초) (play/crash.js)
   call: null, // 단체 사진을 찍자고 부르는 이웃 { name } (play/photo.js)
   rec: null, recs: '', // rec: 게임 순위표와 이번 주에 보낸 내 기록, recs: 기록판을 열었으면 보고 있는 게임 묶음 (play/records.js, Records.jsx)
   pet: '', pets: false, yard: false, // pet: 부른 펫, pets: 펫 고르는 창, yard: 펫을 부를 수 있는 바깥인지 (play/pets.js, Pets.jsx)

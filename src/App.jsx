@@ -12,6 +12,9 @@ import Mine, { Rule } from './Mine.jsx';
 import Compare from './Compare.jsx';
 import Years from './Years.jsx';
 import Records, { Rank } from './Records.jsx';
+import Order from './Rider.jsx';
+import { cash } from './data/rider.js';
+import { nameOf } from './data/meet.js';
 import How, { add, CAN } from './Install.jsx';
 import { CAST } from './world/actor.js';
 import Pets from './Pets.jsx';
@@ -29,11 +32,12 @@ import facts from './data/facts.json';
 
 let sim;
 const TIME = [['morning', '아침'], ['day', '낮'], ['sunset', '노을'], ['night', '밤']];
-const OUT = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['photo', '단체 사진 찍기'], ...(Date.now() < UNTIL ? [['yut', '광장 윷놀이']] : []), ['play', '어린이 놀이터'], ['gym', '클럽더휴 헬스장'], ['golf', '클럽더휴 스크린골프'], ['range', '클럽더휴 골프연습장'], ['sky', '29층 스카이라운지'], ['walk', '왕숙역까지 걷기'], ['station', '왕숙역(예정)'], ['lobby', '동 1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const IN = [['gate', '단지 정문'], ['plaza', '중앙 광장'], ['play', '어린이 놀이터'], ['sky', '29층 스카이라운지'], ['gym', '헬스장'], ['golf', '스크린골프'], ['range', '골프연습장'], ['lobby', '1층 로비'], ['b1', '지하 1층 주차장'], ['b2', '지하 2층 주차장']];
+const OUT = [['shops', '상가 거리'], ['walk', '왕숙역까지 걷기'], ['station', '왕숙역(예정)']];
 const ROOMS = ['현관', '거실', '주방', '안방', '침실1', '침실2'];
-const VIEWS = [['tp', '자유 탐험 3인칭'], ['fp', '자유 탐험 1인칭'], ['win', '창밖 보기'], ['top', '세대 탑뷰'], ['drone', '단지 조감 드론뷰']];
+const VIEWS = [['tp', '3인칭'], ['fp', '1인칭']];
 const AROUND = <><span>참고용 주변 배치(실제 조망과 다를 수 있음).</span> <span>2029년 입주 단지라 실제 주변은 아직 공사 전이에요.</span></>;
-const TABS = [['go', '이동'], ['look', '보기'], ['home', '인테리어']];
+const TABS = [['go', '단지'], ['unit', '세대'], ['home', '인테리어'], ['play', '놀이'], ['look', '설정']]; // 하려는 일로 묶는다: 어디로 가기, 고른 세대 보기, 옵션 고르기, 놀기, 화면 맞추기
 
 // 동·층을 바꾸면 그 층에 있는 타입·라인으로 맞춘다. want는 마지막에 직접 고른 타입
 const pick = (p) => {
@@ -82,7 +86,7 @@ export default function App() {
   useEffect(() => { const f = () => location.reload(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []); // 켜 둔 화면에서 다른 옵션 링크를 열었을 때
   if (s.fail) return <Fail text={s.fail} />;
   return (
-    <div className={`app${play && !slim && (s.panel || s.fit) ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}${s.fun?.cmp ? ' cmp' : ''}`}>
+    <div className={`app${play && !slim && (s.panel || s.fit) ? ' shift' : ''}${s.lift.in ? ' car' : ''}${golf ? ' golfing' : ''}${quiz ? ' quiz' : ''}${s.fun?.cmp ? ' cmp' : ''}${s.ride && !s.ride.idle && s.view === 'walk' && !s.fade ? ' riding-out' : ''}`}>
       <canvas ref={cv} className={s.ready ? 'gl on' : 'gl'} aria-label="왕숙 한신더휴 센텀 3D 화면" />{win && s.win?.tele && <i className="lens" />}{play && s.splat > 0 && <i className="splat" key={s.splat} />}{fun && s.fun?.photo && <Finder f={s.fun} pad={pad} />}
       <div className={`fade${s.fade ? ' on' : ''}`} />
       {play ? <Hud s={s} wide={wide} touch={touch} slim={slim} /> : <Start s={s} />}
@@ -216,10 +220,12 @@ function Hud({ s, wide, touch, slim }) {
     {fun && s.fun && !s.fun.cmp && free && (s.fun.photo ? <Photo f={s.fun} net={s.net} sim={sim} snow={s.snow} touch={touch} /> : <Fun f={s.fun} touch={touch} />)}
     {s.call && walk && !s.fade && !quiz && !ny && !over && !(car || keys) && !(touch && talk) && <Call q={s.call} sim={sim} />}
     {lit && !s.fade && !over && <Sun s={s} sim={sim} room />}
+    {s.ride && !s.ride.idle && walk && !s.fade && !over && <Order r={s.ride} sim={sim} />}
     {!s.fade && free && !gym && !golf && !fun && !s.fit && !quiz?.on && (
       <div className={`low ${s.view}${s.year !== null ? ' year' : aid ? ' aids' : ''}`}>
-        {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요</p>}
+        {touch && s.help && walk && <p className="tip">왼쪽 동그라미로 걷고, 끝까지 밀면 달려요<br />화면을 밀면 둘러보고, 두 손가락으로 확대해요<br />지도를 누르면 그곳으로 가요</p>}
         {s.lift.moving && s.lift.target && <p className="riding card"><Arrow up={s.lift.target > s.lift.here} />{D.floorName(s.lift.target)}으로 가는 중</p>}
+        {walk && s.hurt > 0 && <p className="riding card">부상 · {s.hurt}초 뒤에 나아요</p>}
         {walk && <div className="row">
           {s.hint && (s.still ? <p className="riding card">{s.hint}</p> : <button className="act" onClick={() => sim.act()}>{!touch && <kbd>E</kbd>}{s.hint}</button>)}
           {car && !keys && !s.lift.moving && <button className="act sub" onClick={() => sim.floors()}>층 버튼 보기</button>}
@@ -230,7 +236,7 @@ function Hud({ s, wide, touch, slim }) {
         {s.view === 'win' && s.win && <Window win={s.win} />}
         {s.year !== null && <Years i={s.year} tour={s.tour} sim={sim} />}
         {aid && (s.sun ? <Sun s={s} sim={sim} /> : <Care q={s.care} sim={sim} />)}
-        {!walk && s.view !== 'win' && s.year === null && !aid && <><button className="act" onClick={() => sim.setView('walk')}>자유 탐험으로 돌아가기</button>{s.view === 'drone' && <button className="act sub" onClick={() => sim.years.open()}>연도별로 보기</button>}{s.view === 'top' && <button className="act sub" onClick={() => sim.own.open()}>내 가구 놓아 보기</button>}<p className="tip">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
+        {!walk && s.view !== 'win' && s.year === null && !aid && <><button className="act" onClick={() => sim.setView('walk')}>걷기로 돌아가기</button>{s.view === 'drone' && <button className="act sub" onClick={() => sim.years.open()}>연도별로 보기</button>}{s.view === 'top' && <button className="act sub" onClick={() => sim.own.open()}>내 가구 놓아 보기</button>}<p className="tip brief">{s.view === 'drone' ? <>{touch ? '밀면 돌고 두 손가락으로 확대해요' : '드래그로 돌리고, 휠로 확대하고, WASD로 옮겨요'}<br />동 이름을 누르면 그 동 로비로 가요</> : touch ? '밀어서 옮기고 두 손가락으로 확대해요' : '드래그로 옮기고 휠로 확대해요'}</p></>}
       </div>
     )}
     {!touch && s.help && walk && !s.lift.open && <Help />}
@@ -239,13 +245,13 @@ function Hud({ s, wide, touch, slim }) {
       <div className="thumb">
         <button onClick={() => sim.togglePov()}>{s.fp ? '3인칭' : '1인칭'}<br />보기</button>
         <button className={s.hint && !s.still ? 'on' : ''} disabled={!s.hint || s.still} onClick={() => sim.act()}>상호작용</button>
-        <button onPointerDown={() => sim.jump()}>점프</button>
+        <button onPointerDown={() => sim.jump()}>{s.ride && !s.ride.idle ? '빵빵' : '점프'}</button>
         {s.home && <button className="look" onClick={() => sim.look()}>창밖<br />보기</button>}
         {s.toss && <button className="look" onPointerDown={() => sim.snowball.toss()}>눈<br />던지기</button>}
       </div>
     )}
     {!over && !(s.fit && !wide) && <p className={`note${s.view === 'drone' ? ' long' : ''}`}>
-      {s.year !== null ? '공고와 언론 보도에 나온 목표 시기라 바뀔 수 있어요. 공사 모습과 건물 모양은 실제와 다를 수 있어요.' : lit ? '우리 단지 네 동만 따진 어림값이에요.' : s.sun ? '배치도에서 잰 어림값이에요. 우리 단지 네 동만 따졌고 주변 건물과 나무는 뺐어요.' : s.care ? '공고문 46~49쪽을 줄여 적었어요. 계약하기 전에는 원문을 확인해 주세요.' : s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
+      {s.year !== null ? '공고와 언론 보도에 나온 목표 시기라 바뀔 수 있어요. 공사 모습과 건물 모양은 실제와 다를 수 있어요.' : lit ? '우리 단지 네 동만 따진 어림값이에요.' : s.sun ? '배치도에서 잰 어림값이에요. 우리 단지 네 동만 따졌고 주변 건물과 나무는 뺐어요.' : s.care ? '공고문 46~49쪽을 줄여 적었어요. 계약하기 전에는 원문을 확인해 주세요.' : s.view === 'drone' ? AROUND : fun && s.fun?.note ? s.fun.note : golf ? s.golf?.note || '코스와 클럽 거리, 바람은 놀이용으로 꾸민 거예요.' : s.ride || s.where.startsWith('상가 거리') ? (wide ? '상가와 가게 이름은 꾸민 거예요. 실제로 들어올 가게는 정해지지 않았어요.' : '상가와 가게 이름은 꾸민 거예요.') : s.sky && s.view !== 'win' ? '안쪽은 공개된 도면이 없어 꾸민 모습이에요.' : s.club ? (wide ? '공식 홈페이지의 클럽더휴 안내 그림을 참고한 예시예요. 실제 구조와 기구는 다를 수 있어요.' : '공식 그림을 참고한 예시라 실제와 다를 수 있어요.') : wide ? facts.meta.notice : '비공식 시뮬레이션이고 실제 시공과 다를 수 있어요.'}
       <button className="link" onClick={() => set({ notice: true })}>자료 보기</button>
       {!touch && walk && <button className="link" onClick={() => set({ help: !s.help })}>조작법</button>}
     </p>}
@@ -316,15 +322,15 @@ function MiniMap({ s }) {
   return (
     <section className="map card" aria-label="미니맵">
       <button className="bar" aria-expanded={s.map} onClick={() => set({ map: !s.map })}>{s.mapName || '단지 배치도'}<span>{s.map ? '접기' : '펴기'}</span></button>
-      {s.map && <canvas ref={(c) => { sim.map = c; }} width={460} height={330} />}
+      {s.map && <canvas ref={(c) => { sim.map = c; }} width={460} height={330} onClick={(e) => sim.tapMap(e)} />}
     </section>
   );
 }
 
 function Panel({ s, wide, slim }) {
   const close = () => set({ panel: false }), go = (w) => { if (!wide) close(); if (w === 'photo') sim.photo.open(); else sim.go(w); }, view = (v) => { if (!wide) close(); sim.setView(v); };
-  const walk = s.view === 'walk';
-  if (!s.panel) return <><button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>{walk && !s.lift.in && !s.sun && <button className="tools recs-open" onClick={() => set({ recs: '헬스장' })}>기록판</button>}{walk && s.yard && <button className="tools pet-open" onClick={() => set({ pets: true })}>{s.pet && <img src={s.thumbs[s.pet]} alt="" />}펫</button>}</>;
+  const walk = s.view === 'walk', shut = () => { if (!wide) close(); };
+  if (!s.panel) return <><button className="tools" aria-expanded="false" onClick={() => set({ panel: true, talk: false })}>메뉴</button>{walk && !s.lift.in && !s.sun && !s.ride && <button className="tools recs-open" onClick={() => set({ panel: true, tab: 'play', talk: false })}>놀이</button>}{walk && s.yard && !s.ride && <button className="tools pet-open" onClick={() => set({ pets: true })}>{s.pet && <img src={s.thumbs[s.pet]} alt="" />}펫</button>}{walk && !s.yard && !s.fade && !s.lift.in && !s.sun && sim.area !== 'site' && <button className="tools pet-open" onClick={() => sim.go('out')}>밖으로</button>}</>;
   return (
     <aside className={`panel card${slim ? ' sheet' : ''}`} aria-label="메뉴">
       <header>
@@ -334,27 +340,53 @@ function Panel({ s, wide, slim }) {
       {s.tab === 'home' ? <Interior s={s} /> : <div className="scroll" key={s.tab}>
         {s.tab === 'go' && <>
           <section>
-            <h2>게임 기록판</h2>
-            <div className="acts"><button onClick={() => { if (!wide) close(); set({ recs: '헬스장' }); }}>기록 보고 도전하기</button></div>
-            <p className="mini">헬스장, 골프, 놀이터에서 이웃과 기록을 겨뤄요.</p>
+            <h2>단지 안</h2>
+            <div className="acts c2">{IN.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
+            <p className="mini">로비와 주차장은 {s.sel.dong}동 쪽으로 가요. 지도를 눌러도 그곳으로 가요.</p>
           </section>
           <section>
-            <h2>내 세대 선택</h2><Unit s={s} />
-            <button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)} 거실로 이동` : '이 층에는 세대가 없어요'}</button>
-            <div className="acts c2">{['거실', '안방'].map((r) => <button key={r} disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.look(r, s.sel); }}>{r} 창밖 보기</button>)}</div>
-            <div className="acts c2"><button disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.sunny.open(); }}>해 드는 시간</button><button onClick={() => { if (!wide) close(); sim.care.open(); }}>{s.sel.dong}동 유의사항</button></div>
-            <p className="mini">방을 골라서 바로 갈 수도 있어요.</p>
+            <h2>단지 밖</h2>
+            <div className="acts c3">{OUT.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
+          </section>
+          <section>
+            <h2>하늘에서 보기</h2>
+            <div className="acts c2">
+              <button aria-pressed={s.view === 'drone' && !s.eye && !s.care && !s.sun && s.year === null} onClick={() => { shut(); sim.care.close(); sim.sunny.close(); sim.years.close(); sim.setView('drone'); }}>단지 드론뷰</button>
+              <button onClick={() => { shut(); sim.care.open(); }}>동별 유의사항</button>
+            </div>
+            <div className="acts c3">{[['kid', '왕숙7유'], ['ele', '왕숙11초'], ['station', '왕숙역']].map(([k, n]) => <button key={k} aria-pressed={s.eye === k} onClick={() => { shut(); sim.eye(k); }}>{n}</button>)}</div>
+            <div className="acts"><button onClick={() => { shut(); sim.years.open(); }}>연도별로 보기</button></div>
+          </section>
+        </>}
+        {s.tab === 'unit' && <>
+          <section>
+            <h2>세대 고르기</h2><Unit s={s} />
+            <button className="main" disabled={!s.sel.line} onClick={() => go('거실')}>{s.sel.line ? `${selName(s.sel)}로 들어가기` : '이 층에는 세대가 없어요'}</button>
+          </section>
+          <section>
+            <h2>방으로 바로 가기</h2>
             <div className="acts c3">{ROOMS.map((r) => <button key={r} disabled={!s.sel.line} onClick={() => go(r)}>{r}</button>)}</div>
           </section>
           <section>
-            <h2>단지 빠른 이동</h2>
-            <div className={`acts c2${OUT.length % 2 ? ' odd' : ''}`}>{OUT.map(([k, n]) => <button key={k} onClick={() => go(k)}>{n}</button>)}</div>
-            <p className="mini">로비와 주차장은 {s.sel.dong}동 쪽으로 가요.</p>
+            <h2>창밖과 햇빛, 평면</h2>
+            <div className="acts c2">{['거실', '안방'].map((r) => <button key={r} disabled={!s.sel.line} onClick={() => { shut(); sim.look(r, s.sel); }}>{r} 창밖 보기</button>)}<button disabled={!s.sel.line} onClick={() => { shut(); sim.sunny.open(); }}>해 드는 시간</button><button disabled={!s.inUnit && !s.sel.line} onClick={() => view('top')}>위에서 평면 보기</button></div>
+          </section>
+        </>}
+        {s.tab === 'play' && <>
+          <section>
+            <h2>배달하고 돈 벌기</h2>
+            <p className="mini">{s.pay?.t.length ? `이번 달 1등은 ${s.pay.me?.[0] === 1 ? '나' : nameOf(s.pay.t[0][0])}, ${cash(s.pay.t[0][1])}이에요.` : '상가에서 음식을 받아 우리 단지로 배달해요.'}{s.pay?.won > 0 && ` 내 수입은 ${cash(s.pay.won)}이에요.`}</p>
+            <div className="acts c2">{s.ride ? <button onClick={shut}>이어서 배달하기</button> : <button onClick={() => go('shops')}>배달하러 가기</button>}<button onClick={() => { shut(); set({ recs: '배달' }); }}>이번 달 순위</button></div>
           </section>
           <section>
-            <h2>학교와 왕숙역 미리 보기</h2>
-            <div className="acts c3">{[['kid', '왕숙7유'], ['ele', '왕숙11초'], ['station', '왕숙역']].map(([k, n]) => <button key={k} aria-pressed={s.eye === k} onClick={() => { if (!wide) close(); sim.eye(k); }}>{n}</button>)}</div>
+            <h2>기록 깨기</h2>
+            <div className="acts c3">{['헬스장', '골프', '놀이터'].map((k) => <button key={k} onClick={() => { shut(); set({ recs: k }); }}>{k}</button>)}</div>
           </section>
+          <section>
+            <h2>광장에서 같이 놀기</h2>
+            <div className="acts c2"><button onClick={() => go('photo')}>단체 사진</button>{Date.now() < UNTIL ? <button onClick={() => go('yut')}>윷놀이</button> : <button onClick={() => go('plaza')}>중앙 광장</button>}</div>
+          </section>
+          <section><h2>펫</h2><div className="acts"><button disabled={!s.yard || !!s.ride} onClick={() => { shut(); if (!walk) sim.setView('walk'); set({ pets: true }); }}>{s.pet ? '펫 바꾸거나 들여보내기' : '펫 부르기'}</button></div><p className="mini">{s.ride ? '배달을 마치면 부를 수 있어요.' : s.yard ? '타고 다니면 걸음이 빨라져요.' : '펫은 바깥에 나가면 부를 수 있어요.'}</p></section>
           <section>
             <h2>단지 한 바퀴 도장 <b>{s.stamps.length}/{STAMPS.length}</b></h2>
             <div className="stamps">{STAMPS.map((q, i) => { const got = s.stamps.includes(q.id); return <button key={q.id} className={got ? 'got' : ''} aria-label={`${q.name} ${got ? '찍음' : '아직 안 찍음'}`} onClick={() => toast(got ? `${q.name} 도장은 찍었어요` : q.hint)}><i aria-hidden="true">{got ? '✓' : i + 1}</i>{q.name}</button>; })}</div>
@@ -363,14 +395,11 @@ function Panel({ s, wide, slim }) {
         </>}
         {s.tab === 'look' && <>
           <section><h2>캐릭터</h2><Cast s={s} /></section>
-          <section><h2>펫</h2><div className="acts"><button disabled={!s.yard} onClick={() => { if (!wide) close(); if (!walk) sim.setView('walk'); set({ pets: true }); }}>{s.pet ? '펫 바꾸거나 들여보내기' : '펫 부르기'}</button></div><p className="mini">{s.yard ? '타고 다니면 걸음이 빨라져요.' : '펫은 바깥에 나가면 부를 수 있어요.'}</p></section>
           <section><h2>시간대</h2><Seg name="시간대" list={TIME} on={s.time} pick={(k) => { sim.sunny.close(); sim.setTime(k); }} /></section>
           <section><h2>날씨</h2><Seg name="날씨" list={[[false, '맑음'], [true, '눈 오는 날']]} on={s.snow} pick={(k) => sim.setSnow(k)} />{Date.now() < UNTIL && <p className="mini">{s.snow ? '맑음으로 바꾸면 중앙 광장에 설날 장식이 나와요.' : '대보름까지 중앙 광장에 설날 장식이 서 있어요. 눈 오는 날로 바꾸면 트리와 산타가 나오고 눈싸움도 할 수 있어요.'}</p>}</section>
           <section>
             <h2>시점</h2>
-            <Seg name="시점" n={2} list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : s.view} off={(k) => (k === 'top' || k === 'win') && !s.inUnit && !s.sel.line} pick={(k) => { if (k !== 'fp' && k !== 'tp') return view(k); sim.setPov(k === 'fp'); if (!walk) view('walk'); }} />
-            <div className="acts c2"><button disabled={!s.sel.line} onClick={() => { if (!wide) close(); sim.sunny.open(); }}>해 드는 시간</button><button onClick={() => { if (!wide) close(); sim.care.open(); }}>동별 유의사항</button></div>
-            <div className="acts"><button onClick={() => { if (!wide) close(); sim.years.open(); }}>연도별로 보기(왕숙지구와 왕숙역)</button></div>
+            <Seg name="시점" list={VIEWS} on={walk ? (s.fp ? 'fp' : 'tp') : ''} pick={(k) => { sim.setPov(k === 'fp'); if (!walk) view('walk'); }} />
           </section>
           <section>
             <h2>소리와 도움말</h2>
@@ -403,7 +432,7 @@ function Interior({ s }) {
         {COUNTED && <button onClick={() => set({ pop: true })}>인기 옵션</button>}
         <button disabled={!s.inUnit && !s.sel.line} onClick={() => sim.own.open()}>{kept[type].length ? `내 가구 ${kept[type].length}개` : '내 가구 놓기'}</button>
       </div><p className="mini">{changed(opt, type).length ? '기본 집과 고른 옵션을 한 화면에서 밀어 보고' : '기본 집과 유상옵션을 다 넣은 집을 밀어 보고'}, 우리 집 가구가 들어가는지도 봐요.</p></section>
-      {!s.inUnit && <p className="mini into">{s.sel.line ? `보러 가기를 누르면 ${selName(s.sel)}로 들어가요. 세대는 이동 탭에서 바꿀 수 있어요.` : '고른 층에 세대가 없어요. 이동 탭에서 다른 층을 골라 주세요.'}</p>}
+      {!s.inUnit && <p className="mini into">{s.sel.line ? `보러 가기를 누르면 ${selName(s.sel)}로 들어가요. 세대는 세대 탭에서 바꿀 수 있어요.` : '고른 층에 세대가 없어요. 이동 탭에서 다른 층을 골라 주세요.'}</p>}
       {list.map((o, i) => {
         const v = opt[o.id]; if (!o.list) { const off = price(o, true, type) === null; return <div className="list one" key={o.id}><Switch name={o.name} note={off ? '59A에만 있는 옵션이에요' : o.id === 'furn' && kept[type].length ? '내가 놓은 가구예요. 모두 빼면 예시 가구가 나와요' : o.note} cost={off ? '' : tagOf(o, true, type)} on={v} off={off} flip={() => put(o, !v)} /></div>; }
         return (
@@ -499,7 +528,7 @@ function Notice() {
           </section>}
           <section>
             <h2>저장과 보내기</h2>
-            <p>놓아 본 내 가구, 모은 도장, 부른 펫은 이 기기에만 저장돼요. 고른 인테리어 옵션도 이 기기에 저장되고, 옵션을 바꾸면 인기 옵션을 세려고 타입과 고른 옵션만 서버로 가요. 서버에는 옵션마다 몇 명이 골랐는지 숫자만 남고, 누가 골랐는지와 동·호수는 남지 않아요. 게임을 하면 자동으로 붙은 이름과 기록이 서버로 가서, 게임마다 이번 주 다섯 등까지 기록판에 남아요. 다음 주에는 지난주 1등만 보여 주고, 그다음 주에 지워요. 옵션을 보내는 링크에는 타입과 고른 옵션만 담기고 동·호수는 들어가지 않아요. 단체 사진도 이 기기에서만 만들고 서버로 보내지 않아요. 카톡에서 열면 휴대폰의 기본 브라우저로 넘어가면서, 카톡 안에 남아 있던 옵션·도장·놀이 기록도 휴대폰 안에서 같이 옮겨요. 놓아 본 가구는 옮기지 않아요.</p>
+            <p>놓아 본 내 가구, 모은 도장, 부른 펫은 이 기기에만 저장돼요. 고른 인테리어 옵션도 이 기기에 저장되고, 옵션을 바꾸면 인기 옵션을 세려고 타입과 고른 옵션만 서버로 가요. 서버에는 옵션마다 몇 명이 골랐는지 숫자만 남고, 누가 골랐는지와 동·호수는 남지 않아요. 게임을 하면 자동으로 붙은 이름과 기록이 서버로 가서, 게임마다 이번 주 다섯 등까지 기록판에 남아요. 다음 주에는 지난주 1등만 보여 주고, 그다음 주에 지워요. 배달로 번 돈은 이번 달 순위를 매기려고 자동으로 붙은 이름과 함께 서버로 가고, 달이 바뀌면 1등만 남기고 지워요. 옵션을 보내는 링크에는 타입과 고른 옵션만 담기고 동·호수는 들어가지 않아요. 단체 사진도 이 기기에서만 만들고 서버로 보내지 않아요. 카톡에서 열면 휴대폰의 기본 브라우저로 넘어가면서, 카톡 안에 남아 있던 옵션·도장·놀이 기록도 휴대폰 안에서 같이 옮겨요. 놓아 본 가구는 옮기지 않아요.</p>
             {get().net && <p>앱을 고치는 데 쓰려고 하루에 몇 기기가 들어왔는지, 기기와 그래픽칩 종류, 느리거나 오류가 난 횟수를 서버에서 숫자로 세요. 동·호수나 인터넷 주소(IP)는 남기지 않아요.</p>}
           </section>
           <section>

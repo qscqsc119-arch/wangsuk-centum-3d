@@ -10,6 +10,7 @@ import * as C from '../src/data/club.js';
 import { RECTS, overlap, coreRects } from '../src/data/parking.js';
 import { LIVES, gap, slack, fresh, flow, press, cue, spot, pulse } from '../src/beat.js';
 import * as G from '../src/golf.js';
+import * as R from '../src/data/road.js';
 
 // 1) 동호수표 합계 = 공고문 세대수
 const n = { A: 0, B: 0, C: 0 };
@@ -205,11 +206,11 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 }
 // 15) 같이 걷기: 앱과 서버가 같은 목록을 쓰고, 로비·세대나 2층 위의 자리는 서버도 받지 않는다. 글자와 엉뚱한 숫자도 버린다
 {
-  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { MAX, clean, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
+  const { CAST } = await import('../src/world/actor.js'), M = await import('../src/data/meet.js'), { MAX, clean, pick } = await import('../server/rules.js'), ok = [0, 0, 1, 0, 2, 1.5, 0, 0, 0, 0, 0], put = (i, v) => JSON.stringify(ok.with(i, v));
   assert.equal(M.CHARS, CAST.length, '캐릭터 가짓수'); assert.ok(!M.AREAS.some((a) => ['hall', 'car', 'unit'].includes(a)), '남에게 보이면 안 되는 구역'); assert.deepEqual(Object.values(M.ACT), M.ACTS.slice(1).map((_, i) => i + 1), '하는 일 번호'); assert.equal(new Set(Array.from({ length: M.NAMES }, (_, n) => M.nameOf(n))).size, M.NAMES, '이름이 겹침');
   for (const k of ['gate', 'plaza', 'play']) assert.ok(M.fits(0, S.SPOTS[k][1], 0, S.SPOTS[k][2]), `${k}에서 안 보임`);
   for (const d of S.DONG_IDS) for (let f = 2; f <= facts.dongs[d].top; f++) M.AREAS.forEach((a, i) => assert.ok(!M.fits(i, 0, S.floorY(d, f), 0) || (a === 'sky' && d === '1702' && f === 29), `${d}동 ${f}층 높이를 받아 줌`));
-  assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(9, 7), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
+  assert.deepEqual([clean(JSON.stringify(ok)), clean('[]')], [ok, []]); for (const bad of ['{}', 'hi', '[1]', ' '.repeat(90), JSON.stringify([...ok, 1]), put(0, 6), put(1, 4), put(2, 999), put(2, '1703동'), put(3, 3.25), put(5, 8), put(6, M.ACTS.length), put(7, M.SAYS.length), put(8, 2), put(9, 7), put(10, 3), put(4, null)]) assert.equal(clean(bad), null, `받으면 안 되는 글을 받음: ${bad}`);
   assert.ok(MAX <= M.NAMES, '다 들어오면 이름이 모자람'); assert.equal(pick(new Set(), 7), 7); assert.notEqual(pick(new Set([7]), 7), 7);
 }
 // 16) 채팅: 보통 말은 보내고 동·호수, 연락처, 욕설은 막는다. 서버는 앱을 거치지 않은 글도 다시 거르고, 가까운 사람에게만 전한다
@@ -347,7 +348,7 @@ for (const t of TYPES) {
 }
 // 31) 펫: 이웃에게 보내는 번호가 서버 규칙과 맞고(지난 버전 앱의 아홉 개짜리 글도 받는다), 어떤 자세에서도(등에 태웠을 때도) 땅에 파묻히거나 몸과 떨어지지 않는다
 {
-  const { PETS, BOOST } = await import('../src/data/pets.js'), { makePet } = await import('../src/world/pets.js'), { clean } = await import('../server/rules.js'), T = await import('three'), me = [0, 0, 1, 0, 2, 1.5, 0, 0, 0]; assert.equal(new Set(PETS.map((q) => q.id)).size, 6); assert.deepEqual([clean(JSON.stringify(me)), clean(JSON.stringify([...me, 6]))], [[...me, 0], [...me, 6]]); assert.ok(BOOST > 1);
+  const { PETS, BOOST } = await import('../src/data/pets.js'), { makePet } = await import('../src/world/pets.js'), { clean } = await import('../server/rules.js'), T = await import('three'), me = [0, 0, 1, 0, 2, 1.5, 0, 0, 0]; assert.equal(new Set(PETS.map((q) => q.id)).size, 6); assert.deepEqual([clean(JSON.stringify(me)), clean(JSON.stringify([...me, 6]))], [[...me, 0, 0], [...me, 6, 0]]); assert.deepEqual([clean(JSON.stringify([...me, 0, 2])), clean(JSON.stringify([...me, 0, 3]))], [[...me, 0, 2], null]); assert.ok(BOOST > 1);
   for (const { id } of PETS) { const a = makePet(id), B = new T.Box3(); for (const [k, sit, joy, low] of [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0.4, 0, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0]]) for (let ph = 0; ph < 6.3; ph += 0.5) { a.pose(ph, k, ph, sit, joy, 0.5, 0, low); a.root.updateMatrixWorld(true); B.makeEmpty(); for (const o of a.root.children.slice(0, -1)) B.expandByObject(o, true); assert.ok(B.min.y > -0.035 && B.min.y < (joy || k ? 0.13 : 0.03) && B.max.y < 1.05, `${id} 자세 k${k} 앉음${sit} 신남${joy} 냄새${low}: ${B.min.y.toFixed(3)}~${B.max.y.toFixed(3)}`); }
     for (const k of [0, 0.6, 1]) for (let ph = 0; ph < 6.3; ph += 0.5) { a.pose(ph, k, ph, 0, 0, 0.5, 0, 0, 1); a.root.updateMatrixWorld(true); B.makeEmpty(); for (const o of a.root.children.slice(0, -1)) B.expandByObject(o, true); const v = a.seat(new T.Vector3()), h = a.head(new T.Vector3()); assert.ok(B.min.y > -0.04 && B.min.y < 0.13 && v.y > 0.12 && v.y < 0.4 && h.z > v.z + 0.1, `${id} 태운 자세 k${k}: 바닥 ${B.min.y.toFixed(3)}, 앉는 자리 ${v.y.toFixed(3)}, 머리 ${h.z.toFixed(3)}`); }
   }
@@ -373,6 +374,31 @@ for (const t of TYPES) {
   for (const t of TYPES) assert.ok(swap(`|${pack({ ...BASE, ...most(t) }, t)}`).length > 10 && `${pack({ ...BASE, ...most(t) }, t)}`.length < 195, '모두 골라도 글이 짧다'); const few = { A: NEED - 1, 'A:floor:stone': 2 }, many = { A: 10, 'A:floor:stone': 3, 'A:floor:mix': 4, 'A:bic:true': 9, 'A:art:a1': 99, 'B:bic:true': 1 }; assert.deepEqual(face(few).A, { n: NEED - 1, c: {} });
   const R = rank(face(many).A, 'A'), of = (id) => R.find((q) => q.o.id === id); assert.deepEqual([R[0].o.id, of('bic').on, of('floor').on, of('art').on], ['art', 0.9, 0.7, 1]); assert.deepEqual(of('floor').list.map((q) => q[0]), ['mix', 'stone']); assert.ok(of('wall').free && !rank(face({ B: 9 }).B, 'B').some((q) => q.o.id === 'bar'));
 }
+// 35) 도로: 신호가 서로 엇갈리고, 10분을 달려도 앞차를 들이받거나 빨간불에 정지선을 넘지 않는다. 길을 건너는 사람 앞에서는 선다
+{
+  const rngOf = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // kit.js의 rng와 같은 식
+  for (let t = 0; t < R.CYCLE; t += 0.1) { const p = R.phase(t); assert(p.a === 2 || p.b === 2, '두 길이 함께 초록불'); assert(!(p.wa && p.a === 2) && !(p.wb && p.b === 2), '차가 가로지르는데 걷는 신호가 켜짐'); }
+  for (const few of [false, true]) {
+    const cars = R.traffic(rngOf(2027), few), half = (c) => R.KINDS[c.kind].len / 2; let moved = 0, stopped = 0; for (let i = 0; i < 1800; i++) R.drive(cars, 0.05, R.phase(i * 0.05));
+    for (let i = 1800; i < 13800; i++) {
+      const ph = R.phase(i * 0.05), was = cars.map((c) => c.s); R.drive(cars, 0.05, ph);
+      cars.forEach((c, k) => { const l = R.LANES[c.lane]; assert(c.v >= 0 && c.v <= l.v * 1.05, '빠르기가 어긋남'); moved += c.v * 0.05; stopped += +(c.v < 0.1); for (const [s, key] of l.stops) if (ph[key] === 2 && was[k] + half(c) <= s && c.s + half(c) > s + 0.6) assert.fail(`빨간불에 정지선을 넘음: ${c.lane}번 차로`); for (const o of cars) if (o !== c && o.lane === c.lane) { const g = (o.s - c.s + l.len) % l.len; assert(g > half(c) + half(o), '앞차와 겹침'); } });
+    }
+    assert(moved / cars.length > 2000 && stopped > 1000, '차가 너무 못 달리거나 한 번도 서지 않음');
+  }
+  const one = [{ lane: 4, s: 100, v: 9, kind: 0 }]; for (let i = 0; i < 400; i++) R.drive(one, 0.05, { a: 0, b: 0 }, { 4: [0.5, 160] }); assert(one[0].v < 0.05 && one[0].s + 2.15 < 160 - 0.6, '사람 앞에서 서지 않음');
+  const meet = (v0, d, calm, lane = 4) => { const c = { lane, s: 100, v: v0, kind: 0 }, at = 100 + 2.17 + d; for (let i = 0; i < 400; i++) { R.drive([c], 0.02, { a: 0, b: 0 }, { [lane]: [0.5, at, calm] }); if (c.s + 2.17 + 0.3 >= at) return R.harm(c.v, false); } return 0; }; assert(meet(12.5, 25, false, 0) === 0 && meet(9, 14, true) === 0, '멀리서도 못 섬'); assert(meet(12.5, 4, false, 0) === 2 && meet(9, 4, false) === 1 && R.harm(3, true) === 2 && R.harm(0.8, true) === 0, '치이는 정도가 어긋남');
+  for (const x of [-100, -60, 0, 60, 110]) assert(R.near(R.track(R.S), [x, S.southZ(x)])[0] < 0.05, '단지 앞길이 배치도와 어긋남');
+}
+// 36) 배달: 가게 열일곱은 근린생활시설 용지 안의 건물 앞에 있고, 요금은 멀고 빠를수록 많다. 순위로 보내는 글은 상한과 형식을 지킨 것만 받는다
+{
+  const { SHOPS, BLOCKS, toStreet, DEEP } = await import('../src/data/shops.js'), Q = await import('../src/data/rider.js'), lot = LOTS.find((l) => l.street); assert.equal(new Set(SHOPS.map((q) => q.name)).size, 17); assert.equal(lot.use, 'shop');
+  BLOCKS.forEach((b, i) => { assert(b.floors <= storeys(lot), '상가 층수 상한'); const c = toStreet(b, b.len / 2, -DEEP / 2), [x, z, w, d, t] = lot.b[i]; assert(Math.hypot(c[0] - x, c[1] - z) < 0.15 && Math.abs(b.len - w) < 0.05 && DEEP === d && Math.abs(b.r - t) < 0.002, '주변 용지의 예시 자리와 어긋남'); for (const q of BLOCKS.slice(0, i)) assert(Math.hypot(q.o[0] - b.o[0], q.o[1] - b.o[1]) > b.len + 2, '상가끼리 겹침'); });
+  const road = R.track(R.W); for (const q of SHOPS) { assert(R.near(road, q.door)[0] > 14, `${q.name} 앞이 찻길`); assert(!inside(q.door, S.BOUNDARY)); }
+  const p = (o) => Q.pay({ d: 200, left: 1, combo: 0, hurt: false, ...o }).sum; assert(p({ d: 300 }) > p({}) && p({}) > p({ left: 0 }) && p({ combo: 3 }) > p({}) && p({ hurt: true }) < p({}) && p({ d: 1e5, combo: 99 }) === Q.FEE.top && p({ d: 0, left: -5, hurt: true }) > 0, '배달료'); assert(Q.time(200) > 200 / Q.RIDE); assert.equal(Q.cash(1234), '123,400원'); assert.equal(Q.month(Date.UTC(2026, 11, 31, 15)), '2027-01');
+  assert.deepEqual([Q.earn('["p",43,4000000000]'), Q.earn('["p",0,7]')], [{ v: 43, k: 4000000000 }, { v: 0, k: 7 }]); for (const bad of ['["p",121,7]', '["p",-1,7]', '["p",4.5,7]', '["p",43]', '["p","43",7]', '["r","jack",3,7]', '["p",43,7,1]', '', null]) assert.equal(Q.earn(bad), null, `받으면 안 되는 배달 기록: ${bad}`);
+}
+
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 해 드는 시간, 동별 유의사항, 인기 옵션, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 해 드는 시간, 동별 유의사항, 인기 옵션, 도로와 신호, 상가와 배달, 자료 근거 모두 이상 없음');

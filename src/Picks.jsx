@@ -26,7 +26,7 @@ export default function Picks({ s, type: first }) {
                 {o.list && !free && list.length > 0 && <small>{list.map(([, n, v]) => `${n} ${pc(v)}`).join(' · ')}</small>}{free && <small>무상으로 고르는 옵션이에요</small>}
               </button></li>;
             })}</ol>
-          </> : <p className="wait">{s.picks === null ? '불러오는 중이에요' : s.picks === false ? '지금은 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.' : <><b>지금 {q.n}명이 골랐어요</b>59{type}은 {NEED}명이 모이면 순위를 보여 드려요. 인테리어에서 옵션을 고르면 저절로 세요.</>}</p>}
+          </> : <p className="wait">{s.picks === null ? '불러오는 중이에요' : s.picks === false ? '지금은 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.' : <><b>지금 {q.n}명이 골랐어요</b>59{type}는 {NEED}명이 모이면 순위를 보여 드려요. 인테리어에서 옵션을 고르면 저절로 세요.</>}</p>}
         </div>
       </div>
     </dialog>

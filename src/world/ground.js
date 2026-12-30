@@ -23,16 +23,16 @@ const south = (a, b, o = 0) => { const p = []; for (let x = a; x < b; x += 6) p.
 // 단지 밖 예정 용지. 부지 둘레를 넓게 칠해서 부지 사이의 빈틈이 길로 보이게 한다
 export function lots(g) {
   const bank = [...RIVER.map((r) => [r[0], r[1]]), ...[...RIVER].reverse().map((r) => [r[0], r[4]])], all = [...LOTS.map((l) => [l.p, USE[l.use].land]), [bank, '#a3b880']], line = (w, c, p) => { g.lineWidth = w; g.strokeStyle = c; curve(g, p); g.stroke(); };
-  g.lineJoin = g.lineCap = 'round'; for (const [w, c] of [[38, '#63666a'], [6, '#cbc7bf']]) { g.lineWidth = w; g.strokeStyle = c; for (const [p] of all) { poly(g, p); g.stroke(); } }
+  g.lineJoin = g.lineCap = 'round'; for (const [w, c] of [[38, '#5d6062'], [6, '#cbc7bf']]) { g.lineWidth = w; g.strokeStyle = c; for (const [p] of all) { poly(g, p); g.stroke(); } }
   for (const [p, c] of all) { poly(g, p); g.fillStyle = c; g.fill(); }
   for (const k of [1, 4]) line(3, '#cfcabf', RIVER.map((r) => [r[0], r[k] + (k === 1 ? 9 : -9)])); // 강변 산책로
-  line(25, '#cbc7bf', ROADS[0][1]); line(19, '#63666a', ROADS[0][1]); line(12, '#77655d', ROADS[1][1]);
+  line(25, '#cbc7bf', ROADS[0][1]); line(19, '#5d6062', ROADS[0][1]); line(12, '#5d6062', ROADS[1][1]);
   for (const [w, p] of ROADS) { line(0.5, '#e2c464', p); if (w > 16) { g.setLineDash([5, 7]); for (const s of [-1, 1]) line(0.4, '#e9e7e1', p.map(([x, z]) => [x + s * w * 0.2, z])); g.setLineDash([]); } }
   line(11, '#8f8a82', RAIL); for (const s of [-2.4, 2.4]) line(1.6, '#5b5652', RAIL.map(([x, z]) => [x, z + s]));
 }
 function paint(g, mask) { // mask: 잔디만 빨갛게(#f00) 칠하고 나머지는 이 색으로 채운다
   const hard = (c) => mask || c;
-  const paver = (cols, bw, bh, seed) => { if (mask) return mask; const c = canvas(256, 256, (x) => { const r = rng(seed); for (let j = 0; j < 4 / bh; j++) for (let i = -1; i < 4 / bw; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((i + (j % 2) / 2) * bw * 64, j * bh * 64, bw * 64 - 1, bh * 64 - 1); } }), p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 64)); return p; };
+  const paver = (cols, bw, bh, seed) => { if (mask) return mask; const c = canvas(256, 256, (x) => { const r = rng(seed); x.fillStyle = '#a9a398'; x.fillRect(0, 0, 256, 256); for (let j = 0; j < 4 / bh; j++) for (let i = -1; i < 4 / bw; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((i + (j % 2) / 2) * bw * 64, j * bh * 64, bw * 64 - 1, bh * 64 - 1); } }), p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 64)); return p; };
   const gray = paver(['#cbc7bf', '#bfbbb3', '#d6d2ca', '#b3afa8', '#c7c3bb'], 0.4, 0.2, 5), warm = paver(['#dccfb9', '#d3c5ad', '#e4d8c4'], 0.4, 0.2, 8), walk = paver(['#d4d0c8', '#cac6be', '#dcd8d1'], 0.6, 0.3, 11);
   const stroke = (w, c, p) => { g.lineWidth = w; g.strokeStyle = c; curve(g, p); g.stroke(); }, fill = (c, p) => { poly(g, p); g.fillStyle = c; g.fill(); };
   g.lineCap = g.lineJoin = 'round';
@@ -40,11 +40,12 @@ function paint(g, mask) { // mask: 잔디만 빨갛게(#f00) 칠하고 나머지
   g.fillStyle = hard('#a9b189'); g.fillRect(AREA.x0, AREA.z0, W, H);
   if (!mask) {
     lots(g); stroke(7, walk, [[-118, -70], [-70, -74], [-20, -70], [30, -56], [70, -46], [118, -43]]); stroke(4.5, walk, [[52, -84], [56, -66], [58, -52]]); stroke(4.5, walk, [[104, -84], [103, -20], [97, 56]]);
-    const w = (o) => WEST.map(([x, z]) => [x + o, z]); stroke(29, '#c9c5bd', w(-20)); stroke(22, '#5f6265', w(-20)); stroke(0.28, '#e9c55c', w(-20)); g.setLineDash([3, 3]); stroke(0.18, '#f1f0ec', w(-26)); stroke(0.18, '#f1f0ec', w(-14)); g.setLineDash([]);
+    const w = (o) => WEST.map(([x, z]) => [x + o, z]); stroke(29, '#c9c5bd', w(-20)); stroke(22, '#5d6062', w(-20)); stroke(0.28, '#e9c55c', w(-20)); g.setLineDash([3, 3]); stroke(0.18, '#f1f0ec', w(-26)); stroke(0.18, '#f1f0ec', w(-14)); g.setLineDash([]);
   }
   if (!mask) fill(walk, [[-88, 79], [-76, 79], [-76, 84], [-88, 84]]); // 왕숙역 쪽으로 꺾는 모퉁이
+  for (const { p: [a, b, ...q], use } of LOTS) if (a[0] > -90 && a[0] < 118 && a[1] > 70 && a[1] < 90 && b[1] < 100) { const e = Math.min(118, b[0]); fill(mask || USE[use].land, [[a[0], D.southZ(a[0]) + 9], ...south(a[0], e, 9), [e, D.southZ(e) + 9], [b[0], b[1] + 3], [a[0], a[1] + 3]]); } // 길 건너 용지를 보도 끝까지 잇는다. 배치도의 도로 선과 단지 앞 보도 사이가 벌어져 길이 두 겹으로 보였다
   // 남쪽 보도와 도로, 단지 잔디
-  g.lineCap = 'butt'; stroke(22.4, hard(walk), south(-86, 118, -1.15)); stroke(11.9, hard('#77655d'), south(-93, 118)); stroke(4, hard(gray), south(-85, 85, -7.95)); g.lineCap = 'round';
+  g.lineCap = 'butt'; stroke(22.4, hard(walk), south(-86, 118, -1.15)); stroke(11.9, hard('#5d6062'), south(-93, 118)); stroke(4, hard(gray), south(-85, 85, -7.95)); g.lineCap = 'round';
   fill(mask ? '#f00' : '#93a86c', D.BOUNDARY);
   if (!mask) {
     g.save(); poly(g, D.BOUNDARY); g.clip(); const r = rng(4); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '120,146,82' : '168,182,120'},${0.05 + r() * 0.1})`; oval(g, [-95 + r() * 190, -60 + r() * 120], 2 + r() * 7, 2 + r() * 6, r() * 3); g.fill(); } g.restore();
@@ -66,7 +67,7 @@ function paint(g, mask) { // mask: 잔디만 빨갛게(#f00) 칠하고 나머지
   fill(hard('#b98a63'), [V(446, 498), V(520, 432), V(536, 452), V(470, 548), V(434, 540)]);
   oval(g, D.TODDLER.c, D.TODDLER.r, D.TODDLER.r * 1.08); g.fillStyle = hard('#e8c4b6'); g.fill(); if (!mask) { oval(g, D.TODDLER.c, 4.3, 4.6); g.fillStyle = '#eedbc6'; g.fill(); oval(g, [D.TODDLER.c[0] + 1.3, D.TODDLER.c[1] + 1.2], 2.2, 2); g.fillStyle = '#a9cbb9'; g.fill(); }
   // 차량 진입로와 회차로
-  stroke(8.2, hard('#d8d4cb'), LOOP); fill(hard('#5f6265'), ROAD); stroke(7, hard('#5f6265'), LOOP);
+  stroke(8.2, hard('#d8d4cb'), LOOP); fill(hard('#5d6062'), ROAD); stroke(7, hard('#5d6062'), LOOP);
   if (!mask) { stroke(0.16, '#e9c55c', [V(848, 900), V(846, 745)]); g.fillStyle = '#f1efe9'; for (let i = 0; i < 17; i++) g.fillRect(6.4 + i * 1.18, 54.7, 0.62, 3.6); for (const x of [829, 868]) { const [a, b] = V(x, 840); g.strokeStyle = '#f1efe9'; g.lineWidth = 0.14; g.beginPath(); g.moveTo(a, b + 3); g.lineTo(a, b - 1); g.lineTo(a - 0.5, b); g.moveTo(a, b - 1); g.lineTo(a + 0.5, b); g.stroke(); } }
   // 소방차 전용구역
   for (const [x, z, a] of D.FIRE) {

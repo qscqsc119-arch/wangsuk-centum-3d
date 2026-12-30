@@ -1,13 +1,14 @@
 // 같이 걷기 서버(Cloudflare Workers + Durable Object). 지금 접속한 사람은 모두 한곳에 있고, 받은 자리와 채팅은 서로에게 바로 전할 뿐 저장도 기록도 하지 않는다
-// 남기는 것은 세 가지다. 옵션마다 몇 명이 골랐는지 세는 숫자(src/data/picks.js, /picks), 날마다 몇 기기가 들어왔고 어떤 오류가 몇 번 났는지 세는 숫자(src/data/tally.js, /count로 받아 /stats에서 보여 준다)와 게임마다 이번 주 다섯 등까지의 기록(src/data/records.js)
-//   앱 → 서버  [캐릭터, 구역, x, y, z, 방향, 하는 일, 인사말, 왕관], 안 보일 때 [], 채팅 ["할 말"], 눈 던짐 [x, y, z, 빠르기 셋], 눈에 맞음 [던진 사람 번호], 윷놀이 [하는 일, 값], 게임 기록 ["r", 게임, 기록, 번호]
-//   서버 → 앱  [0, 번호, 이름, 먼저 온 사람들, 채팅이 되는지] 들어옴 / [1, 움직임들] 하나하나는 [번호, 이름, …자리], 안 보이게 되면 [번호] / [3, 인원] 모두 몇 명 / [4, 번호, 이름, 할 말] 들릴 만큼 가까운 사람의 채팅 / [5, 번호, 던진 눈] / [6, 맞은 사람, 던진 사람] / [7, 윷판의 장면(src/data/yut.js)] / [8, 게임 순위표, 1등이 바뀌었으면 [게임, 이름, 기록, 번호]]
+// 남기는 것은 네 가지다. 옵션마다 몇 명이 골랐는지 세는 숫자(src/data/picks.js, /picks), 날마다 몇 기기가 들어왔고 어떤 오류가 몇 번 났는지 세는 숫자(src/data/tally.js, /count로 받아 /stats에서 보여 준다), 게임마다 이번 주 다섯 등까지의 기록(src/data/records.js), 배달 놀이로 이번 달에 번 돈(src/data/rider.js)
+//   앱 → 서버  [캐릭터, 구역, x, y, z, 방향, 하는 일, 인사말, 왕관], 안 보일 때 [], 채팅 ["할 말"], 눈 던짐 [x, y, z, 빠르기 셋], 눈에 맞음 [던진 사람 번호], 윷놀이 [하는 일, 값], 게임 기록 ["r", 게임, 기록, 번호], 배달로 번 돈 ["p", 돈, 번호]
+//   서버 → 앱  [0, 번호, 이름, 먼저 온 사람들, 채팅이 되는지] 들어옴 / [1, 움직임들] 하나하나는 [번호, 이름, …자리], 안 보이게 되면 [번호] / [3, 인원] 모두 몇 명 / [4, 번호, 이름, 할 말] 들릴 만큼 가까운 사람의 채팅 / [5, 번호, 던진 눈] / [6, 맞은 사람, 던진 사람] / [7, 윷판의 장면(src/data/yut.js)] / [8, 게임 순위표, 1등이 바뀌었으면 [게임, 이름, 기록, 번호]] / [9, 이번 달 배달 순위표, 물어본 사람에게만 [등수, 번 돈, 위와의 차이]]
 import { DurableObject } from 'cloudflare:workers';
 import { IDLE, MAX, RATE, clean, pick, word } from './rules.js';
 import { hears, pace } from '../src/data/chat.js';
 import { near, seen, snow } from '../src/data/snowball.js';
 import { kst, marks } from '../src/data/tally.js';
 import { enter, feat, week } from '../src/data/records.js';
+import { CROWD, SHOW, WAIT, earn, month } from '../src/data/rider.js';
 import { face, swap } from '../src/data/picks.js';
 import { Yut, act, call } from '../src/data/yut.js';
 import { page } from './stats.js';
@@ -53,6 +54,24 @@ export class Room extends DurableObject {
     const b = this.board(), old = b.t[g.id] || [], l = enter(g, old, [me.n, v, k]); if (!l || this.cap.n > 40000) return; this.cap.n++; b.t[g.id] = l;
     try { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO board VALUES (?, ?, ?)', b.w, g.id, JSON.stringify(l)); } catch (e) { console.log(e.message); } this.tell([8, this.face(), ...(l[0][2] === k && old[0]?.[2] !== k ? [[g.id, me.n, v, me.id]] : [])]);
   }
+  // 이번 달 배달 순위: 임의의 번호마다 이름 번호와 번 돈, 배달 횟수. 지난달 것은 1등만 남긴다
+  rides() {
+    const m = month(); if (this.pay?.m === m) return this.pay; const b = { m, all: new Map(), p: null };
+    try { const q = this.ctx.storage.sql; q.exec('CREATE TABLE IF NOT EXISTS rides (month TEXT, k INTEGER, name INTEGER, v INTEGER, n INTEGER, PRIMARY KEY (month, k)) WITHOUT ROWID');
+      const old = q.exec('SELECT * FROM rides WHERE month < ? ORDER BY month DESC, v DESC LIMIT 1', m).toArray()[0]; if (old) { b.p = [old.name, old.v]; q.exec('DELETE FROM rides WHERE month < ? AND NOT (month = ? AND k = ?)', m, old.month, old.k); }
+      for (const r of q.exec('SELECT * FROM rides WHERE month = ?', m).toArray()) b.all.set(r.k, [r.name, r.v, r.n]); } catch (e) { console.log(e.message); }
+    return (this.pay = b);
+  }
+  chart() { const b = this.rides(); return { m: b.m, t: [...b.all.values()].sort((x, y) => y[1] - x[1]).slice(0, SHOW).map(([n, v]) => [n, v]), p: b.p, n: b.all.size }; } // 남에게 보내는 순위표. 줄을 찾는 번호는 뺀다
+  // 돈은 한 사람이 9초에 한 번만 더한다. 더하지 못했어도 서버가 센 돈을 돌려줘서 앱의 숫자를 맞춘다
+  // ponytail: 배달을 정말 했는지는 확인하지 못한다. 꾸며 보내는 사람이 생기면 주문을 서버에서 내준다
+  earn(ws, me, r, { v, k }, now) {
+    const b = this.rides(), q = b.all.get(k); if (v && (q || b.all.size < CROWD) && !(now - (r.pay || 0) < WAIT) && this.cap.n <= 40000) {
+      r.pay = now; this.cap.n++; const row = [me.n, (q?.[1] || 0) + v, (q?.[2] || 0) + 1]; b.all.set(k, row); try { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO rides VALUES (?, ?, ?, ?, ?)', b.m, k, ...row); } catch (e) { console.log(e.message); }
+      this.shout ||= setTimeout(() => { this.shout = 0; this.tell([9, this.chart()]); }, 3000); // 여럿이 한꺼번에 벌어도 순위표는 3초에 한 번만 모두에게 보낸다
+    }
+    const own = b.all.get(k)?.[1] || 0, up = own ? [...b.all.values()].map((o) => o[1]).filter((o) => o > own) : []; send(ws, JSON.stringify([9, this.chart(), [own ? up.length + 1 : 0, own, up.length ? Math.min(...up) - own : 0]]));
+  }
   fetch(req) {
     const [mine, ws] = Object.values(new WebSocketPair()), all = this.ctx.getWebSockets().filter(open).map((w) => w.deserializeAttachment()).filter(Boolean);
     if (all.length >= MAX) { ws.accept(); ws.close(4001, 'full'); return new Response(null, { status: 101, webSocket: mine }); }
@@ -63,7 +82,7 @@ export class Room extends DurableObject {
   }
   webSocketMessage(ws, raw) {
     const now = Date.now(), r = this.rate.get(ws) || { t: now, n: 0 }; if (now - r.t >= 1000) { r.t = now; r.n = 0; } this.rate.set(ws, r); if (++r.n > RATE) { if (r.n > RATE * 5) ws.close(4002, 'too fast'); return; } // 마구 보내는 접속은 버리고, 심하면 끊는다
-    const me = ws.deserializeAttachment(), say = word(raw); if (!me) return; const f = feat(raw); if (f) return this.mark(me, f); if (say) { if (this.chat && me.s.length && pace((r.say ||= {}), now, 2000)) this.tell([4, me.id, me.n, say], ws, (q) => hears(me.s, q.s)); return; } // 앱보다 조금 너그럽게 센다. 앱이 보내 준 글이 통신이 몰려 버려지지 않게
+    const me = ws.deserializeAttachment(), say = word(raw); if (!me) return; const f = feat(raw); if (f) return this.mark(me, f); const won = earn(raw); if (won) return this.earn(ws, me, r, won, now); if (say) { if (this.chat && me.s.length && pace((r.say ||= {}), now, 2000)) this.tell([4, me.id, me.n, say], ws, (q) => hears(me.s, q.s)); return; } // 앱보다 조금 너그럽게 센다. 앱이 보내 준 글이 통신이 몰려 버려지지 않게
     const y = call(raw); if (y) { if (y[0] === 2 || me.s[1] === 0) act(this.yut, me.id, me.n, y, now); return; } // 바깥에 있는 사람만 앉는다
     const b = snow(raw); if (b) return this.fight(ws, me, r, b, now);
     const s = clean(raw); if (!s) return; const was = me.s.length; me.s = s; me.t = now; ws.serializeAttachment(me); if (now - (this.swept || 0) > 30000) this.sweep(now);

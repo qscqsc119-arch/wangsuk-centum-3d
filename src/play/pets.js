@@ -42,7 +42,7 @@ class Pal { // 펫 한 마리의 자리와 기분. m: 태운 정도(0 곁에 있
 export default class Pets {
   constructor(sim) {
     Object.assign(this, { sim, me: null, old: [], pool: PETS.map(() => []), told: false }); sim.pets = this; this.root = new THREE.Group(); sim.scene.add(this.root); try { this.saved = PETS.findIndex((q) => q.id === localStorage.getItem(KEY)); } catch { this.saved = -1; }
-    addEventListener('keydown', (e) => { const s = get(); if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || s.screen !== 'play' || s.view !== 'walk' || s.notice || s.recs || s.pets || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (!s.yard) toast('펫은 바깥에서만 부를 수 있어요'); else if (this.me) this.away(); else set({ pets: true }); });
+    addEventListener('keydown', (e) => { const s = get(); if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || s.screen !== 'play' || s.view !== 'walk' || s.notice || s.recs || s.pets || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (!s.yard || s.ride) toast(s.ride ? '배달하는 동안에는 펫을 부를 수 없어요' : '펫은 바깥에서만 부를 수 있어요'); else if (this.me) this.away(); else set({ pets: true }); });
   }
   get code() { return this.me ? this.me.i + 1 : 0; } // 이웃에게 보내는 번호
   get on() { const q = this.me; return !!q && q.size > 0 && q.m > 0.5; } // 지금 타고 있는지

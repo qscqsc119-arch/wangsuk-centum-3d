@@ -1,5 +1,5 @@
 // 같이 걷기: 들어오면 바로 연결해서 지금 접속한 이웃의 캐릭터를 모두 보여 주고 인사와 채팅을 나눈다. 연결이 안 되면 아무 일 없이 혼자 걷는다
-// 서버(server/worker.js)와 주고받는 것: 캐릭터, 자리, 하는 일, 인사말 번호, 부른 펫의 번호, 직접 쓴 채팅(data/chat.js가 거른다), 게임 기록(records.js). 로비·엘리베이터·세대에 들어가면 빈 목록을 보내 남에게서 사라지고 채팅도 멈춘다
+// 서버(server/worker.js)와 주고받는 것: 캐릭터, 자리, 하는 일, 인사말 번호, 부른 펫의 번호, 배달 오토바이를 탔는지, 직접 쓴 채팅(data/chat.js가 거른다), 게임 기록(records.js). 로비·엘리베이터·세대에 들어가면 빈 목록을 보내 남에게서 사라지고 채팅도 멈춘다
 import * as THREE from 'three';
 import { get, set, toast } from '../store.js';
 import { ready, tone } from '../sound.js';
@@ -15,7 +15,7 @@ import { STAMPS } from '../data/stamps.js';
 const [PX, PZ] = P.at(0, 0); // 놀이터 가운데
 const { PI, sin, cos, atan2, asin, hypot, abs, min, max } = Math, clamp = (v, a, b) => max(a, min(b, v)), r2 = (v) => Math.round(v * 100) / 100, turn = (a) => atan2(sin(a), cos(a));
 const HOST = import.meta.env.VITE_ONLINE_URL, SEND = 0.2, KEEP = 20, LOST = 45, HOLD = 3.2; // 초: 보내는 간격, 가만히 있어도 다시 보내는 간격, 소식이 끊긴 이웃을 지우는 때, 인사말을 띄우는 시간
-const TOL = [0, 0, 0.03, 0.03, 0.03, 0.06, 0, 0, 0, 0], NEAR = 8, FAR = 45, BODIES = LOW ? 40 : 100; // 이만큼 달라지면 보낸다. 이름표는 가까운 여덟 명까지, 45m 안에서만. 휴대폰은 가까운 마흔 명까지 몸을 그리고 나머지는 지도에 점으로 보인다
+const TOL = [0, 0, 0.03, 0.03, 0.03, 0.06, 0, 0, 0, 0, 0], NEAR = 8, FAR = 45, BODIES = LOW ? 40 : 100; // 이만큼 달라지면 보낸다. 이름표는 가까운 여덟 명까지, 45m 안에서만. 휴대폰은 가까운 마흔 명까지 몸을 그리고 나머지는 지도에 점으로 보인다
 const net = (p) => set({ net: { ...get().net, ...p } });
 
 // 머리 위 이름표. 멀어도 글자가 화면에서 12px보다 작아지지 않는다
@@ -53,12 +53,13 @@ export default class Online {
   post(m) { const ok = get().net.st === 'on' && this.ws?.readyState === 1; if (ok) this.ws.send(JSON.stringify(m)); return ok; } // 자리가 아닌 것
   tell(m) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(m)); this.sent = m; this.last = performance.now() / 1000; if (get().net.hid !== !m.length) net({ hid: !m.length }); } }
   hear([k, id, n, ...s]) {
-    if (k === 0) { this.id = id; this.name = n; this.tries = 0; net({ st: 'on', name: nameOf(n), chat: !!s[1] }); for (const q of s[0]) this.meet(q[0], q[1], q.slice(2)); }
+    if (k === 0) { this.id = id; this.name = n; this.tries = 0; net({ st: 'on', name: nameOf(n), chat: !!s[1] }); this.sim.rider.hi(); for (const q of s[0]) this.meet(q[0], q[1], q.slice(2)); }
     else if (k === 1) for (const [i, m, ...a] of id) { if (a.length) { if (i !== this.id) this.meet(i, m, a); } else { const q = this.peers.get(i); if (q) q.gone = true; } } // 움직임은 모아서 온다. 내 것도 섞여 있다
     else if (k === 3) net({ n: id });
     else if (k === 4 && !this.shut.has(n)) { const q = this.peers.get(id), t = performance.now(); if (q) this.speak(q, s[0]); this.log(n, s[0], q); if (ready() && t - this.ding > 1200) { this.ding = t; tone(1319, 0, 0.09, 0.04, 'triangle'); } }
     else if (k === 7) this.sim.yut.hear(id);
     else if (k === 8) this.sim.rec.hear(id, n);
+    else if (k === 9) this.sim.rider.hear(id, n);
     else if (k > 4) this.sim.snowball.hear(k, id, [n, ...s]);
   }
   // 이웃 한 사람의 새 소식
@@ -74,8 +75,8 @@ export default class Online {
   // ── 내 모습 ──
   doing() { const { sim } = this, f = sim.fun, v = get().view; return (sim.play ? ACT[sim.play.k] : sim.round ? ACT.golf : f ? !f.stand && ACT[f.act] : v === 'drone' ? ACT.drone : v === 'win' && ACT.scope) || 0; }
   me() {
-    const { sim, at, eu } = this, a = AREAS.indexOf(sim.area), o = sim.actor.root; o.updateWorldMatrix(true, false); at.setFromMatrixPosition(o.matrixWorld); if (sim.pets.on) at.set(sim.p.x, sim.vis, sim.p.z); if (!fits(a, at.x, at.y, at.z)) return [];
-    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(get().stamps.length === STAMPS.length || !!sim.ox?.won || sim.rec.king), sim.pets.code];
+    const { sim, at, eu } = this, a = AREAS.indexOf(sim.area), o = sim.actor.root; o.updateWorldMatrix(true, false); at.setFromMatrixPosition(o.matrixWorld); if (sim.pets.on || sim.rider.riding) at.set(sim.p.x, sim.vis, sim.p.z); if (!fits(a, at.x, at.y, at.z)) return [];
+    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(get().stamps.length === STAMPS.length || !!sim.ox?.won || sim.rec.king), sim.pets.code, sim.rider.code];
   }
   say(e) { const { net: N, fp, view } = get(); if (N?.st !== 'on' || N.hid || this.mute > 0) return false; this.e = e; this.mute = this.said = HOLD; this.word = SAYS[e]; this.last = 0; net({ say: e }); this.log(this.name, this.word, this); if (fp && view === 'walk') toast(`“${SAYS[e]}” 하고 손을 흔들었어요`); if (ready()) { tone(784, 0, 0.1, 0.06, 'triangle'); tone(1175, 0.09, 0.16, 0.05, 'triangle'); } return true; }
 
@@ -107,7 +108,7 @@ export default class Online {
   // ── 이웃의 몸. 나간 사람의 몸은 두었다가 다음 사람이 쓴다 ──
   make(c) { const a = makeActor(CAST[c].id); a.root.traverse((o) => { o.castShadow = false; }); a.out(true); a.root.visible = false; this.sim.scene.add(a.root); return { a, c, tag: tag(this.sim.scene), talk: bubble(this.sim.scene) }; }
   put(b) { (this.pool[b.c] ||= []).push(b); }
-  free(q) { if (q.pet) { this.sim.pets.drop(q.pet); q.pet = null; } const b = q.b; if (!b) return; q.b = null; b.a.root.visible = b.tag.visible = false; b.talk(null, b.a, 0, 9, this.sim.cam); this.put(b); }
+  free(q) { if (q.bike) this.sim.rider.drop(q); if (q.pet) { this.sim.pets.drop(q.pet); q.pet = null; } const b = q.b; if (!b) return; q.b = null; b.a.root.visible = b.tag.visible = false; b.talk(null, b.a, 0, 9, this.sim.cam); this.put(b); }
 
   frame(dt) {
     const s = get(), { net: N } = s, { sim } = this; if (!N) return; const now = performance.now() / 1000, live = s.screen === 'play';
@@ -127,7 +128,7 @@ export default class Online {
       if (!q.b) { if (made) { q.v = 0.001; continue; } made = true; q.b = this.pool[c]?.pop() || this.make(c); q.ar = null; } // 여럿이 한꺼번에 와도 한 장면에 한 명씩 만든다
       const { a: body, tag: name, talk } = q.b, o = body.root; if (q.ar !== ar) { q.ar = ar; body.out(ar === 'site'); } this.pose(q, body, k, dt); if (q.hi > 0) { q.hi -= dt; body.wave(clamp((HOLD - q.hi) * 5, 0, 1) * clamp((q.hi - 0.4) * 5, 0, 1), sim.t); } body.crown.visible = !!crown;
       const d = hypot(o.position.x - sim.cam.position.x, o.position.y + C.h * 0.6 - sim.cam.position.y, o.position.z - sim.cam.position.z), b = 1 - q.v; o.scale.setScalar(max(0.01, 1 - b * b * (2.6 * b - 1.6))); o.visible = d > 0.6; name.visible = false; q.d = d; if (ar === sim.area) this.list.push(q.item);
-      const top = C.h + (crown ? 0.26 : 0.1), h = max(0.13, 24 * px * d); if (d < FAR && s.view !== 'top') near.push(q); q.h = h; name.position.set(o.position.x, p[1] + top + (q.pet?.m ? q.pet.lift : 0), o.position.z); talk(q.said > 0 ? q.word : null, body, top + h + 0.05 + q.lift, dt, sim.cam, ar === sim.area);
+      const top = C.h + (crown ? 0.26 : 0.1), h = max(0.13, 24 * px * d); if (d < FAR && s.view !== 'top') near.push(q); q.h = h; name.position.set(o.position.x, p[1] + top + (q.pet?.m ? q.pet.lift : q.bike ? 0.3 : 0), o.position.z); talk(q.said > 0 ? q.word : null, body, top + h + 0.05 + q.lift, dt, sim.cam, ar === sim.area);
     }
     // 이름표는 가까운 사람 것부터 놓고, 화면에서 말풍선이나 앞사람 이름표와 겹치는 것은 감춘다
     const rect = (o, who, h = o.scale.y, w = o.scale.x / h) => { const H = h / px / o.position.distanceTo(sim.cam.position) / 2, e = this.at.copy(o.position).project(sim.cam), Y = sim.h / 2; return { who, z: e.z, x: e.x * Y * sim.cam.aspect, y: e.y * Y + H, w: w * H + 3, h: H + 2 }; };
@@ -143,7 +144,7 @@ export default class Online {
   pose(q, a, k, dt) {
     const o = a.root, t = this.sim.t + q.ph, l = o.position.set(0, 0, 0); o.rotation.set(0, q.r, 0);
     if (k === ACT.run) a.move((q.ph += dt * 10), 0.8, false, t); else if (k === ACT.lift) a.act('lift', 0.5 - 0.5 * cos(t * 2.4), 1, t); else if (k === ACT.gx) a.act('jack', 0.5 - 0.5 * cos(t * 5), 1, t); else if (k === ACT.aero) a.act('step', abs(sin(t * 2.6)), sin(t * 2.6) > 0 ? 1 : -1, t);
-    else if (k >= ACT.hi) a.photo(POSES[k - ACT.hi][0], t, this.sim.photo.hop(q.ph)); else if (k === ACT.sit) a.sit(this.sim.yut.at(q.id) ? 1 : 0.12 + 0.05 * sin(t * 0.9)); else if (k > ACT.sit && hypot(q.p[0] - PX, q.p[2] - PZ) < 9) return this.ride(q, a, k, dt); else if (this.sim.pets.take(q, a, dt)) return; else a.move(q.ph, min(1, q.gait), abs(q.up) > 1.3, t);
+    else if (k >= ACT.hi) a.photo(POSES[k - ACT.hi][0], t, this.sim.photo.hop(q.ph)); else if (k === ACT.sit) a.sit(this.sim.yut.at(q.id) ? 1 : 0.12 + 0.05 * sin(t * 0.9)); else if (k > ACT.sit && hypot(q.p[0] - PX, q.p[2] - PZ) < 9) return this.ride(q, a, k, dt); else if (this.sim.pets.take(q, a, dt) || this.sim.rider.take(q, a, dt)) return; else a.move(q.ph, min(1, q.gait), abs(q.up) > 1.3, t);
     l.set(...q.p);
   }
   // 놀이터: 이웃이 탄 그네와 시소도 함께 움직인다
