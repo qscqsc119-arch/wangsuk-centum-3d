@@ -3,7 +3,7 @@
 //   new Mod(sim)      단지를 다 지은 뒤 한 번 만든다
 //   items(area)       이 구역에서 할 수 있는 행동 [{ p, r, text, act, aim }]. 장면마다 부르니 배열은 미리 만들어 둔다
 //   frame(dt, p)      놀고 있지 않을 때도 장면마다
-//   marks() / dots(구역) 미니맵에 그릴 남은 도장 자리와 이웃
+//   marks() / dots(구역) 미니맵에 그릴 자리와 이웃
 //   go: { 이름(sel) }  메뉴의 빠른 이동으로 들어가는 곳
 // 놀이 한 판은 sim.begin(판)으로 시작하고 sim.setView('walk')로 끝난다
 //   start() / stop() / out() → [x, y, z, yaw, pitch] 끝내고 설 자리
@@ -15,7 +15,6 @@ import Rides from './rides.js';
 import Lounge from './lounge.js';
 import Cafe from './cafe.js';
 import Range from './range.js';
-import Stamps from './stamps.js';
 import Carol from './carol.js';
 import Ox from './ox.js';
 import NewYear from './newyear.js';
@@ -32,5 +31,6 @@ import Sun from './sun.js';
 import Care from './care.js';
 import Crash from './crash.js';
 import Rider from './rider.js';
+import Paper from './paper.js';
 
-export const MODS = [Records, Rides, Lounge, Cafe, Range, Stamps, Carol, Ox, NewYear, Photo, Pets, Rider, Online, Snowball, Yut, Mine, Compare, Years, Sun, Care, Crash]; // Pets와 Rider는 캐릭터를 등이나 안장에 앉히니 손을 흔들거나 눈을 던지는 팔보다 먼저다. Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다
+export const MODS = [Records, Rides, Lounge, Cafe, Range, Carol, Ox, NewYear, Photo, Pets, Rider, Online, Snowball, Yut, Mine, Compare, Years, Sun, Care, Crash, Paper]; // Pets와 Rider는 캐릭터를 등이나 안장에 앉히니 손을 흔들거나 눈을 던지는 팔보다 먼저다. Online은 다른 놀이가 움직인 뒤의 모습을 봐야 하고, Snowball은 이웃의 몸까지 놓인 뒤에 던지는 팔을 덧댄다

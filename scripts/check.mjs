@@ -193,12 +193,6 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
     for (let a = 0; a < 6.28; a += 0.31) { const b = G.run(G.hit(G.ball(L, ...from), G.PUTT, 12, a), L); assert.ok(b.end && C.within(C.GREEN, b.x, -b.d), `${i + 1}번 컵에서 세게 친 공이 방 밖으로`); }
   }
 }
-// [도장] 13) 도장 열두 개: 자리마다 제 도장이 찍히고, 시작하는 자리에서는 아무것도 찍히지 않고, 로비는 1층에서만 찍힌다
-{
-  const { STAMPS, here } = await import('../src/data/stamps.js'), { PLAZA } = await import('../src/data/tree.js'); assert.ok(here({ area: 'site', x: PLAZA[1], z: PLAZA[2] }).includes('lawn'), '눈 오는 날 광장 도장'); assert.equal(new Set(STAMPS.map((s) => s.id)).size, 12);
-  for (const s of STAMPS) { const q = { area: s.c ? 'site' : s.dong ? 'hall' : s.area, x: s.c?.[0], z: s.c?.[1], dong: s.dong, floor: 1 }; assert.ok(here(q).includes(s.id) && (!s.c || inside(s.c, S.BOUNDARY)), `${s.name} 도장 자리`); assert.ok(!s.dong || !here({ ...q, floor: 9 }).length, `${s.name} 도장이 다른 층에서 찍힘`); }
-  assert.deepEqual(here({ area: 'site', x: S.SPOTS.gate[1], z: S.SPOTS.gate[2] }), []); for (const [k, id] of [['plaza', 'lawn'], ['play', 'play']]) assert.ok(here({ area: 'site', x: S.SPOTS[k][1], z: S.SPOTS[k][2] }).includes(id), `${k} 시작 자리에서 도장이 안 찍힘`);
-}
 // 14) 트리 옆 캐럴: 멜로디와 반주의 길이가 맞고, 음이 오르골 음역 안에 있다
 {
   const { SONGS, score, hz } = await import('../src/carol.js'), sum = (s) => s.split(' ').reduce((a, q) => a + +q.split(':')[1], 0); assert.equal(hz('A4'), 440);
@@ -265,9 +259,9 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
 {
   const { again, inKakao, load, outside, unload } = await import('../src/data/kakao.js'), A = 'Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0.0.0 Mobile Safari/537.36;KAKAOTALK 2411040', I = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148 KAKAOTALK 11.4.0', url = 'https://a.b/c/#t=B&floor=stone';
   assert.deepEqual([A, I, 'Mozilla/5.0 (iPhone) Version/18.1 Safari/604.1', 'facebookexternalhit/1.1; kakaotalk-scrap/1.0'].map(inKakao), [true, true, false, false]); assert.deepEqual([new URL(outside(url)).searchParams.get('url'), again(I, url), again(A, url)], [url, outside(url), 'intent://a.b/c/#t=B&floor=stone#Intent;scheme=https;package=com.android.chrome;end']);
-  const a = { opt: '{"t":"B","bar":true}', stamps: '["gate","1703"]', gym: '{"run":31}', golf: '{}' }, move = (hash, to) => [unload(hash, (k) => to[k], (k, v) => { to[k] = v; }), to], sent = (q) => move(`keep=${encodeURIComponent(btoa(JSON.stringify(q)))}`, {});
-  assert.deepEqual(move(load('t=C', (k) => a[k]), { gym: '{"run":5}' }), ['t=C', { gym: '{"run":5}', opt: a.opt, stamps: a.stamps }]); assert.deepEqual([load('t=C', () => null), load('', () => null), move('t=C', {})[0], move('t=C&keep=', {})[0]], ['t=C&keep=', 'keep=', 't=C', 't=C']);
-  assert.deepEqual(sent({ stamps: { a: 1 }, gym: [1], opt: { t: '<img>', bar: { x: 1 }, wall: true }, zz: { a: 1 } }), ['', { opt: '{"wall":true}' }]); for (const bad of ['keep=', 'keep=!!', 'keep=bnVsbA==', `keep=${'A'.repeat(5000)}`]) assert.deepEqual(move(bad, {}), ['', {}]);
+  const a = { opt: '{"t":"B","bar":true}', gym: '{"run":31}', golf: '{}' }, move = (hash, to) => [unload(hash, (k) => to[k], (k, v) => { to[k] = v; }), to], sent = (q) => move(`keep=${encodeURIComponent(btoa(JSON.stringify(q)))}`, {});
+  assert.deepEqual(move(load('t=C', (k) => a[k]), { gym: '{"run":5}' }), ['t=C', { gym: '{"run":5}', opt: a.opt }]); assert.deepEqual([load('t=C', () => null), load('', () => null), move('t=C', {})[0], move('t=C&keep=', {})[0]], ['t=C&keep=', 'keep=', 't=C', 't=C']);
+  assert.deepEqual(sent({ gym: [1], opt: { t: '<img>', bar: { x: 1 }, wall: true }, zz: { a: 1 } }), ['', { opt: '{"wall":true}' }]); for (const bad of ['keep=', 'keep=!!', 'keep=bnVsbA==', `keep=${'A'.repeat(5000)}`]) assert.deepEqual(move(bad, {}), ['', {}]);
 }
 // 23) 설날 광장: 대보름까지만 서고, 양과 소품이 서로 겹치지 않고, 사진 자리와 들어오는 길을 막지 않는다. 가락은 여덟 장단이 딱 맞는다
 {
@@ -282,7 +276,7 @@ for (const t of TYPES) for (const k of TYPES) assert.ok(OPTIONS.every((o) => pri
   const { bug, chip, kst, marks, os } = await import('../src/data/tally.js'), { page } = await import('../server/stats.js'), at = (stack, name = 'TypeError') => bug({ name, stack, message: '○○동 ○○호' }, 'ios');
   assert.deepEqual(marks('open day new ios open 12 ○○호 e:ios:TypeError@main-aB_1.js:1:23 e:ios:x@y.js:1 slow:Mali-G68 slow:이름 drop;table'), ['open', 'day', 'new', 'ios', 'e:ios:TypeError@main-aB_1.js:1:23', 'slow:Mali-G68']); for (const bad of [null, '', 5, 'x'.repeat(600)]) assert.deepEqual(marks(bad), []);
   assert.deepEqual([at('TypeError: ○○동\n at a (https://a.b/assets/main-aB1.js:2:345)'), at('f@https://a.b/c/assets/three-x_9.js:1:9\ng@x'), at('E\n at chrome-extension://q/a.js:1:2'), at(undefined), bug(null, 'pc'), at('a/assets/m.js:1:2', '이상한 이름')], ['e:ios:TypeError@main-aB1.js:2:345', 'e:ios:TypeError@three-x_9.js:1:9', '', '', '', 'e:ios:Error@m.js:1:2']);
-  assert.deepEqual(['ANGLE (Qualcomm, Adreno (TM) 640, OpenGL ES 3.2)', 'ANGLE (ARM, Mali-G68 MC4, OpenGL ES 3.2)', 'ANGLE (Samsung Electronics Co., Ltd., Samsung Xclipse 940, OpenGL)', 'Apple GPU', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 Direct3D11)', '', null].map(chip), ['Adreno-640', 'Mali-G68', 'Xclipse-940', 'Apple', 'NVIDIA', 'etc', 'etc']); assert.ok(['Adreno-640', 'Xclipse-940', 'etc'].every((c) => marks(`fail:${c}`).length));
+  assert.deepEqual(['ANGLE (Qualcomm, Adreno (TM) 640, OpenGL ES 3.2)', 'ANGLE (ARM, Mali-G68 MC4, OpenGL ES 3.2)', 'ANGLE (Samsung Electronics Co., Ltd., Samsung Xclipse 940, OpenGL)', 'Apple GPU', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 Direct3D11)', '', null].map(chip), ['Adreno-640', 'Mali-G68', 'Xclipse-940', 'Apple', 'NVIDIA', 'etc', 'etc']); assert.ok(['Adreno-640', 'Xclipse-940', 'etc'].every((c) => marks(`fail:${c}`).length)); assert.deepEqual(marks('fail:off-pc fail:many-ios fail:load fail:○○호'), ['fail:off-pc', 'fail:many-ios', 'fail:load']); { const h = page({ rows: [{ day: '2027-01-01', name: 'fail:off-pc', n: 2 }, { day: '2027-01-01', name: 'fail:load', n: 1 }], all: 1, since: '2027-01-01' }, Date.UTC(2026, 11, 31, 16)); assert.ok(h.includes('PC 그래픽 가속 꺼짐 2번') && h.includes('앱을 내려받지 못함 1번'), '3D를 못 띄운 까닭'); }
   assert.deepEqual([os('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1)', 5), os('Mozilla/5.0 (Macintosh)', 5), os('Mozilla/5.0 (Macintosh)', 0), os('Mozilla/5.0 (Linux; Android 10; K)', 5), kst(Date.UTC(2026, 11, 31, 15))], ['ios', 'ios', 'pc', 'and', '2027-01-01']);
   const now = Date.UTC(2026, 11, 31, 16), html = page({ rows: [{ day: '2027-01-01', name: 'day', n: 1234 }, { day: '2026-12-31', name: 'e:ios:TypeError@main-a.js:1:2', n: 3 }, { day: '2026-12-31', name: 'e::<script>', n: 1 }, { day: '2026-12-30', name: 'slow:Mali-G68', n: 2 }], all: 9, since: '2026-12-30' }, now); assert.equal(html.match(/<tr>/g).length, 4); for (const t of ['1월 1일 (금)', '12월 30일 (수)부터', '1,234', '아이폰·아이패드 TypeError', 'Mali-G68 2번', '마지막 12월 31일 (목)']) assert.ok(html.includes(t), `방문 기록 화면에 없음: ${t}`); assert.ok(!html.includes('<script') && !/undefined|NaN/.test(html + page({ rows: [], all: 0, since: null }, now)));
 }
@@ -399,6 +393,18 @@ for (const t of TYPES) {
   assert.deepEqual([Q.earn('["p",43,4000000000]'), Q.earn('["p",0,7]')], [{ v: 43, k: 4000000000 }, { v: 0, k: 7 }]); for (const bad of ['["p",121,7]', '["p",-1,7]', '["p",4.5,7]', '["p",43]', '["p","43",7]', '["r","jack",3,7]', '["p",43,7,1]', '', null]) assert.equal(Q.earn(bad), null, `받으면 안 되는 배달 기록: ${bad}`);
 }
 
+// 37) 배달할 집과 가게 안: 집은 379세대에서 고르게 뽑고, 가게마다 문과 계산대가 자기 칸 안에 있다. 벌금을 물어도 조금은 남는다
+{
+  const P = await import('../src/data/drop.js'), H = await import('../src/data/shops.js'), Q = await import('../src/data/rider.js'); assert.equal(P.HOMES.length, 379); assert.equal(new Set(P.HOMES.map((h) => `${h.dong}|${h.floor}|${h.line}`)).size, 379); assert.ok([0, 0.5, 0.999999].every((r) => P.HOMES.includes(P.pickHome(() => r))) && P.pickHome(() => 0) !== P.pickHome(() => 0.999999)); { const n = new Set(); for (let i = 0; i < 379; i++) n.add(P.pickHome(() => (i + 0.5) / 379)); assert.equal(n.size, 379, '고르게 뽑기'); }
+  const line = (f) => Array.from({ length: 60 }, (_, i) => f(i)); assert.equal(P.turnOf(line((i) => [0, -i]), 0).k, 'go'); assert.equal(P.turnOf(line((i) => (i < 20 ? [0, -i] : [i - 20, -20])), 0).k, 'right'); assert.equal(P.turnOf(line((i) => (i < 20 ? [0, -i] : [20 - i, -20])), 0).k, 'left'); assert.equal(P.turnOf(line((i) => [0, i]), 0).k, 'back');
+  for (const q of H.SHOPS) { const f = H.frontOf(q), [x, z] = f.at(f.d, 1.5); assert.ok(f.d > f.x0 + 1 && f.d < f.x0 + f.w - 1, `${q.name} 문`); assert.ok(Math.hypot(x - q.door[0], z - q.door[1]) < 4, `${q.name} 앞자리`); }
+  assert.ok(Q.pay({ d: 0, left: 0, combo: 0, hurt: true, fine: 1e4 }).sum >= 1 && Q.pay({ d: 200, left: 1, combo: 0, fine: Q.FINE }).sum === Q.pay({ d: 200, left: 1, combo: 0 }).sum - Q.FINE); assert.ok(Q.RIDE < Q.LIMIT && Q.FAST > Q.LIMIT, '과속은 가속했을 때만');
+}
+// 38) 치수와 줄자: 방 크기가 말이 되고, 줄자는 벽에 붙는다
+{
+  const Z = await import('../src/data/size.js'), U = await import('../src/data/units.js'); for (const [k, t] of Object.entries(U.UNITS)) { const R = t.rooms.map((r) => ({ n: r[0], r: U.metre(t, r.slice(2)) })), L = Z.dims(R); assert.ok(L.length >= 11, `59${k} 방 수`); for (const q of L) assert.ok(q.w > 0.4 && q.w < 7 && q.d > 0.4 && q.d < 7, `59${k} ${q.n} 크기`); }
+  const R = [{ n: '방', r: [0, 0, 3, 4] }]; assert.deepEqual(Z.snap(0.05, 2, R), [0, 2]); assert.deepEqual(Z.snap(2.95, 2.1, R, [0, 2]), [3, 2]); assert.equal(Z.long([[0, 0], [3, 4]]), 5); assert.equal(Z.cm(3.634), '약 363cm');
+}
 // 12) 자료: 구분은 네 가지뿐이고 근거 기호는 모두 출처 목록에 있다
 for (const [a, , k, src] of facts.sections.flatMap((q) => q.items)) assert.ok(['확인', '추정', '미확인', '연출'].includes(k) && (src.match(/\b[A-Z]\b/g) || []).every((m) => facts.meta.sources[m]) && (k !== '확인' || src !== '-'), `자료 구분·근거: ${a}`);
-console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 도장, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 해 드는 시간, 동별 유의사항, 인기 옵션, 도로와 신호, 상가와 배달, 자료 근거 모두 이상 없음');
+console.log('확인 끝: 379세대, 대지면적, 동 배치, 평면, 주변 용지, 옵션 금액, 클럽더휴 자리, 박자 놀이, 에어로빅, 스크린골프, 골프연습장, 퍼팅존, 캐릭터 이음새, 라운지, 커피, 놀이터, 캐럴, 같이 걷기, 채팅, OX 퀴즈, 새해 카운트다운, 눈싸움, 단체 사진, 옵션 보내기, 카톡에서 넘기기, 설날 광장, 방문자 수와 오류, 내 가구, 윷놀이, 왕숙역 가는 길과 연도별로 보기, 학교 당선작, 옵션 전후 비교, 게임 기록판, 펫, 해 드는 시간, 동별 유의사항, 인기 옵션, 도로와 신호, 상가와 배달, 배달할 집과 가게 안, 방 치수와 줄자, 자료 근거 모두 이상 없음');

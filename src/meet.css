@@ -8,7 +8,7 @@
 .heard { align-self: flex-start; width: max-content; max-width: min(260px, calc(100vw - 20px)); margin-top: -4px; padding: 8px 13px; border-color: transparent; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(35, 40, 43, .06), 0 4px 16px rgba(35, 40, 43, .1); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; animation: pop .16s; }
 .heard span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .heard b, .log b { margin-right: 6px; color: var(--deep); font-weight: 700; }
-.left.talk { z-index: 1; width: 300px; } /* 도장 알림보다 위에 */
+.left.talk { z-index: 1; width: 300px; }
 .left.talk .map { width: 232px; }
 .meet { --paper: rgba(255, 255, 255, .98); min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 9px; padding: 6px 12px 12px; animation: grow .2s cubic-bezier(.2, .8, .3, 1); }
 .meet > * { flex: none; }

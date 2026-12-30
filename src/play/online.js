@@ -10,7 +10,6 @@ import { blocked, push, support } from '../world/physics.js';
 import { ACT, ACTS, AREAS, CALL, POSES, SAYS, GLYPHS, fits, nameOf } from '../data/meet.js';
 import { hears, pace, tidy } from '../data/chat.js';
 import * as P from '../data/playground.js';
-import { STAMPS } from '../data/stamps.js';
 
 const [PX, PZ] = P.at(0, 0); // 놀이터 가운데
 const { PI, sin, cos, atan2, asin, hypot, abs, min, max } = Math, clamp = (v, a, b) => max(a, min(b, v)), r2 = (v) => Math.round(v * 100) / 100, turn = (a) => atan2(sin(a), cos(a));
@@ -76,7 +75,7 @@ export default class Online {
   doing() { const { sim } = this, f = sim.fun, v = get().view; return (sim.play ? ACT[sim.play.k] : sim.round ? ACT.golf : f ? !f.stand && ACT[f.act] : v === 'drone' ? ACT.drone : v === 'win' && ACT.scope) || 0; }
   me() {
     const { sim, at, eu } = this, a = AREAS.indexOf(sim.area), o = sim.actor.root; o.updateWorldMatrix(true, false); at.setFromMatrixPosition(o.matrixWorld); if (sim.pets.on || sim.rider.riding) at.set(sim.p.x, sim.vis, sim.p.z); if (!fits(a, at.x, at.y, at.z)) return [];
-    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(get().stamps.length === STAMPS.length || !!sim.ox?.won || sim.rec.king), sim.pets.code, sim.rider.code];
+    return [CAST.indexOf(CAST.find((c) => c.id === sim.actor.c.id)), a, r2(at.x), r2(at.y), r2(at.z), r2(eu.setFromRotationMatrix(o.matrixWorld).y), this.doing(), this.e, +(!!sim.ox?.won || sim.rec.king), sim.pets.code, sim.rider.code];
   }
   say(e) { const { net: N, fp, view } = get(); if (N?.st !== 'on' || N.hid || this.mute > 0) return false; this.e = e; this.mute = this.said = HOLD; this.word = SAYS[e]; this.last = 0; net({ say: e }); this.log(this.name, this.word, this); if (fp && view === 'walk') toast(`“${SAYS[e]}” 하고 손을 흔들었어요`); if (ready()) { tone(784, 0, 0.1, 0.06, 'triangle'); tone(1175, 0.09, 0.16, 0.05, 'triangle'); } return true; }
 

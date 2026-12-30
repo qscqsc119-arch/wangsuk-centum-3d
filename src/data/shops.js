@@ -20,4 +20,8 @@ export const BLOCKS = [4, 3, 5, 4].map((floors, i) => { const s = 3 + i * (LEN +
 export const toStreet = (b, a, v) => [b.o[0] + b.u[0] * a - b.u[1] * v, b.o[1] + b.u[1] * a + b.u[0] * v]; // 앞면을 따라 a, 길 쪽으로 v
 SHOPS.forEach((q, i) => { const b = BLOCKS[i ? (i - 1) >> 2 : 0], a = ((i - 1) % 4 + 0.5) * UNIT; Object.assign(q, i ? { b, a, door: toStreet(b, a, 2.4) } : { b, a: -1, door: toStreet(b, -2.4, -DEEP * 0.72) }); }); // door: 음식을 받는 자리
 
+// 가게 앞면을 따라 x(x0에서 x0+w까지), 길 쪽으로 z. 문은 x = d에 있다. at(x, z)는 세계 좌표, r은 x축이 향하는 각도
+export const DOOR = 1.55; // 앞면 오른쪽 끝에서 문 가운데까지
+export const frontOf = (q) => { const side = q.a < 0, x0 = side ? 0.3 : q.a - UNIT / 2, w = side ? 6.6 : UNIT; return { x0, w, d: x0 + w - DOOR, r: q.b.r + (side ? Math.PI / 2 : 0), at: side ? (x, z) => toStreet(q.b, -z, -DEEP + x) : (x, z) => toStreet(q.b, x, z) }; };
+
 export const GLYPHS = UP.join('');

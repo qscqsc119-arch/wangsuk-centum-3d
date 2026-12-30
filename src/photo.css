@@ -11,6 +11,7 @@
 .print { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: calc(12px + var(--t)) calc(12px + var(--r)) calc(12px + var(--b)) calc(12px + var(--l)); background: rgba(24, 32, 38, .6); }
 .print .card { --paper: #fff; display: grid; gap: 12px; max-width: 100%; max-height: 100%; padding: 12px; outline: none; }
 .print img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 170px); max-height: calc(100dvh - 156px - var(--t) - var(--b)); margin: auto; aspect-ratio: 4 / 5; border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(35, 40, 43, .12); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+.print.paper img { aspect-ratio: auto; } /* 한 장 정리는 옵션 수에 따라 길이가 달라진다 (Paper.jsx) */
 .print .acts > * { min-height: 48px; font-size: 15px; }
 .print .mini { margin-top: 8px; text-align: center; }
 .btn { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; font-weight: 600; text-decoration: none; }

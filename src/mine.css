@@ -48,3 +48,14 @@
 .sheet.mine .kinds button { font-size: 12.5px; letter-spacing: -.05em; }
 .sheet.mine .size { grid-template-columns: minmax(0, 1fr) 44px 44px; }
 @media (max-width: 899px), (pointer: coarse) { .size { grid-template-columns: minmax(0, 1fr) 44px 44px; } .edit { grid-template-columns: minmax(0, 1fr) 80px; } }
+/* 방 치수와 줄자 (Size.jsx) */
+.rule .tape { stroke: #c2410c; stroke-width: 3; }
+.rule circle { fill: #fff; stroke: #c2410c; stroke-width: 3; }
+.rule .long { font-size: 15px; font-weight: 800; fill: #a63a0b; }
+.rule.size .names text { fill: var(--sub); }
+.mine .why .link { margin-left: 10px; }
+.rooms3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rooms3 button { min-height: 48px; padding: 4px 2px; line-height: 1.25; text-align: center; }
+.rooms3 b { display: block; font-size: 13px; letter-spacing: -.03em; }
+.rooms3 small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.rooms3 [aria-pressed=true] small { color: inherit; }

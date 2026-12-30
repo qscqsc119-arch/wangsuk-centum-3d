@@ -37,7 +37,6 @@ import { sitePlan, wayPlan, parkPlan, corePlan, unitPlan, clubPlan, loungePlan, 
 import { makeActor, CAST, actorLight } from './world/actor.js';
 import { makePet } from './world/pets.js';
 import { PETS } from './data/pets.js';
-import { RIDE } from './data/rider.js';
 import { MODS } from './play/index.js';
 import { lightMap, useLight, flatLight } from './world/light.js';
 
@@ -50,15 +49,22 @@ const EYES = Object.fromEntries([...SCHOOLS.map((q) => [q.id, { name: q.name, vi
 const MIDB = (B1 + B2) / 2, GLYPHS = '자족업화등합수변능천춘준없년월개~초중학교유치원용지예정최고이하높미확도건물예시근단독택남서참실제다를있음㎡왕숙한신더휴센텀0123456789동호층지하주차장클럽더휴민공시설경비실근린생활키즈테이션어린이집그로잉육아방관리무소니로당게트우커카페재용품보외부계단엘베터연결차전입구라운내배치미개타문·()출일반장애인기무인택배상안방거침욕드레다용도팬트복현룸스사뮤티승강센중앙광놀유정선큰북쪽동행헬GX러토프브독셜←→골크연습장퍼팅존타석앞에서면칠수있어요' + WORDS + SHOP_WORDS + MODS.map((M) => M.glyphs || '').join('');
 const MOVES = [['jack', '팔벌려뛰기'], ['kick', '무릎 들기'], ['squat', '앉았다 일어서기']], records = () => { try { return JSON.parse(localStorage.getItem('wangsuk-gym')) || {}; } catch { return {}; } }; // 체조 동작, 이 기기에만 남는 최고 기록
 
+// 3D를 그릴 화면을 얻는다. 안 되면 가벼운 설정으로 낮춰 다시 달라고 하고, 그래도 안 되면 까닭(why)을 붙여 알린다
+const WHY = [['many', /too many|oldest/i], ['lost', /context loss|not allowed/i], ['mem', /memory/i], ['off', /disabled|blocklist|0xffff|BindToCurrentSequence|sandbox/i]];
+function lens(cv) {
+  let said = '', bad; const hear = (e) => { said ||= e.statusMessage || ''; }; cv.addEventListener('webglcontextcreationerror', hear);
+  for (const o of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, powerPreference: 'low-power' }]) try { return new THREE.WebGLRenderer({ canvas: cv, ...o }); } catch (e) { bad ||= e; } finally { cv.removeEventListener('webglcontextcreationerror', hear); }
+  bad.why = self.WebGL2RenderingContext ? WHY.find(([, r]) => r.test(said))?.[0] || 'none' : 'old'; throw bad;
+}
 export class Sim {
   constructor(cv) {
-    this.cv = cv; this.rings = {}; const r = (this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }));
+    this.cv = cv; this.rings = {}; const r = (this.r = lens(cv));
     { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = chip(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
     this.pr = Math.min(devicePixelRatio || 1, LOW ? 1.5 : 2); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.1, 1800); this.cam.rotation.order = 'YXZ';
     this.sp = { site: new Space(5), park: new Space(5), hall: new Space(3), unit: new Space(2), car: new Space(2), club: new Space(2) };
     this.p = new THREE.Vector3(); this.eye1 = new THREE.Vector3(); this.v = new THREE.Vector2(); this.vy = 0; this.vis = 0; this.ground = true; this.yaw = 0; this.pitch = -0.12; this.face = 0; this.ph = 0; this.gait = 0; this.zoom = 1; this.dist = 4; this.inCarCam = 0;
-    this.keys = new Set(); this.joy = { x: 0, y: 0 }; this.orb = { az: 0.45, el: 0.4, d: 250, t: new THREE.Vector3(0, 27, 0) }; this.top = { zoom: 1, x: 0, y: 0, k: 0.01 }; this.area = 'site'; this.t = 0; this.slow = 0; this.unit = null; this.busy = false; this.pad = {}; this.off = [0, 0]; this.mods = []; this.fun = null; this.pov = { unit: true, out: false }; this.fpk = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.keys = new Set(); this.joy = { x: 0, y: 0 }; this.orb = { az: 0.45, el: 0.4, d: 250, t: new THREE.Vector3(0, 27, 0) }; this.top = { zoom: 1, x: 0, y: 0, k: 0.01 }; this.area = 'site'; this.t = 0; this.slow = 0; this.unit = null; this.busy = false; this.pad = {}; this.off = [0, 0]; this.mods = []; this.fun = null; this.pov = { unit: true, out: false, ride: false }; this.fpk = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.lay = this.lay.bind(this); this.loop = this.loop.bind(this); this.bind();
   }
   async init() {
@@ -94,7 +100,7 @@ export class Sim {
   setChar(id) { this.actor?.root.removeFromParent(); this.actor = makeActor(id); this.scene.add(this.actor.root); set({ char: id }); }
   // ── 빛 ──
   // 매끈한 면에 비출 방: 세대, 라운지, 동 안의 홀
-  gleam(dt) { const s = get(), a = this.area, u = s.view === 'top' || this.cut ? null : a === 'unit' || a === 'sky' ? this.unit?.box() : a === 'hall' && this.core.root ? this.core.box() : null; this.room.tick(dt, u ? { ...u, key: `${u.key}|${s.time}|${s.snow}` } : null, [this.actor.root, this.tags, this.pets.root]); U.glass.value = s.view === 'win' ? 0.45 : 1; }
+  gleam(dt) { const s = get(), a = this.area, u = s.view === 'top' || this.cut ? null : a === 'unit' || a === 'sky' ? this.unit?.box() : a === 'hall' && this.core.root ? this.core.box() : null; this.room.tick(dt, u ? { ...u, key: `${u.key}|${s.time}|${s.snow}` } : null, [this.actor.root, this.tags, this.pets.root, this.rider.pin]); U.glass.value = s.view === 'win' ? 0.45 : 1; }
   setSnow(on) { set({ snow: on }); this.snow.show(on); this.seol.show(!on); this.setTime(get().time); } // 눈이 없는 날에는 설날 광장이 선다
   setTime(k) { this.sky.set(k, { ...(get().snow && SNOWY[k]), ...this.sunny?.at }); if (this.area === 'car') this.sky.sun2.intensity = 0; const n = TIMES[k].lamp; U.lamp.value.setRGB(0.98, 0.87, 0.71).multiplyScalar(n * 0.96); this.site.night(n > 0.3); this.around.night(n > 0.3, n); this.station.night(n > 0.3, n); this.street.night(n > 0.3, n); set({ time: k }); this.cove(); this.shade(); }
   cove() { U.cove.value.setRGB(1, 0.94, 0.84).multiplyScalar(0.1 + TIMES[get().time].lamp * 0.03); } // 조명특화의 상하향등·픽쳐레일. 고르지 않으면 빛 지도에 자리가 없어 켜지지 않는다
@@ -151,12 +157,12 @@ export class Sim {
     this.zoom *= Math.exp(d * 0.0012); if (this.zoom < (room ? 0.45 : 0.3)) { this.zoom = room ? 1 : 0.45; this.setPov(true); } this.zoom = Math.min(this.zoom, 2.4);
   }
   jump() { if (this.rider.riding) return this.rider.honk(); if (this.ground && !this.crash.down && get().view === 'walk') { this.vy = 4.3; this.ground = false; } }
-  setPov(fp) { this.pov[this.inU ? 'unit' : 'out'] = fp; set({ fp }); } // 세대 안과 밖의 시점을 따로 기억한다
+  setPov(fp) { this.pov[this.inU ? 'unit' : this.rider?.seat ? 'ride' : 'out'] = fp; set({ fp }); } // 세대 안과 밖, 오토바이의 시점을 따로 기억한다
   togglePov() {
     if (get().view !== 'walk') return; this.setPov(!get().fp); if (!get().fp && this.inU) setTimeout(() => { if (!get().fp && this.inU && !this.actor.root.visible) toast('바로 뒤가 벽이라 캐릭터가 안 보여요. 조금 걸으면 나타나요'); }, 900);
   }
-  act() { if (get().view === 'walk' && this.hot && !this.busy) this.hot.act(this.p); }
-  tap(x, y) { if (get().fit) return this.own.tap(); if (get().talk && this.loose) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); if (get().view === 'walk' && this.pets.hit(x - this.cv.getBoundingClientRect().left, y)) return; if (get().view !== 'drone' || this.sunny.tap(x, y) || this.care.tap(x, y)) return; const d = this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고(채팅을 쓰던 중이면 자판만 닫는다), 드론뷰에서는 동 이름표를 고른다
+  act() { if (this.rider.o?.ph === 'ring' && get().view === 'walk') return this.rider.accept(); if (get().view === 'walk' && this.hot && !this.busy) this.hot.act(this.p); }
+  tap(x, y) { if (get().fit) return this.own.tap(x, y); if (get().talk && this.loose) set({ talk: false }); if (get().panel && this.loose) return set({ panel: false }); if (get().view === 'walk' && this.pets.hit(x - this.cv.getBoundingClientRect().left, y)) return; if (get().view !== 'drone' || this.sunny.tap(x, y) || this.care.tap(x, y)) return; const d = this.tagAt(x, y); if (d) this.pickDong?.(d); } // 화면을 살짝 누르면 떠 있는 메뉴를 닫고(채팅을 쓰던 중이면 자판만 닫는다), 드론뷰에서는 동 이름표를 고른다
   tagAt(x, y) { const b = this.cv.getBoundingClientRect(), ray = (this.ray ||= new THREE.Raycaster()); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.cam); const h = ray.intersectObjects(this.tags.children)[0]; return h ? D.DONG_IDS[this.tags.children.indexOf(h.object)] : null; }
   stroll(pts, face) { this.goal = { pts, face, t: 0 }; } // 버튼 한 번으로 타고 내리기: 정해 둔 자리까지 스스로 걷고, face가 있으면 그쪽을 바라본다
   // ── 이동 ──
@@ -167,14 +173,14 @@ export class Sim {
   walk(dt) {
     const k = this.keys, a = this.actor.c; let [x, y] = this.axes(); if (this.busy || this.hold || this.crash.down) x = y = 0;
     const G = this.goal; if (G) { const [gx, , gz] = G.pts[0] || G.face || [], dx = gx - this.p.x, dz = gz - this.p.z, m = Math.hypot(dx, dz), si = Math.sin(this.yaw), co = Math.cos(this.yaw), q = Math.min(1, m * 3) / m; if (x || y || this.busy || (G.t += dt) > 8 || !(m > 0)) this.goal = null; else if (G.pts.length) { if (m < 0.14) G.pts.shift(); else { x = (dx * co + dz * si) * q; y = (dx * si - dz * co) * q; } } else { const r = turn(Math.atan2(dx, -dz) - this.yaw), e = 1 - Math.exp(-4 * dt); this.yaw = turn(this.yaw + r * e); this.face = turn(this.face + turn(this.yaw - this.face) * e * 2); if (Math.abs(r) < 0.03 || this.pts.size) this.goal = null; } }
-    let l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; l = 1; } const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.94, out = this.area === 'site' || this.area === 'park', fast = this.pets.speed(), moto = this.rider.riding, body = moto ? 0.42 : a.r, sp = (moto ? RIDE : (run ? a.run * (out ? 1 : 0.8) : a.walk) * (out ? 1.4 : 1) * fast) * this.crash.pace(), si = Math.sin(this.yaw), co = Math.cos(this.yaw), e = 1 - Math.exp((moto ? (l > 0.05 ? -2.6 : -4) : -11) * dt);
+    const one = this.rider.riding && get().fp; if (this.rider.riding) [x, y] = this.rider.steer(dt, x, y, one); let l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; l = 1; } const run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.94, out = this.area === 'site' || this.area === 'park', fast = this.pets.speed(), moto = this.rider.riding, body = moto ? 0.42 : a.r, sp = (moto ? this.rider.speed : (run ? a.run * (out ? 1 : 0.8) : a.walk) * (out ? 1.4 : 1) * fast) * this.crash.pace(), si = Math.sin(this.yaw), co = Math.cos(this.yaw), e = 1 - Math.exp((moto ? (l > 0.05 ? -2.6 : -4) : -11) * dt);
     this.v.x += ((x * co + y * si) * sp - this.v.x) * e; this.v.y += ((x * si - y * co) * sp - this.v.y) * e; const away = this.core.shove(this.p, a.r); if (away) [this.v.x, this.v.y] = away; const spd = this.v.length(), S = this.spaces(), p = this.p, n = Math.max(1, Math.ceil((spd * dt) / 0.08)), ox = p.x, oz = p.z;
     for (let i = 0; i < n; i++) { p.x += (this.v.x * dt) / n; p.z += (this.v.y * dt) / n; push(S, p, body, a.h); }
     const g = support(S, p.x, p.z, p.y); this.vy -= 13 * dt; let ny = p.y + this.vy * dt; const c = Math.min(headroom(S, p.x, p.z, p.y, a.h), this.area === 'park' ? (p.y > MIDB ? -1.72 : 9) : 1e9); if (ny + a.h > c) { ny = Math.min(ny, Math.max(p.y, c - a.h)); this.vy = Math.min(0, this.vy); }
     if (ny <= g) { ny = g; this.vy = 0; this.ground = true; } else if (this.ground && this.vy <= 0 && p.y - g < 0.4) { ny = g; this.vy = 0; } else this.ground = false;
     p.y = ny; if (p.y < -14 || !Number.isFinite(p.y)) { p.copy(this.safe || new THREE.Vector3(9.5, 0, 60.5)); this.vy = 0; } else if (this.ground) (this.safe ||= new THREE.Vector3()).copy(p);
     this.vis += (p.y - this.vis) * (this.ground ? 1 - Math.exp(-16 * dt) : 1); const real = Math.hypot(p.x - ox, p.z - oz) / dt;
-    if (l > 0.05) { const t = Math.atan2(this.v.x, -this.v.y); this.face += turn(t - this.face) * (1 - Math.exp((moto ? -6 : -12) * dt)); } this.gait += (clamp(real / a.walk, 0, 1.5) - this.gait) * e; this.ph += ((real * dt) / fast) * (3.4 / Math.sqrt(a.h));
+    if (one) this.face = this.yaw; else if (l > 0.05) { const t = Math.atan2(this.v.x, -this.v.y); this.face += turn(t - this.face) * (1 - Math.exp((moto ? -6 : -12) * dt)); } this.gait += (clamp(real / a.walk, 0, 1.5) - this.gait) * e; this.ph += ((real * dt) / fast) * (3.4 / Math.sqrt(a.h));
     this.pose(!this.ground && p.y - g > 0.05);
   }
   pose(air) { const o = this.actor.root; o.position.set(this.p.x, this.vis, this.p.z); o.rotation.set(0, Math.PI - this.face, 0); this.actor.move(this.ph, Math.min(1, this.gait), air, this.t); }
@@ -196,7 +202,7 @@ export class Sim {
     } else if (s.view === 'top' && this.unit) {
       const u = this.unit, b = u.bounds(), q = this.top, half = Math.tan((s.fit ? 5 : 13) * rad), m = 0.75, d = (Math.max(((q.d || b.d) / 2 + m) / (half * vh), ((q.w || b.w) / 2 + m) / (half * c.aspect * vw)) + 2.3) * q.zoom, [ux, uz] = u.up(), rx = -uz, rz = ux; c.position.set(b.x + rx * q.x + ux * -q.y, u.y + d, b.z + rz * q.x + uz * -q.y); c.up.set(ux, 0, uz); c.lookAt(c.position.x, u.y, c.position.z); near = Math.max(1, d - 8); fov = s.fit ? 10 : 26; q.k = (2 * half * d) / this.h; u.tagSize(this.h / (2 * half * (d - 2.3))); // 가구를 놓을 때는 멀리서 좁게 봐서 키 큰 가구가 옆으로 누워 보이지 않게 한다. q.w·q.d 화면에 채울 방의 크기, q.k 화면 1px의 길이(m)
     } else {
-      const fp = s.fp && !this.crash.down, k1 = (this.fpk = this.calm || Math.abs(fp - this.fpk) < 0.004 ? +fp : this.fpk + (fp - this.fpk) * (1 - Math.exp(-9 * dt))), home = this.area === 'unit', dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)), inn = this.area !== 'site', eye = this.area === 'hall' && !a.pet ? a.h * 0.88 : a.h * 1.02 + (home ? 0.04 : 0.08), px = this.p.x, py = this.vis + eye, pz = this.p.z, S = this.spaces(), lim = this.clampY(), level = (y) => (home ? clamp(y, ...lim) : y); // 세대 안에서는 천장에 닿아도 뒤로 물러난 거리를 지킨다
+      const fp = s.fp && !this.crash.down, k1 = (this.fpk = this.calm || Math.abs(fp - this.fpk) < 0.004 ? +fp : this.fpk + (fp - this.fpk) * (1 - Math.exp(-9 * dt))), home = this.area === 'unit', dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)), inn = this.area !== 'site' || this.rider.inside, moto = this.rider.riding, eye = (this.area === 'hall' || this.rider.inside) && !a.pet ? a.h * 0.88 : a.h * 1.02 + (home ? 0.04 : 0.08), px = this.p.x, py = this.vis + eye, pz = this.p.z, S = this.spaces(), lim = this.clampY(), level = (y) => (home ? clamp(y, ...lim) : y); // 세대 안에서는 천장에 닿아도 뒤로 물러난 거리를 지킨다
       let d = 0, sx = 0, sz = 0; if (k1 < 1) {
         const tight = inn && this.area !== 'park', low = !inn && this.p.y < -0.3, want = (tight ? 2.7 : up2 ? 5.7 : 4.9) * this.zoom * (a.pet ? 0.72 : 1), rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
         const reach = (o) => { let q = 0.1; for (; q < want; q += 0.12) { const x = px + rx * o - dir.x * q, y = level(py - dir.y * q), z = pz + rz * o - dir.z * q; if (y < lim[0] || y > lim[1] || blocked(S, x, y, z, 0.13) || (low && support(S, x, z, y) > y - 0.25)) { q -= 0.14; break; } } return clamp(q, 0.02, want); }, aside = (k) => { let o = 0; for (; o < 0.42 && !blocked(S, px + k * rx * (o + 0.06), py, pz + k * rz * (o + 0.06), 0.13); o += 0.06); return k * o; };
@@ -207,9 +213,9 @@ export class Sim {
       // 벽에 몰리면 뒤통수가 앞을 가리니 머리 위로 올라가 넘겨다보고, 그래도 너무 붙으면 캐릭터를 숨긴다
       const X = px + sx - dir.x * d, Y = level(py - dir.y * d), Z = pz + sz - dir.z * d, up = fp || a.pet || !inn || home || this.area === 'car' ? 0 : 0.6 * (1 - THREE.MathUtils.smoothstep(d, 0.9, 1.9)), lid = lim[1]; let u = 0; while (u < 0.6 && Y + u + 0.1 < lid && !blocked(S, X, Y + u + 0.1, Z, 0.1)) u += 0.1;
       this.rise = Math.min(u, (this.rise || 0) + (up - (this.rise || 0)) * (1 - Math.exp(-6 * dt)));
-      c.up.set(0, 1, 0); c.position.set(X, Y + this.rise, Z).lerp(this.eye1.set(px, this.vis + a.eye, pz), k1); c.rotation.set(this.pitch, -this.yaw, 0);
-      const gap = d * (1 - k1), t0 = a.pet ? 0.45 : home ? 1.2 : inn ? 0.9 - this.rise * 0.5 : 0.6; thin = THREE.MathUtils.smoothstep(gap, t0, t0 + (home && !a.pet ? 0.7 : 0.25)); this.actor.root.visible = thin > 0.03; near = inn ? 0.05 : 0.1; U.veil.value = fp || inn ? 0 : d * 0.92;
-      const f3 = home ? 74 : this.area === 'hall' || this.area === 'club' || this.area === 'sky' ? 66 : 60, f1 = home ? 76 : 68, wide = home ? (2 * Math.atan(1.48 / c.aspect)) / rad : 180, to = Math.min(fit(f3 + (f1 - f3) * k1, home ? 98 : 88), wide); fov = this.fv = this.fv ? this.fv + (to - this.fv) * (1 - Math.exp(-8 * dt)) : to; // 세대 안은 넓게 잡고, 아주 넓은 화면에서는 가장자리가 늘어나지 않게 막는다
+      c.up.set(0, 1, 0); c.position.set(X, Y + this.rise, Z).lerp(moto ? this.eye1.set(px - Math.sin(this.yaw) * 0.42, this.vis + 1.44, pz + Math.cos(this.yaw) * 0.42) : this.eye1.set(px, this.vis + a.eye, pz), k1); c.rotation.set(this.pitch, -this.yaw, moto ? -this.rider.tilt * 0.45 * k1 : 0);
+      const gap = d * (1 - k1), t0 = a.pet ? 0.45 : home ? 1.2 : inn ? 0.9 - this.rise * 0.5 : 0.6; thin = THREE.MathUtils.smoothstep(gap, t0, t0 + (home && !a.pet ? 0.7 : 0.25)); this.actor.root.visible = thin > 0.03; near = inn || moto ? 0.05 : 0.1; U.veil.value = fp || inn ? 0 : d * 0.92;
+      const f3 = home ? 74 : this.area === 'hall' || this.area === 'club' || this.area === 'sky' || this.rider.inside ? 66 : this.rider.boost ? 68 : 60, f1 = home ? 76 : this.rider.boost ? 78 : 68, wide = home ? (2 * Math.atan(1.48 / c.aspect)) / rad : 180, to = Math.min(fit(f3 + (f1 - f3) * k1, home ? 98 : 88), wide); fov = this.fv = this.fv ? this.fv + (to - this.fv) * (1 - Math.exp(-8 * dt)) : to; // 세대 안은 넓게 잡고, 아주 넓은 화면에서는 가장자리가 늘어나지 않게 막는다
       // 엘리베이터 안: 좁으니 구석 위에서 넓게 잡는다. 세로 화면은 옆이 좁아 머리만 크게 보이니, 문을 볼 때는 뒷벽 밖으로 물러나 뒷벽을 잘라 내고 본다
       const want = this.area === 'car' && !fp ? 1 : 0; this.inCarCam += (want - this.inCarCam) * (1 - Math.exp(-7 * dt)); if (this.inCarCam > 0.01) {
         const k = this.inCarCam, C = this.core, tall = c.aspect < 0.8, g = Math.abs(turn(heading(C.w, ...C.lp.n) - this.yaw)), m = tall ? 1 - THREE.MathUtils.smoothstep(g, 0.3, 0.75) : 0, hx = Math.sin(this.yaw), hz = -Math.cos(this.yaw), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -221,11 +227,12 @@ export class Sim {
     if (slid || Math.abs(c.fov - fov) > 0.05 || c.near !== near) { c.fov = fov; c.near = near; c.setViewOffset(this.w, this.h, ...o, this.w, this.h); }
   }
   clampY() {
-    const y = this.p.y, a = this.area; if (a === 'site') return [y > -0.5 ? 0.18 : y + 0.18, 1e9]; if (a === 'park') { const ramp = this.p.x > INNER.x0 - 1 && this.p.x < INNER.x1 + 1 && Math.abs(this.p.z - INNER.z) < INNER.w / 2; return [y + 0.16, y > MIDB || ramp ? -1.95 : -5.75]; }
+    const y = this.p.y, a = this.area; if (this.rider.inside) return [y + 0.14, 2.93]; if (a === 'site') return [y > -0.5 ? 0.18 : y + 0.18, 1e9]; if (a === 'park') { const ramp = this.p.x > INNER.x0 - 1 && this.p.x < INNER.x1 + 1 && Math.abs(this.p.z - INNER.z) < INNER.w / 2; return [y + 0.16, y > MIDB || ramp ? -1.95 : -5.75]; }
     if (a === 'club') return [CLUB.Y + 0.12, CLUB.Y + CLUB.H - 0.12]; return [y + 0.12, a === 'unit' ? this.unit.y + 2.18 : a === 'sky' ? this.unit.y + 2.38 : this.core.y + this.core.H - 0.12];
   }
   // ── 지금 있는 곳 ──
   siteName(x, z) {
+    if (this.rider.inside) return this.rider.room.q.name;
     if (get().ox?.on) return '중앙 광장 OX 퀴즈';
     if (get().ny?.on || inEllipse(x, z, D.LAWN.c, D.LAWN.rx + (get().snow || this.seol.on ? 6 : 2), D.LAWN.rz + (get().snow || this.seol.on ? 6 : 2))) return '중앙 광장(센트럴가든)'; if (inEllipse(x, z, D.PLAY.c, D.PLAY.rx + 1, D.PLAY.rz + 1)) return '어린이 놀이터'; if (inEllipse(x, z, D.TODDLER.c, 6.5, 6.5)) return '유아놀이터';
     if (this.p.y < -0.4 && !inSunken(x, z)) return '지하주차장 진입로'; if (x > -4 && x < 34 && z > 42 && z < 64) return '정문(주출입구)'; if (inPoly(x, z, D.GYM)) return '주민운동시설'; if (Math.hypot(x - K.c[0], z - K.c[1]) < 10) return '클럽더휴 선큰'; if (Math.hypot(x - D.CAFE.c[0], z - D.CAFE.c[1]) < 7) return '그린카페';
@@ -253,7 +260,7 @@ export class Sim {
   title(a) {
     const s = get(), c = this.core, { x, y, z } = this.p, f = this.fun?.title?.(); if (f) return f; if (s.view === 'drone') return s.sun ? '해 드는 시간' : s.care ? '동별 유의사항' : s.eye ? `${EYES[s.eye].name} 미리 보기` : s.year === null ? '단지 조감 드론뷰' : '왕숙지구 연도별 모습';
     if (a === 'car') return c.lift.st === 'moving' ? `엘리베이터 이동 중 ${D.floorName(c.lift.shown)}` : `${c.dong}동 엘리베이터 ${D.floorName(c.f)}`;
-    if (s.fit) return `59${s.fit.type} 내 가구 놓아 보기`;
+    if (s.fit) return `59${s.fit.type} ${s.fit.mode ? '방 치수와 줄자' : '내 가구 놓아 보기'}`;
     if (a === 'unit') return `${c.dong}동 ${this.unit.floor}층 59${this.unit.info.type} ${s.view === 'top' ? '위에서 보기' : s.view === 'win' ? `${this.win.n} 창밖 · ${['북', '북동', '동', '남동', '남', '남서', '서', '북서'][(Math.round(this.yaw / (Math.PI / 4)) + 16) % 8]}쪽` : this.unit.room(this.p)}`;
     if (a === 'sky') return `1702동 29층 스카이라운지${s.view === 'win' ? ` 망원경 · ${['북', '북동', '동', '남동', '남', '남서', '서', '북서'][(Math.round(this.yaw / (Math.PI / 4)) + 16) % 8]}쪽` : ''}`; if (a === 'club') return this.club.title(x, z) + (this.play ? ` · ${this.play.P.name}` : this.round ? ` · ${this.round.name}` : '');
     if (a === 'hall') return c.f === 1 ? `${c.dong}동 1층 공동현관 로비` : c.f < 0 ? `${c.dong}동 ${D.floorName(c.f)} 엘리베이터 홀` : `${c.dong}동 ${c.f}층 엘리베이터 홀`;
@@ -264,10 +271,10 @@ export class Sim {
     if (this.area === 'car' && c.lift.st !== 'moving' && !get().lift.open) o.push({ p: [this.p.x, this.p.y, this.p.z], r: 2, text: `${D.floorName(c.f)}에 내리기`, act: () => { const h = this.home(); if (c.lift.st !== 'open') c.call(); this.stroll([c.front(-0.4), c.front(1)], this.along((h ? c.doors.find((d) => d.line === h.line) : c.f <= 1 && c.main)?.p)); } }); return o;
   }
   along(p) { if (!p) return; const [x, y, z] = this.core.front(1), [a, , b] = this.core.front(2), u = a - x, v = b - z, s = (p[2] - z) * u - (p[0] - x) * v; return Math.abs(s) < 0.8 ? p : [x - v * Math.sign(s) * 3, y, z + u * Math.sign(s) * 3]; } // 내려서 볼 자리: 문이 있는 쪽으로 홀을 따라 본다. 문을 바로 보면 뒤에 물러날 곳이 없어 머리가 화면을 가린다
-  home() { const q = get().sel, c = this.core; return q.line && q.dong === c.dong && q.floor === c.f && c.c.lines.includes(q.line) ? q : null; } // 지금 있는 층에 고른 세대가 있으면
+  home() { const q = this.rider.dest || get().sel, c = this.core; return q.line && q.dong === c.dong && q.floor === c.f && c.c.lines.includes(q.line) ? q : null; } // 지금 있는 층에 고른 세대가 있으면
   floors() { const c = this.core; set({ lift: { in: true, open: true, moving: false, target: null, floors: floorsOf(c.c), lines: c.c.lines, here: c.f, dong: c.dong } }); } // 층 버튼판 펴기
   arrive() { // 고른 세대가 있는 층에 닿으면 내려서 어느 쪽인지 알려 준다
-    const c = this.core, q = this.home(), ho = q && D.hoName(q.floor, q.line), side = !ho ? '' : c.way?.l.includes(ho) ? '왼쪽' : c.way?.r.includes(ho) ? '오른쪽' : ''; set({ lift: { ...get().lift, here: c.f, target: null, open: false } }); if (side) toast(`고른 세대 ${ho}는 내려서 ${side}이에요`, 7000);
+    const c = this.core, q = this.home(), ho = q && D.hoName(q.floor, q.line), side = !ho ? '' : c.way?.l.includes(ho) ? '왼쪽' : c.way?.r.includes(ho) ? '오른쪽' : ''; set({ lift: { ...get().lift, here: c.f, target: null, open: false } }); if (side) toast(`${this.rider.dest ? '배달할 집' : '고른 세대'} ${ho}는 내려서 ${side}이에요`, 7000);
   }
   hint() {
     let b = null, bd = 1e9; if (get().view === 'walk' && !this.busy) for (const i of this.items) { const aim = i.aim?.(), [tx, , tz] = aim || i.p, dx = tx - this.p.x, dz = tz - this.p.z, l = Math.hypot(dx, dz), d = Math.hypot(i.p[0] - this.p.x, i.p[2] - this.p.z); if (d > (i.r || 1.7) || Math.abs(i.p[1] - this.p.y) > 1.6) continue; const f = l < 0.4 ? 1 : (dx * Math.sin(this.yaw) - dz * Math.cos(this.yaw)) / l, q = d - f * 0.9 + (i.low || 0); if (f > (aim ? 0.2 : d < 1 ? -2 : -0.35) && q < bd) { bd = q; b = i; } } // aim: 그쪽을 바라볼 때만 안내한다, low: 다른 할 일이 없을 때만 안내한다
@@ -296,7 +303,7 @@ export class Sim {
   frame(dt) {
     const s = get(), play = s.screen === 'play', c = this.core, rode = c.tick(dt, this.p); if (rode) { this.p.y += rode; this.vis += rode; if (this.safe) this.safe.y += rode; }
     if (this.area === 'car' && (c.lift.st === 'moving' || s.lift.open)) { if (c.lift.st === 'moving') U.fy.value = c.lift.y; if (!this.pts.size && !this.keys.size && !this.joy.x && !this.joy.y) { const h = heading(c.w, ...c.lp.n), q = 1 - Math.exp(-1.6 * dt); this.yaw = turn(this.yaw + turn(h - this.yaw) * q); this.face = turn(this.face + turn(h - this.face) * q); } }
-    if (this.play) this.train(dt); else if (this.round) this.round.tick(dt); else if (this.fun) this.fun.tick(dt); else if (play && s.view === 'walk') this.walk(dt); else this.pose(false); this.unit?.tick(dt, this.p); this.club.tick(dt, this.p, this.play); for (const m of this.mods) m.frame?.(dt, this.p); this.locate(); this.camera(dt); this.hint(); { const v = this.area === 'site' ? (this.away ? this.station : this.site).shine(this.p.x, this.p.z) : 0; U.glow.value.setRGB(0.24 + 0.72 * v, 0.21 + 0.54 * v, 0.17 + 0.33 * v).multiplyScalar(U.night.value); } const px = (U.px.value = (this.h * this.pr) / (2 * Math.tan((this.cam.fov * rad) / 2))), near = play && this.area === 'site' && (s.view === 'walk' || (s.view === 'fun' && this.fun !== this.photo)); this.snow.tick(dt, this.cam, px, s.view === 'drone', this.p, near); this.seol.tick(dt, this.p, near, this.cam); if (this.seol.nod && s.view === 'walk' && !this.pets.on) this.actor.bow(this.seol.nod); // 단체 사진을 찍는 동안에는 산타가 말을 걸지 않고 카메라를 본다
+    if (this.play) this.train(dt); else if (this.round) this.round.tick(dt); else if (this.fun) this.fun.tick(dt); else if (play && s.view === 'walk') this.walk(dt); else this.pose(false); this.unit?.tick(dt, this.p); this.club.tick(dt, this.p, this.play); for (const m of this.mods) m.frame?.(dt, this.p); this.locate(); this.camera(dt); this.hint(); { const v = this.area === 'site' ? (this.away ? this.station : this.site).shine(this.p.x, this.p.z) : 0; this.rider.inside ? U.glow.value.setRGB(0.62, 0.57, 0.5) : U.glow.value.setRGB(0.24 + 0.72 * v, 0.21 + 0.54 * v, 0.17 + 0.33 * v).multiplyScalar(U.night.value); } const px = (U.px.value = (this.h * this.pr) / (2 * Math.tan((this.cam.fov * rad) / 2))), near = play && this.area === 'site' && (s.view === 'walk' || (s.view === 'fun' && this.fun !== this.photo)); this.snow.tick(dt, this.cam, px, s.view === 'drone', this.p, near); this.seol.tick(dt, this.p, near, this.cam); if (this.seol.nod && s.view === 'walk' && !this.pets.on) this.actor.bow(this.seol.nod); // 단체 사진을 찍는 동안에는 산타가 말을 걸지 않고 카메라를 본다
     { const { x, z } = this.p, Z = this.sky.zone, out = play && s.view === 'walk' && this.area === 'site' && (z > (this.away ? 78 : 86) || x < -119); this.away = out; { const k = s.view === 'walk' ? THREE.MathUtils.smoothstep(z, 84, 260) : 0; this.hills.position.set(x * k, 0, z * k); } { const far = out && z > 300, q = far || s.year !== null || s.eye === 'station'; this.near.visible = this.years.whole && !far; this.snow.far(q); this.seol.far(q); this.snow.flakes.visible = !(out && this.station.under(x, z)); } if (s.year !== null || s.eye === 'station') { this.hills.position.set(-170, 0, 175); this.hills.scale.setScalar(1.7); } else this.hills.scale.setScalar(1); if (s.year === null && !s.eye && (out ? Math.hypot(x - Z[0], z - Z[2]) > 42 : Z[0] || Z[2] !== 2)) out ? this.sky.cast(x, z) : this.sky.cast(); this.station.tick(dt, this.p, /drone|win/.test(s.view) || /unit|sky|hall/.test(this.area)); this.road.life.visible = s.year === null; { const o = this.street.root, k = this.around.rest; o.visible = k > 0.01 && (s.opt.around || (this.area === 'site' && s.view === 'walk')); o.position.y = (k - 1) * 20; } this.road.tick(dt, play && s.view === 'walk' && this.area === 'site' ? this.p : null, this.showOut && !this.cut, this.crash); } // away: 단지를 벗어나 왕숙역 쪽을 걷는 중. 해 그림자와 먼 산이 따라온다
     const drone = s.view === 'drone', win = s.view === 'win', topv = s.view === 'top' && !!this.unit, sh = this.r.shadowMap.needsUpdate; this.around.names(this.cam, this.w, this.h, play && ((drone && !s.sun && !s.care) || win), { hide: s.eye && EYES[s.eye].name, year: s.year !== null, top: 60, b: (this.pad.b || 90) + 12, r: this.pad.r || 0, boxes: this.boxes || [] }, drone ? this.tags.children : [], win ? this.win : null); if (win) this.actor.root.visible = false; this.tags.visible = drone && !(s.care?.at >= 0); if (drone) this.actor.root.visible = play && this.area === 'site'; if (topv) { this.actor.root.visible = !s.fit; for (const l of this.unit.tags) l.visible = !s.fit; }
     this.unit?.lid(!topv); c.root && (c.root.visible = !topv && this.years.whole); this.sky.mesh.visible = !topv && !this.cut; this.scene.background = topv || this.cut ? (this.plain ||= new THREE.Color('#eceeea')) : null; c.cut(this.cut); if (this.cut) this.park.root.visible = false; if (this.unit) this.unit.root.visible = !this.cut && !(this.unit.sky && drone) && this.years.whole; this.towers.lounge(!this.unit?.sky || drone); // 뒷벽 밖에서 볼 때는 칸 뒤에 있는 것들이 끼어들지 않게 모두 숨긴다
@@ -341,7 +348,7 @@ export class Sim {
   async go(where, sel = get().sel, win) { // win: 창 이름을 주면 그 창가에 서서 바깥을 본다
     if (this.busy) return; this.busy = true; this.goal = null; set({ fade: true, tour: false, sel, lift: { ...get().lift, in: false, open: false, moving: false, target: null } }); await wait(260);
     try {
-      this.drop(); this.rider.warp(); this.years.close(); this.core.reset(); sound.hum(0); const id = sel.line ? D.unitInfo(sel.dong, sel.line).core.id : 1;
+      this.drop(); this.rider.warp(where); this.years.close(); this.core.reset(); sound.hum(0); const id = sel.line ? D.unitInfo(sel.dong, sel.line).core.id : 1;
       if (D.SPOTS[where]) { this.closeUnit(); this.area = 'site'; this.spot(where); }
       else if (where === 'out') { const { x, z } = this.from || this.p, q = this.doors.map((d) => [Math.hypot(d.x - x, d.z - z), d]).sort((a, b) => a[0] - b[0])[0][1], e = entry(q.dong, q.id, 1, 2.6); this.from = null; this.closeUnit(); this.area = 'site'; this.core.show(q.dong, q.id, 1); this.place(e.x, 0, e.z, e.yaw + Math.PI); } // 지금 있는 건물의 공동현관 앞으로
       else if (where === 'gym' || where === 'golf') { const [at, to] = where === 'gym' ? [CLUB.START, CLUB.START_DIR] : [CLUB.BACK, [0, 1]], [x, z] = CLUB.toWorld(...at); this.closeUnit(); this.area = 'club'; this.place(x, CLUB.Y, z, heading(CLUB.W, ...to)); }
@@ -368,7 +375,7 @@ export class Sim {
     try { this.fun = f; set({ view: 'fun' }); await f.start?.(); this.locate(true); } catch (e) { console.error(e); this.drop(); set({ view: 'walk' }); toast('지금은 열 수 없어요'); } finally { this.busy = false; set({ fade: false }); }
   }
   drop() { if (this.fun) { const f = this.fun; this.fun = null; f.stop?.(); set({ fun: null }); } if (this.round) { this.round.stop(); this.round = null; set({ golf: null }); } if (this.play) { if (!this.play.end) this.rec.log(this.play.k, this.play.q.n); this.play = null; this.club.rest(); this.actor.band.visible = false; set({ gym: null }); } }
-  still() { const s = get(); return this.busy || s.notice || !!s.recs || s.pets || s.pop || (this.loose && s.panel); } // 메뉴나 안내가 화면을 덮으면 박자를 멈춘다
+  still() { const s = get(); return this.busy || s.notice || !!s.recs || !!s.paper || s.pets || s.pop || (this.loose && s.panel); } // 메뉴나 안내가 화면을 덮으면 박자를 멈춘다
   beat(way = 0) { const G = this.play; if (!G || G.end || this.still()) return; const off = Math.abs(G.q.left), ok = press(G.q, way); if (ok !== undefined) this.judge(ok, off < 0.07, way); } // way: 에어로빅에서 누른 쪽
   judge(ok, sharp, way) {
     const G = this.play, { n, miss } = G.q, c = n + miss, aero = G.k === 'aero', wrong = aero && way !== undefined && way !== cue(c - 1), up = aero ? c % 8 === 0 : ok && n % STEP === 0, end = miss >= LIVES, first = end && n > G.old; G.ok = ok; G.end = end; if (ok) { sound.hit(n, G.k === 'lift'); navigator.vibrate?.(12); } else { sound.miss(); G.wob = 1; }

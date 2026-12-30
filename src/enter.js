@@ -8,7 +8,7 @@ const ua = navigator.userAgent, root = document.getElementById('root'), box = (n
 const read = (k) => box('localStorage', k), write = (k, v) => box('localStorage', k, v), hash = location.hash.slice(1);
 const start = (from) => {
   const day = kst(), was = read('day'), first = was !== day && (write('day', day), read('day') === day); count('open', from, first && 'day', first && OS, first && !was && 'new', (matchMedia('(display-mode: standalone)').matches || navigator.standalone) && 'home'); // 저장이 막힌 브라우저는 열 때마다 새 기기로 세지 않게 뺀다
-  import('./main.jsx').catch((e) => { count('fail:etc'); crash(e); root.innerHTML = '<main class="fail"><h1>앱을 불러오지 못했어요</h1><p>인터넷이 잠깐 끊겼거나 새 버전이 올라오는 중일 수 있어요.</p><button class="main">다시 열기</button></main>'; root.querySelector('button').onclick = () => location.reload(); });
+  import('./main.jsx').then(() => box('sessionStorage', 'retry', '')).catch((e) => { if (!box('sessionStorage', 'retry') && (box('sessionStorage', 'retry', 1), box('sessionStorage', 'retry'))) return location.reload(); count('fail:load'); crash(e); root.innerHTML = '<main class="fail"><h1>앱을 불러오지 못했어요</h1><p>인터넷이 잠깐 끊겼거나 새 버전이 올라오는 중일 수 있어요.</p><button class="main">다시 열기</button></main>'; root.querySelector('button').onclick = () => location.reload(); });
 };
 addEventListener('error', (e) => crash(e.error)); addEventListener('unhandledrejection', (e) => crash(e.reason));
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.ask = e; }); // 크롬이 주는 설치 창은 홈 화면에 넣기를 누를 때까지 들고 있는다 (Install.jsx)

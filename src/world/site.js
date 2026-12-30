@@ -108,7 +108,7 @@ export function buildSite(space) {
     for (let k = 0; k <= n; k++) { const [x, z] = at(k); if (gaps.some(([u, v, q]) => Math.hypot(x - u, z - v) < q) || (z > 50 && x > 22 && x < 50)) { end(k - 1); continue; } run ??= k; bush.push([x - ((b[1] - a[1]) / len) * 0.4 + (r() - 0.5) * 0.3, z + ((b[0] - a[0]) / len) * 0.4, 1.25 + r() * 0.35]); }
     end(n);
   });
-  for (const [x, z, hx, hz] of [[-117, 0, 0.5, 90], [117, 0, 0.5, 90], [0, -83, 120, 0.5], [20, 82, 100, 0.5]]) space.box(x, z, hx, hz, 0, -1, 6, { see: true });
+  for (const [x, z, hx, hz] of [[-117, 0, 0.5, 90], [117, 0, 0.5, 90], [0, -83, 120, 0.5], [28.25, 82, 91.75, 0.5]]) space.box(x, z, hx, hz, 0, -1, 6, { see: true });
   // ── 나무 심기 ──
   const put = [], bag = { broad: [], pine: [], pink: [], white: [], cone: [] }, gapOf = { broad: [3.4, 2.4], pine: [2.6, 1.6], pink: [2.3, 1.3], white: [2.3, 1.3], cone: [1.5, 0.9] }, [lx, lz] = D.LAWN.c, inB = (x, z) => inPoly(x, z, D.BOUNDARY) && Object.values(D.SPOTS).every(([, a, b]) => (a - x) ** 2 + (b - z) ** 2 > 40); // 시작 지점 둘레는 비운다
   const tryPut = (k, x, z, s, edge) => { const [gap, clear] = gapOf[k]; if (!free(x, z, clear * s) || !inB(x, z) || put.some(([a, b, q]) => (a - x) ** 2 + (b - z) ** 2 < ((gap + q) * 0.5 * s) ** 2) || (!edge && ((x - lx) / (D.LAWN.rx - 0.5)) ** 2 + ((z - lz) / (D.LAWN.rz - 0.5)) ** 2 < 1)) return; put.push([x, z, gap]); bag[k].push([x, z, s]); if (k !== 'cone') space.box(x, z, 0.16 * s, 0.16 * s, 0, 0, 2.2, { see: true }); };

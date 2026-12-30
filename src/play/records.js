@@ -14,6 +14,7 @@ export default class Records {
     if (b.w !== this.mine.w) save((this.mine = { w: b.w })); this.show(b); const { sim } = this, late = Object.entries(this.due); this.due = {}; for (const [id, v] of late) this.send(id, v);
     if (news && news[3] !== sim.meet.id && get().screen === 'play' && !sim.play && !sim.round && !sim.fun) toast(`${josa(nameOf(news[1]), '이', '가')} ${GAME[news[0]].name} 1등! ${GAME[news[0]].say(news[2])}`, 4200); // 게임을 하는 사람에게는 띄우지 않는다
   }
+  frame() { const S = this.sim; S.actor.crown.visible = (!!S.ox?.won || this.king) && !(S.thin < 0.5); } // 퀴즈 우승자와 기록판 1등은 왕관을 쓴다
   show(b = get().rec) { if (!b) return; this.king = GAMES.some((g) => b.t[g.id]?.length && this.own(b.t[g.id][0], g.id)); set({ rec: { ...b, me: { ...this.mine } } }); }
   own(q, id) { const m = this.mine[id]; return !!m && q[0] === m[0] && q[1] === m[1]; } // 순위표의 이 줄이 나인지
   best(id) { const [k, n] = GAME[id].keep, v = read(`wangsuk-${k}`)[n]; return Number.isFinite(v) && v > 0 ? v : 0; } // 이 기기의 최고 기록. 없으면 0

@@ -6,7 +6,7 @@ import * as P from '../data/parking.js';
 import * as C from '../data/club.js'; import * as L from '../data/lounge.js';
 import { K } from '../data/units.js'; import { foot } from '../data/mine.js';
 import { AREA, MAP_SCALE, footprints, lots } from './ground.js';
-import { ROUTE, HALL, DECK, toW } from '../data/station.js';
+import { ROUTE, HALL, DECK, toW } from '../data/station.js'; import { SHOPS, frontOf } from '../data/shops.js';
 import { canvas, FONT, LOW } from './kit.js';
 
 const poly = (g, p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
@@ -20,6 +20,14 @@ export function wayPlan() { // 단지에서 왕숙역까지 한눈에 보는 넓
   return { name: '왕숙역 가는 길', names: [['왕숙역(예정)', ...X(-392, 408)], ['우리 단지', ...X(0, 8)]], at: (x, z, a) => [...X(x, z), a], cv: canvas((x1 - x0) * s, (z1 - z0) * s, (g) => {
     g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.fillStyle = '#a9b189'; g.fillRect(x0, z0, x1 - x0, z1 - z0); lots(g); poly(g, D.BOUNDARY); g.fillStyle = '#f7f4ec'; g.fill(); g.fillStyle = '#4f6472'; for (const b of footprints()) for (const u of b.units) { poly(g, u); g.fill(); }
     g.strokeStyle = '#2f6f5e'; g.lineWidth = 2; g.lineJoin = 'round'; box(g, DECK, '#ffffff'); box(g, HALL, '#ffffff'); for (const [w, c] of [[11, 'rgba(255,255,255,.9)'], [6.5, '#2f8f73']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); ROUTE.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); }
+  }) };
+}
+
+export function navPlan(site) { // 배달 내비의 지도: 단지와 상가 거리. 이름은 화면이 돌아도 바로 서게 엔진이 따로 그린다
+  const x0 = -150, z0 = -100, w = 280, h = 310, s = LOW ? 2 : 3.2, names = [...footprints().map((b) => [b.d + '동', ...mid(b.units.flat())]), ...SHOPS.map((q) => [q.name, ...frontOf(q).at(q.a > 0 ? q.a : 3.6, -5)])];
+  return { x: x0, z: z0, w, h, names, cv: canvas(w * s, h * s, (g) => {
+    g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.fillStyle = '#e4e8dd'; g.fillRect(x0, z0, w, h); g.globalAlpha = 0.85; lots(g); g.globalAlpha = 1; g.save(); poly(g, D.BOUNDARY); g.clip(); g.drawImage(site, AREA.x0, AREA.z0, AREA.x1 - AREA.x0, AREA.z1 - AREA.z0); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x0, z0, w, h); g.restore(); g.fillStyle = '#5b7181'; for (const b of footprints()) for (const u of [...b.units, ...b.cores]) { poly(g, u); g.fill(); }
+    for (const q of SHOPS) { const F = frontOf(q), e = q.a < 0 ? 6.6 : 13.4; poly(g, [[F.x0, 0], [F.x0 + F.w, 0], [F.x0 + F.w, -e], [F.x0, -e]].map((p) => F.at(...p))); g.fillStyle = q.awn; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.stroke(); }
   }) };
 }
 
